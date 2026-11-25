@@ -1,0 +1,19 @@
+server:
+  port: ${SERVER_PORT:8080}
+spring:
+  application:
+    name: ai-tutor-api
+  config:
+    import: optional:file:.env[.properties]
+  profiles:
+    default: mock
+  flyway:
+    enabled: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+app:
+  cors:
+    allowed-origin: ${CORS_ALLOWED_ORIGIN:${FRONTEND_ORIGIN:http://localhost:5173}}

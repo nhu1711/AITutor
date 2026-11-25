@@ -1,0 +1,160 @@
+import { Route, Routes, Link } from "react-router-dom";
+import type { ReactNode } from "react";
+import { RoleGuard } from "./Guard";
+import { StudentLayout, TeacherLayout } from "../components/layout/Layouts";
+import { LoginPage } from "../features/auth/pages/LoginPage";
+import {
+  OAuthCompleteRegistrationPage,
+  OAuthErrorPage,
+} from "../features/auth/pages/OAuthPages";
+import {
+  AdminDashboardPage,
+  AdminLoginPage,
+  AdminMfaSetupPage,
+  AdminMfaVerifyPage,
+  AdminRecoveryPage,
+} from "../features/admin/pages/AdminPages";
+import {
+  RegisterPage,
+  VerifyEmailPage,
+  ForgotPasswordPage,
+  VerifyResetOtpPage,
+  ResetPasswordPage,
+  ChangePasswordPage,
+} from "../features/auth/pages/AuthPages";
+import {
+  AssessmentPage,
+  GradesPage,
+  LearnPage,
+  LessonDetailPage,
+  LessonsPage,
+  PracticePage,
+  StudentDashboardPage,
+  SubjectsPage,
+  TopicsPage,
+} from "../features/learning/pages/LearningPages";
+const Teacher = () => (
+  <TeacherLayout>
+    <section className="hero">
+      <h1>Trang giáo viên</h1>
+      <p>Dashboard sẽ được phát triển trong các phase tiếp theo.</p>
+    </section>
+  </TeacherLayout>
+);
+const NotFound = () => (
+  <main className="shell">
+    <h1>Không tìm thấy trang</h1>
+    <Link className="button" to="/login">
+      Về đăng nhập
+    </Link>
+  </main>
+);
+const Student = ({ children }: { children: ReactNode }) => (
+  <RoleGuard role="STUDENT">
+    <StudentLayout>{children}</StudentLayout>
+  </RoleGuard>
+);
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/oauth/complete-registration"
+        element={<OAuthCompleteRegistrationPage />}
+      />
+      <Route path="/oauth/error" element={<OAuthErrorPage />} />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
+      <Route path="/admin/mfa/setup" element={<AdminMfaSetupPage />} />
+      <Route path="/admin/mfa/verify" element={<AdminMfaVerifyPage />} />
+      <Route path="/admin/recovery" element={<AdminRecoveryPage />} />
+      <Route path="/admin" element={<AdminDashboardPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/verify-reset-otp" element={<VerifyResetOtpPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/change-password" element={<ChangePasswordPage />} />
+      <Route
+        path="/student"
+        element={
+          <Student>
+            <StudentDashboardPage />
+          </Student>
+        }
+      />
+      <Route
+        path="/student/grades"
+        element={
+          <Student>
+            <GradesPage />
+          </Student>
+        }
+      />
+      <Route
+        path="/student/grades/:gradeId/subjects"
+        element={
+          <Student>
+            <SubjectsPage />
+          </Student>
+        }
+      />
+      <Route
+        path="/student/subjects/:subjectId/topics"
+        element={
+          <Student>
+            <TopicsPage />
+          </Student>
+        }
+      />
+      <Route
+        path="/student/topics/:topicId/lessons"
+        element={
+          <Student>
+            <LessonsPage />
+          </Student>
+        }
+      />
+      <Route
+        path="/student/lessons/:lessonId"
+        element={
+          <Student>
+            <LessonDetailPage />
+          </Student>
+        }
+      />
+      <Route
+        path="/student/lessons/:lessonId/learn"
+        element={
+          <Student>
+            <LearnPage />
+          </Student>
+        }
+      />
+      <Route
+        path="/student/lessons/:lessonId/practice"
+        element={
+          <Student>
+            <PracticePage />
+          </Student>
+        }
+      />
+      <Route
+        path="/student/lessons/:lessonId/assessment"
+        element={
+          <Student>
+            <AssessmentPage />
+          </Student>
+        }
+      />
+      <Route
+        path="/teacher"
+        element={
+          <RoleGuard role="TEACHER">
+            <Teacher />
+          </RoleGuard>
+        }
+      />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}

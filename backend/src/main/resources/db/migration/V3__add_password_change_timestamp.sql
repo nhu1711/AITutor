@@ -1,0 +1,2 @@
+SET search_path TO aitutor, public;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW();

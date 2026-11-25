@@ -1,0 +1,179 @@
+# Learning attempt, assessment, and mastery flow
+
+## Current implementation boundary
+
+Phase 2 learning currently runs in **mock mode**. MSW handlers call the in-memory store in `frontend/src/mocks/learningStore.ts`. Records are held per `studentId` and reset on browser reload or mock-store reset; they are not yet PostgreSQL records.
+
+The TypeScript contracts in `frontend/src/types/learning.ts` are the intended API boundary. React pages call `features/learning/api/learningApi.ts`; question components do not calculate correct answers or mastery.
+
+## Flow overview
+
+```text
+Open question
+  -> create/find IN_PROGRESS Attempt
+  -> learner changes answer, taps, drags, requests hint (same Attempt)
+  -> learner presses Check / Save answer
+  -> grade once and mark Attempt SUBMITTED
+  -> emit learning events
+  -> Practice updates preliminary progress only
+
+Assessment
+  -> create immutable IN_PROGRESS AssessmentSession + selected question set
+  -> create one Attempt per session question
+  -> submit every question once
+  -> complete session
+  -> evaluate that session only for mastery confirmation
+```
+
+## Exercise data used by the UI
+
+`Exercise` fields define what the frontend may render:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `versionId` | Logical exercise and the exact content version. |
+| `representationId` | Representation family, for example `star-scatter` or `ball-tray`; used to verify varied assessment evidence. |
+| `title`, `instruction`, `instructionTts` | Learner-facing content. They must not leak answers except a drag target count. |
+| `type` | `MULTIPLE_CHOICE`, `TAP_TO_COUNT`, or `DRAG_DROP`. |
+| `difficulty` | `EASY`, `MEDIUM`, `HARD`; currently drives Practice counting audio behavior. |
+| `objects`, `options` | Objects and possible answer choices rendered to the learner. |
+| `dropZoneLabel`, `targetCount` | Drag-to-basket UI. `targetCount` is the quantity required; source objects may be more numerous. |
+| `skillId` | Skill affected by evidence, currently `skill-num-01` for NUM-01. |
+
+Answer contracts sent at submission:
+
+| Exercise type | `ExerciseAnswer` data |
+| --- | --- |
+| `MULTIPLE_CHOICE` | `optionId` |
+| `TAP_TO_COUNT` | `objectIds` |
+| `DRAG_DROP` | `itemIds` |
+
+For drag counting, the mock accepts **any distinct valid objects** whose count equals `targetCount`; it does not require one fixed subset of source IDs.
+
+## Attempt lifecycle and stored columns
+
+`Attempt` is one learner attempt for one exercise. UI interactions do not create additional attempts.
+
+| Column / field | Written when | Purpose |
+| --- | --- | --- |
+| `id` | Start | Unique attempt identifier. |
+| `studentId` | Start | Owner of the attempt. |
+| `exerciseId`, `exerciseVersionId`, `representationId`, `lessonId` | Start | Identifies exact content, representation, and lesson context. |
+| `context` | Start | `PRACTICE` or `ASSESSMENT`. |
+| `assessmentSessionId` | Start, Assessment only | Links a question attempt to its immutable session. |
+| `attemptNumber` | Start | Retry sequence for the same exercise/context/session. |
+| `status` | Start/submit | `IN_PROGRESS` at start; `SUBMITTED` only after Check/Save answer. |
+| `startedAt` | Start | UTC timestamp. |
+| `submittedAt`, `durationMs` | Submit | Submission timestamp and elapsed time. |
+| `answer` | Submit | The typed answer payload. |
+| `correct` | Submit | Grade result calculated by the mock service/backend boundary. |
+| `hintCount` | Each shown Practice hint | Number of hints used in this exact attempt. |
+| `countedEvidence` | Submit | Whether the submitted interaction contains valid counting evidence. |
+| `interactionType`, `interactionEvidence.selectedObjectIds`, `interactionEvidence.duplicateObjectIds` | Submit | Interaction trace needed to audit counting evidence. |
+
+Rules:
+
+- Calling start again for the same in-progress Practice exercise returns the same attempt.
+- Editing an answer, tapping objects, dragging objects, moving basket objects, or viewing hints does **not** create an attempt.
+- `restartPracticeAttempt` creates a new `IN_PROGRESS` attempt and retains previous submitted history.
+- Repeating submit for an already `SUBMITTED` attempt returns the existing grade; it does not overwrite the answer or emit duplicate events.
+
+## Hint usage records
+
+`HintUsage` is stored only in Practice and always belongs to one `Attempt`.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Unique hint usage ID. |
+| `attemptId` | Exact Practice attempt that requested it. |
+| `exerciseVersionId` | Version of the exercise receiving support. |
+| `sequenceNumber` | Hint order, currently 1–4. |
+| `supportLevel` | `LOW`, `MEDIUM`, or `HIGH`. |
+| `shownContent`, `shownAt` | Exact text shown and UTC time. |
+
+Hints are unavailable to Assessment. A retry begins with no inherited hints.
+
+## Learning event records
+
+`LearningEvent` provides a compact timeline:
+
+| `eventType` | When emitted |
+| --- | --- |
+| `EXERCISE_STARTED` | An attempt starts. |
+| `ANSWER_SUBMITTED` | The learner submits an answer. |
+| `HINT_REQUESTED` | A Practice hint is shown. |
+| `EXERCISE_COMPLETED` | The attempt has been graded and submitted. |
+| `ASSESSMENT_STARTED` | A new assessment session starts. |
+| `ASSESSMENT_COMPLETED` | A complete assessment session is finalized. |
+
+Every event includes `id`, `studentId`, and `occurredAt`; relevant events also include `attemptId`, `lessonId`, and/or `assessmentSessionId`.
+
+## Assessment session data and immutability
+
+`AssessmentSession` isolates Assessment from Practice:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `assessmentId`, `studentId`, `skillId` | Session identity and owner. |
+| `startedAt`, `completedAt`, `status` | Lifecycle: `IN_PROGRESS`, `COMPLETED`, or future `ABANDONED`. |
+| `questionSetVersion`, `exerciseVersionIds` | Snapshot of the selected question set/content versions. |
+| `totalCount`, `correctCount` | Expected number and final correct count. |
+| `attemptNumber` | Which take of the assessment this is. |
+
+Current mock behavior:
+
+- Each new session selects a question-set variant in rotation.
+- Session exercises are copied into session storage, so a completed session keeps its own question set/result.
+- There is one Assessment attempt per session/question; submitting a question again returns the first grade.
+- A session cannot complete unless every session question has a `SUBMITTED` attempt.
+- Question flags and direct question navigation are UI-only. They do not change AssessmentSession or result data.
+
+## Mastery evaluation
+
+`Mastery` holds the aggregate result:
+
+| Field | Meaning |
+| --- | --- |
+| `studentId`, `skillId` | Whose skill is summarized. |
+| `level` | `NOT_STARTED`, `DEVELOPING`, `NEARLY_MASTERED`, or `MASTERED`. |
+| `attemptCount` | Evidence count used by the latest applicable update. |
+| `lastAssessedAt` | Latest relevant completion time. |
+
+### Practice progression
+
+Only submitted Practice attempts are considered. Practice can improve preliminary status but cannot confirm mastery:
+
+| Condition | Level |
+| --- | --- |
+| No submitted Practice attempt | `NOT_STARTED` |
+| Submitted attempts, fewer than 3 correct | `DEVELOPING` |
+| At least 3 correct | `NEARLY_MASTERED` |
+| Any Practice result | Never `MASTERED` |
+
+If a learner is already `MASTERED`, later Practice does not automatically reduce that state.
+
+### Assessment confirmation for NUM-01
+
+Only one **completed AssessmentSession** is evaluated. Practice records and unfinished/abandoned sessions cannot fill missing requirements.
+
+`MASTERED` requires all conditions:
+
+1. At least 5 submitted session attempts.
+2. At least 4 correct answers.
+3. `countedEvidence === true` for every submitted session attempt.
+4. `hintCount === 0` for every submitted session attempt. Assessment has no hint API, but this remains an explicit rule.
+5. At least 2 distinct `representationId` values.
+
+If the complete Assessment does not satisfy all Mastered conditions:
+
+- `NEARLY_MASTERED` if at least 3 answers are correct.
+- `DEVELOPING` otherwise.
+
+After an existing `MASTERED` result, a lower later Assessment result does not automatically demote the learner in the current mock rule.
+
+## Production migration guidance
+
+- Treat mock answer keys as non-secure development fixtures. In production, the Spring Boot backend must own answer keys, grading, evidence validation, session snapshotting, and mastery evaluation.
+- Preserve the API contract/types, but persist the documented fields through reviewed DTOs, services, repositories, and migrations.
+- Do not change existing applied Flyway V1/V2 migrations or development data for this feature.
+- Run migrations against an isolated test database first and add backend integration tests for ownership, idempotent submit, session immutability, and mastery thresholds.

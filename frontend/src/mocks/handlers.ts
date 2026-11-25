@@ -1,0 +1,242 @@
+import { http, HttpResponse } from "msw";
+import {
+  assessment,
+  grades,
+  lessons,
+  materials,
+  practiceExercises,
+  subjects,
+  topics,
+} from "../features/learning/data/mockLearningData";
+import {
+  getExerciseChatContext,
+  getMastery,
+  getNextPracticeHint,
+  getPracticeHints,
+  getPracticeProgress,
+  getPracticeSummary,
+  openPracticeExercise,
+  restartPracticeRun,
+  startAssessmentAttempt,
+  startAssessmentSession,
+  submitAssessmentAttempt,
+  submitPracticeRun,
+  completeAssessmentSession,
+} from "./learningStore";
+import type { ExerciseAnswer } from "../types/learning";
+
+const studentId = (request: Request) =>
+  request.headers.get("x-mock-student-id") ?? "__not-a-student__";
+
+function notFound(message = "Không tìm thấy nội dung.") {
+  return HttpResponse.json({ message }, { status: 404 });
+}
+
+export const handlers = [
+  http.get("*/api/v1/curriculum/grades", () => HttpResponse.json(grades)),
+  http.get("*/api/v1/curriculum/grades/:gradeId/subjects", ({ params }) =>
+    HttpResponse.json(
+      subjects.filter((subject) => subject.gradeId === params.gradeId),
+    ),
+  ),
+  http.get("*/api/v1/curriculum/subjects/:subjectId/topics", ({ params }) =>
+    HttpResponse.json(
+      topics.filter((topic) => topic.subjectId === params.subjectId),
+    ),
+  ),
+  http.get("*/api/v1/curriculum/subjects/:subjectId/outline", ({ params }) =>
+    HttpResponse.json(
+      topics
+        .filter((topic) => topic.subjectId === params.subjectId)
+        .map((topic) => ({
+          ...topic,
+          lessons: lessons.filter((lesson) => lesson.topicId === topic.id),
+        })),
+    ),
+  ),
+  http.get("*/api/v1/curriculum/topics/:topicId/lessons", ({ params }) =>
+    HttpResponse.json(
+      lessons.filter((lesson) => lesson.topicId === params.topicId),
+    ),
+  ),
+  http.get("*/api/v1/curriculum/lessons/:lessonId", ({ params }) => {
+    const lesson = lessons.find((item) => item.id === params.lessonId);
+    return lesson ? HttpResponse.json(lesson) : notFound();
+  }),
+  http.get("*/api/v1/learning/lessons/:lessonId/material", ({ params }) => {
+    const material = materials.find(
+      (item) => item.lessonId === params.lessonId,
+    );
+    return material ? HttpResponse.json(material) : notFound();
+  }),
+  http.get("*/api/v1/learning/lessons/:lessonId/exercises", ({ params }) =>
+    params.lessonId === "lesson-num-count"
+      ? HttpResponse.json(practiceExercises)
+      : notFound(),
+  ),
+  http.get("*/api/v1/learning/lessons/:lessonId/assessment", ({ params }) =>
+    params.lessonId === assessment.lessonId
+      ? HttpResponse.json(assessment)
+      : notFound(),
+  ),
+  http.post(
+    "*/api/v1/learning/practice/exercises/:exerciseId/runs",
+    ({ params, request }) => {
+      const lessonId = new URL(request.url).searchParams.get("lessonId");
+      if (!lessonId) {
+        return HttpResponse.json(
+          { message: "Thiếu bài học." },
+          { status: 400 },
+        );
+      }
+      return HttpResponse.json(
+        openPracticeExercise(
+          studentId(request),
+          String(params.exerciseId),
+          lessonId,
+        ),
+        { status: 201 },
+      );
+    },
+  ),
+  http.post(
+    "*/api/v1/learning/practice/exercises/:exerciseId/runs/restart",
+    ({ params, request }) => {
+      const lessonId = new URL(request.url).searchParams.get("lessonId");
+      if (!lessonId) {
+        return HttpResponse.json(
+          { message: "Thiếu bài học." },
+          { status: 400 },
+        );
+      }
+      return HttpResponse.json(
+        restartPracticeRun(
+          studentId(request),
+          String(params.exerciseId),
+          lessonId,
+        ),
+        { status: 201 },
+      );
+    },
+  ),
+  http.post(
+    "*/api/v1/learning/practice/runs/:runId/submit",
+    async ({ params, request }) => {
+      const answer = (await request.json()) as ExerciseAnswer;
+      if (!answer?.type) {
+        return HttpResponse.json(
+          { message: "Câu trả lời chưa hợp lệ." },
+          { status: 400 },
+        );
+      }
+      return HttpResponse.json(
+        submitPracticeRun(studentId(request), String(params.runId), answer),
+      );
+    },
+  ),
+  http.get(
+    "*/api/v1/learning/practice/exercises/:exerciseId/progress",
+    ({ params, request }) => {
+      const progress = getPracticeProgress(
+        studentId(request),
+        String(params.exerciseId),
+      );
+      return progress
+        ? HttpResponse.json(progress)
+        : notFound("Chưa có kết quả luyện tập.");
+    },
+  ),
+  http.get(
+    "*/api/v1/learning/lessons/:lessonId/practice-summary",
+    ({ params, request }) =>
+      HttpResponse.json(
+        getPracticeSummary(studentId(request), String(params.lessonId)),
+      ),
+  ),
+  http.post(
+    "*/api/v1/learning/practice/runs/:runId/hints/next",
+    ({ params, request }) => {
+      const hint = getNextPracticeHint(
+        studentId(request),
+        String(params.runId),
+      );
+      return hint
+        ? HttpResponse.json(hint)
+        : HttpResponse.json(
+            { message: "Em đã xem hết gợi ý rồi." },
+            { status: 404 },
+          );
+    },
+  ),
+  http.get(
+    "*/api/v1/learning/practice/runs/:runId/hints",
+    ({ params, request }) =>
+      HttpResponse.json(
+        getPracticeHints(studentId(request), String(params.runId)),
+      ),
+  ),
+  http.get(
+    "*/api/v1/learning/practice/exercises/:exerciseId/chat-context",
+    ({ params, request }) =>
+      HttpResponse.json(
+        getExerciseChatContext(
+          studentId(request),
+          String(params.exerciseId),
+          new URL(request.url).searchParams.get("chatSessionId") ?? undefined,
+        ),
+      ),
+  ),
+  http.post(
+    "*/api/v1/learning/assessments/:assessmentId/sessions",
+    ({ params, request }) =>
+      HttpResponse.json(
+        startAssessmentSession(studentId(request), String(params.assessmentId)),
+        { status: 201 },
+      ),
+  ),
+  http.post(
+    "*/api/v1/learning/assessment-sessions/:sessionId/exercises/:exerciseId/attempts",
+    ({ params, request }) =>
+      HttpResponse.json(
+        startAssessmentAttempt(
+          studentId(request),
+          String(params.sessionId),
+          String(params.exerciseId),
+        ),
+        { status: 201 },
+      ),
+  ),
+  http.post(
+    "*/api/v1/learning/assessment-attempts/:attemptId/submit",
+    async ({ params, request }) => {
+      const answer = (await request.json()) as ExerciseAnswer;
+      if (!answer?.type) {
+        return HttpResponse.json(
+          { message: "Câu trả lời chưa hợp lệ." },
+          { status: 400 },
+        );
+      }
+      return HttpResponse.json(
+        submitAssessmentAttempt(
+          studentId(request),
+          String(params.attemptId),
+          answer,
+        ),
+      );
+    },
+  ),
+  http.post(
+    "*/api/v1/learning/assessment-sessions/:sessionId/complete",
+    ({ params, request }) =>
+      HttpResponse.json(
+        completeAssessmentSession(studentId(request), String(params.sessionId)),
+      ),
+  ),
+  http.get(
+    "*/api/v1/learning/skills/:skillId/mastery",
+    ({ params, request }) => {
+      if (params.skillId !== "skill-num-01") return notFound();
+      return HttpResponse.json(getMastery(studentId(request), "skill-num-01"));
+    },
+  ),
+];
