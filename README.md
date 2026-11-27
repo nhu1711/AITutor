@@ -4,6 +4,8 @@ Foundation monorepo for a Vietnamese primary-school AI Tutor. The catalog remain
 
 For a new conversation or handoff, start with [docs/project-handoff.md](docs/project-handoff.md).
 
+For Windows setup and first-time local development, see [Hướng dẫn clone và chạy Catemy](docs/huong-dan-cai-dat-du-an.md).
+
 ## Stack and architecture
 
 - **Frontend:** React, TypeScript, Vite, React Router, TanStack Query, Zod, MSW, Vitest, and Testing Library.
