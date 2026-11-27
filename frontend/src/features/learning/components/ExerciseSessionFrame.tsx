@@ -5,6 +5,7 @@ type SessionMode = "PRACTICE" | "ASSESSMENT";
 
 export function ExerciseSessionFrame({
   mode,
+  title = "Bài học",
   current,
   total,
   children,
@@ -14,6 +15,7 @@ export function ExerciseSessionFrame({
   onToggleCurrentFlag,
 }: {
   mode: SessionMode;
+  title?: string;
   current: number;
   total: number;
   children: ReactNode;
@@ -37,7 +39,7 @@ export function ExerciseSessionFrame({
           <span className="exercise-session-summary__eyebrow">{label}</span>
           <div>
             <Icon aria-hidden="true" size={24} />
-            <strong>Em đếm các đồ vật</strong>
+            <strong>{title}</strong>
           </div>
           <p>{description}</p>
         </div>

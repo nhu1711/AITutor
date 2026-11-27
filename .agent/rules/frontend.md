@@ -35,3 +35,20 @@
 - Use `DragDropExercise` with `@dnd-kit/core` for true drag-to-basket interactions. A source set must contain more objects than its target count, the basket should show only a compact `moved/target` status, and each drag action must retain a touch/button and keyboard-friendly alternative.
 - Keep Practice-specific sound behind `PracticeSoundToggle`, persisted only as a local browser preference. Spoken Practice result feedback is `Chính xác.` or `Sai rồi, em thử lại nhé.`; Assessment must not reveal correct/incorrect answers through sound before completion.
 - Keep `CelebrationEffect` as the shared post-result feedback mechanism. Use a stable event key so it fires once for a real result, never merely due to a re-render.
+
+### Matching interaction lessons
+
+- When adapting a supplied interactive reference, preserve its core interaction and visual behavior; identify any deliberate differences and do not claim parity before checking it in a running browser.
+- Matching anchor dots must be centered on the card edge, and connection lines must meet the visible dots at all viewport sizes. Measure the same anchors used for drawing and refresh their positions when layout changes.
+- Make it clear whether the dot, the card, or both can initiate a connection. Provide generous touch targets and a tap/keyboard alternative to dragging.
+- Pointer capture can prevent destination hover events from firing. Determine the drop target from the pointer's actual position, including touch input, instead of relying solely on pointer-enter events.
+- Verify a complete drag and drop, tap/keyboard connection, replacement of an existing pair, and the rendered line on narrow and wide layouts. Typecheck and lint alone do not establish that an interaction works; report when browser or real-device checks were not performed.
+
+### Child-centered interaction lessons
+
+- A moved object must visibly leave its previous location and appear in its destination. Let the child select or move it again to correct mistakes; do not display a duplicate in the source and destination.
+- Keep source objects and their destinations close enough to reach without excessive scrolling. Use clear visual drop targets, a drag overlay and an accessible tap/keyboard alternative; verify actual drop behavior with mouse and touch where available.
+- Prefer countable pictures and familiar shapes over repeated text. For example, show a bundle of ten sticks and one loose stick as the draggable sources, while retaining meaningful accessible names for screen readers.
+- Give one concise instruction and avoid repeating the same directions in the board. Keep controls, status and imagery readable at phone width, with adequate touch targets and spacing.
+- Show the actual current lesson/skill name in Practice and Assessment; do not fall back to another skill's title. Keep each lesson's exercise list isolated and regression-test titles and API results across skills.
+- Inspect the full exercise as a child would: understand the task, move or select an item, change an answer, submit explicitly, and read feedback. Report the distinction between automated tests, browser checks and real-device testing.

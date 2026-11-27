@@ -24,14 +24,47 @@ import { celebrationConfig } from "../config/celebrationConfig";
 import { usePracticeSound } from "../hooks/usePracticeSound";
 import { CelebrationEffect } from "./CelebrationEffect";
 import { PracticeSoundToggle } from "./PracticeSoundToggle";
+import { SpeakNumberExercise } from "./SpeakNumberExercise";
+import { WriteNumberExercise } from "./WriteNumberExercise";
+import { FillBlankExercise, OrderingExercise } from "./NumberSequenceExercises";
+import { MatchingExercise, SortingExercise } from "./CardInteractions";
+import { PlaceValueExercise } from "./PlaceValueExercise";
+import { CompareExercise } from "./CompareExercise";
+import { OperationsExercise, initialOperationsAnswer } from "./OperationsExercise";
+import {
+  hasVietnameseVoice,
+  speakVietnamese,
+  stopVietnameseSpeech,
+} from "../recognition/vietnameseTts";
 
 function speakText(text: string) {
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  speakVietnamese(text);
 }
 
 function instructionSteps(exercise: Exercise) {
+  if (exercise.type === "OPS_ACTIVITY") return ["Quan sát và làm theo yêu cầu.", "Chọn hoặc điền kết quả rồi nhấn Kiểm tra."];
+  if (exercise.type === "FILL_BLANK" && !exercise.numberSequence) return ["Quan sát hoặc nghe yêu cầu.", "Điền số rồi nhấn Kiểm tra."];
+  if (exercise.comparisonNumbers) return ["Quan sát hai số.", "Chọn dấu phù hợp rồi nhấn Kiểm tra."];
+  if (exercise.listeningNumber !== undefined) return ["Nhấn nút đọc hướng dẫn để nghe tên số.", "Chọn thẻ số rồi nhấn Kiểm tra."];
+  if (exercise.type === "PLACE_VALUE") return exercise.placeValueMode === "BUILD" ? ["Chạm hoặc kéo bó chục và que đơn vị vào đúng vùng.", "Đếm lại từng nhóm rồi nhấn Kiểm tra."] : ["Nhìn chữ số hàng chục và hàng đơn vị.", "Điền cả hai ô rồi nhấn Kiểm tra."];
+  if (exercise.type === "SORTING") return ["Quan sát từng thẻ.", "Chọn nhóm phù hợp cho từng thẻ rồi nhấn Kiểm tra."];
+  if (exercise.type === "MATCHING") return ["Chọn hoặc kéo để nối từng cặp thẻ.", "Nối hết các cặp rồi nhấn Kiểm tra."];
+  if (exercise.type === "FILL_BLANK") return ["Quan sát các số trong dãy.", "Điền số còn thiếu rồi nhấn Kiểm tra."];
+  if (exercise.type === "ORDERING") return ["Dùng mũi tên để đổi chỗ các số.", "Kiểm tra lại thứ tự rồi nhấn Kiểm tra."];
+  if (exercise.type === "SPEAK_NUMBER") {
+    return [
+      "Nhìn chữ số trên màn hình.",
+      "Nhấn micro và đọc rõ một số.",
+      "Kiểm tra lời hệ thống nghe được rồi nhấn Kiểm tra.",
+    ];
+  }
+  if (exercise.type === "WRITE_NUMBER") {
+    return [
+      "Viết chữ số vào ô bằng chuột hoặc ngón tay.",
+      "Nhấn Nhận diện để xem kết quả.",
+      "Nếu chưa rõ, hãy xóa và viết lại.",
+    ];
+  }
   if (exercise.type === "DRAG_DROP") {
     return [
       "Giữ một đồ vật rồi kéo vào giỏ.",
@@ -42,8 +75,8 @@ function instructionSteps(exercise: Exercise) {
   if (exercise.type === "TAP_TO_COUNT") {
     return [
       "Chạm từng đồ vật đúng một lần.",
-      "Quan sát số em đã chạm bên dưới.",
-      "Nhấn Kiểm tra khi đã đếm xong.",
+      "Chọn số lượng em vừa đếm.",
+      "Nhấn Kiểm tra khi em sẵn sàng.",
     ];
   }
   return [
@@ -55,8 +88,13 @@ function instructionSteps(exercise: Exercise) {
 
 export function ExerciseInstruction({ exercise }: { exercise: Exercise }) {
   const steps = instructionSteps(exercise);
+  const [speechNotice, setSpeechNotice] = useState("");
   function speak() {
-    speakText(`${exercise.instructionTts}. ${steps.join(" ")}`);
+    const instruction = exercise.type === "SPEAK_NUMBER"
+      ? "Nhìn chữ số rồi đọc vào micro nhé."
+      : exercise.instructionTts;
+    const supported = speakVietnamese(`${instruction}. ${steps.join(" ")}`);
+    setSpeechNotice(!supported ? "Thiết bị chưa hỗ trợ đọc thành tiếng. Em có thể đọc hướng dẫn trên màn hình." : !hasVietnameseVoice() ? "Thiết bị chưa có giọng tiếng Việt; em có thể đọc hướng dẫn trên màn hình." : "");
   }
 
   return (
@@ -77,6 +115,14 @@ export function ExerciseInstruction({ exercise }: { exercise: Exercise }) {
       >
         <Volume2 aria-hidden="true" size={20} />
       </button>
+      <button
+        className="button secondary"
+        type="button"
+        onClick={stopVietnameseSpeech}
+      >
+        Dừng đọc
+      </button>
+      {speechNotice ? <p role="status">{speechNotice}</p> : null}
     </div>
   );
 }
@@ -169,11 +215,11 @@ export function MultipleChoiceExercise({
 }) {
   return (
     <>
-      <ObjectBoard
+      {exercise.comparisonNumbers ? <div className="number-sequence" aria-label="Hai số cần so sánh"><span className="number-sequence-card">{exercise.comparisonNumbers[0]}</span><span aria-hidden="true">?</span><span className="number-sequence-card">{exercise.comparisonNumbers[1]}</span></div> : exercise.objects.length ? <ObjectBoard
         exercise={exercise}
         selectedIds={[]}
         onToggle={() => undefined}
-      />
+      /> : null}
       <div className="choice-list" aria-label="Các đáp án">
         {exercise.options?.map((option) => (
           <button
@@ -196,11 +242,15 @@ export function TapToCountExercise({
   selectedIds,
   onToggle,
   onCountObject,
+  selectedOption,
+  onSelectOption,
 }: {
   exercise: Exercise;
   selectedIds: string[];
   onToggle: (id: string) => void;
   onCountObject?: (selectedCount: number) => void;
+  selectedOption?: string;
+  onSelectOption: (id: string) => void;
 }) {
   return (
     <>
@@ -210,9 +260,19 @@ export function TapToCountExercise({
         onToggle={onToggle}
         onObjectActivated={onCountObject}
       />
-      <p className="counting-status" aria-live="polite">
-        Em đã chạm: {selectedIds.length} đồ vật
-      </p>
+      <div className="choice-list" aria-label="Các đáp án">
+        {exercise.options?.map((option) => (
+          <button
+            className={`choice-button ${selectedOption === option.id ? "is-selected" : ""}`}
+            key={option.id}
+            type="button"
+            aria-pressed={selectedOption === option.id}
+            onClick={() => onSelectOption(option.id)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
     </>
   );
 }
@@ -259,10 +319,11 @@ function BasketDropZone({
   const movedObjects = exercise.objects.filter((item) =>
     selectedIds.includes(item.id),
   );
+  const isTenGroup = exercise.skillId === "skill-num-08";
   return (
     <div
       ref={setNodeRef}
-      className={`drop-zone ${isOver ? "is-over" : ""}`}
+      className={`drop-zone ${isOver ? "is-over" : ""} ${isTenGroup ? "ten-group-zone" : ""}`}
       aria-label={exercise.dropZoneLabel ?? "Giỏ đồ vật"}
     >
       <strong>{exercise.dropZoneLabel}</strong>
@@ -270,7 +331,9 @@ function BasketDropZone({
         {movedObjects.length}/{exercise.targetCount ?? exercise.objects.length}
       </span>
       <div className="basket-items" aria-label="Đồ vật trong giỏ">
-        {movedObjects.map((item) => (
+        {isTenGroup ? Array.from({ length: exercise.targetCount ?? 10 }, (_, index) => {
+          const item = movedObjects[index];
+          return item ? (
           <button
             className="basket-item"
             key={item.id}
@@ -280,8 +343,12 @@ function BasketDropZone({
           >
             {item.symbol}
           </button>
+          ) : <span className="ten-slot" key={`slot-${index}`} aria-hidden="true">{index + 1}</span>;
+        }) : movedObjects.map((item) => (
+          <button className="basket-item" key={item.id} type="button" onClick={() => onToggle(item.id)} aria-label={`Lấy ${item.label} ra khỏi giỏ`}>{item.symbol}</button>
         ))}
       </div>
+      {isTenGroup && movedObjects.length === (exercise.targetCount ?? 10) ? <p className="ten-group-ready" role="status">Đủ 1 chục — nhấn Kiểm tra để xác nhận!</p> : null}
     </div>
   );
 }
@@ -375,8 +442,8 @@ function answerFor(
       ? { type: "DRAG_DROP", itemIds: selectedIds }
       : null;
   }
-  return selectedIds.length
-    ? { type: "TAP_TO_COUNT", objectIds: selectedIds }
+  return selectedIds.length && selectedOption
+    ? { type: "TAP_TO_COUNT", objectIds: selectedIds, optionId: selectedOption }
     : null;
 }
 
@@ -388,8 +455,11 @@ export function ExerciseRenderer({
   attemptId,
   assessmentMode = false,
   assessmentSubmitted = false,
+  initialAnswer,
+  draftSaved = false,
   practiceProgress,
   onAssessmentAnswer,
+  onAssessmentDirty,
   onGraded,
   onRestart,
 }: {
@@ -400,34 +470,77 @@ export function ExerciseRenderer({
   attemptId?: string;
   assessmentMode?: boolean;
   assessmentSubmitted?: boolean;
+  initialAnswer?: ExerciseAnswer;
+  draftSaved?: boolean;
   practiceProgress?: PracticeProgress;
-  onAssessmentAnswer?: (answer: ExerciseAnswer) => Promise<GradeResult>;
+  onAssessmentAnswer?: (answer: ExerciseAnswer) => Promise<unknown>;
+  onAssessmentDirty?: () => void;
   onGraded?: (result: GradeResult) => void;
   onRestart?: () => Promise<void>;
 }) {
   const [selectedOption, setSelectedOption] = useState<string>();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [transcript, setTranscript] = useState<string>();
+  const [writtenValue, setWrittenValue] = useState<string>();
+  const [blankValue, setBlankValue] = useState("");
+  const [orderedNumbers, setOrderedNumbers] = useState<number[]>([]);
+  const [matchedPairs, setMatchedPairs] = useState<Array<{ leftId: string; rightId: string }>>([]);
+  const [sortingValues, setSortingValues] = useState<Record<string, string>>({});
+  const [placeValue, setPlaceValue] = useState({ tens: -1, units: -1 });
+  const [operationsAnswer, setOperationsAnswer] = useState(() => initialOperationsAnswer(exercise));
   const [result, setResult] = useState<GradeResult>();
   const [hints, setHints] = useState<Hint[]>([]);
   const [hintError, setHintError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRequestingHint, setIsRequestingHint] = useState(false);
-  const { enabled, setEnabled, prepare, playDrop } = usePracticeSound();
+  const { enabled, setEnabled, prepare, playDrop, playListeningCue } = usePracticeSound();
+
+  useEffect(() => () => stopVietnameseSpeech(), []);
 
   useEffect(() => {
-    setSelectedOption(undefined);
-    setSelectedIds([]);
+    setSelectedOption(initialAnswer?.type === "MULTIPLE_CHOICE" || initialAnswer?.type === "TAP_TO_COUNT" ? initialAnswer.optionId : undefined);
+    setSelectedIds(initialAnswer?.type === "TAP_TO_COUNT" ? initialAnswer.objectIds : initialAnswer?.type === "DRAG_DROP" ? initialAnswer.itemIds : []);
+    setTranscript(initialAnswer?.type === "SPEAK_NUMBER" ? initialAnswer.transcript : undefined);
+    setWrittenValue(initialAnswer?.type === "WRITE_NUMBER" ? initialAnswer.recognizedValue : undefined);
+    setBlankValue(initialAnswer?.type === "FILL_BLANK" ? String(initialAnswer.value) : "");
+    setOrderedNumbers(initialAnswer?.type === "ORDERING" ? initialAnswer.numbers : exercise.orderingNumbers ?? []);
+    setMatchedPairs(initialAnswer?.type === "MATCHING" ? initialAnswer.pairs : []);
+    setSortingValues(initialAnswer?.type === "SORTING" ? initialAnswer.categoryByObjectId : {});
+    setPlaceValue(initialAnswer?.type === "PLACE_VALUE" ? { tens: initialAnswer.tens, units: initialAnswer.units } : exercise.placeValueMode === "BUILD" ? { tens: 0, units: 0 } : { tens: -1, units: -1 });
+    setOperationsAnswer(initialAnswer?.type === "OPS_ACTIVITY" ? initialAnswer : initialOperationsAnswer(exercise));
     setResult(undefined);
     setHints([]);
     setHintError(undefined);
-  }, [exercise.id]);
+  }, [exercise, initialAnswer]);
 
   const answer = useMemo(
-    () => answerFor(exercise, selectedOption, selectedIds),
-    [exercise, selectedIds, selectedOption],
+    () =>
+      exercise.type === "SPEAK_NUMBER"
+        ? transcript
+          ? { type: "SPEAK_NUMBER" as const, transcript }
+          : null
+        : exercise.type === "WRITE_NUMBER"
+          ? writtenValue
+            ? { type: "WRITE_NUMBER" as const, recognizedValue: writtenValue }
+            : null
+          : exercise.type === "FILL_BLANK"
+            ? /^(?:[0-9]|[1-9][0-9]|100)$/.test(blankValue) && Number(blankValue) <= (Number(exercise.skillId.slice(-2)) >= 11 ? 100 : exercise.skillId === "skill-num-04" ? 10 : 20) ? { type: "FILL_BLANK" as const, value: Number(blankValue) } : null
+            : exercise.type === "ORDERING"
+              ? orderedNumbers.length ? { type: "ORDERING" as const, numbers: orderedNumbers } : null
+              : exercise.type === "MATCHING"
+                ? matchedPairs.length === (exercise.matchingPairs?.length ?? 0) ? { type: "MATCHING" as const, pairs: matchedPairs } : null
+                : exercise.type === "SORTING"
+                  ? Object.keys(sortingValues).length === exercise.objects.length ? { type: "SORTING" as const, categoryByObjectId: sortingValues } : null
+                : exercise.type === "PLACE_VALUE"
+                  ? placeValue.tens >= 0 && placeValue.units >= 0 ? { type: "PLACE_VALUE" as const, ...placeValue } : null
+                : exercise.type === "OPS_ACTIVITY"
+                  ? operationsAnswer.value !== null ? operationsAnswer : null
+              : answerFor(exercise, selectedOption, selectedIds),
+    [exercise, selectedIds, selectedOption, transcript, writtenValue, blankValue, orderedNumbers, matchedPairs, sortingValues, placeValue, operationsAnswer],
   );
 
   function toggle(id: string) {
+    if (assessmentMode) onAssessmentDirty?.();
     setResult(undefined);
     setSelectedIds((ids) =>
       ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
@@ -525,15 +638,62 @@ export function ExerciseRenderer({
       </p>
       <h1 id={`${exercise.id}-title`}>{exercise.title}</h1>
       <ExerciseInstruction exercise={exercise} />
+      {assessmentMode && draftSaved ? (
+        <p className="counting-status" role="status">
+          Đã lưu tạm. Em có thể thay đổi rồi lưu lại.
+        </p>
+      ) : null}
       {!assessmentMode ? (
         <PracticeSoundToggle enabled={enabled} onChange={setEnabled} />
       ) : null}
-      {exercise.type === "MULTIPLE_CHOICE" ? (
+      {exercise.type === "SPEAK_NUMBER" &&
+      exercise.displayedNumber !== undefined ? (
+        <SpeakNumberExercise
+          key={`${exercise.id}-${attemptId ?? "pending"}`}
+          number={exercise.displayedNumber}
+          onRecognized={(value) => {
+            if (assessmentMode) onAssessmentDirty?.();
+            setTranscript(value);
+          }}
+          onPrepareSound={prepare}
+          onListeningChange={(listening) => playListeningCue(listening ? "start" : "end")}
+        />
+      ) : null}
+      {exercise.type === "WRITE_NUMBER" &&
+      exercise.displayedNumber !== undefined ? (
+        <WriteNumberExercise
+          key={`${exercise.id}-${attemptId ?? "pending"}`}
+          number={exercise.displayedNumber}
+          onRecognized={(value) => {
+            if (assessmentMode) onAssessmentDirty?.();
+            setWrittenValue(value);
+          }}
+        />
+      ) : null}
+      {exercise.type === "FILL_BLANK" ? (
+        <FillBlankExercise exercise={exercise} value={blankValue} onChange={(value) => {
+          if (assessmentMode) onAssessmentDirty?.();
+          setBlankValue(value);
+        }} />
+      ) : null}
+      {exercise.type === "ORDERING" ? (
+        <OrderingExercise numbers={orderedNumbers} onChange={(numbers) => {
+          if (assessmentMode) onAssessmentDirty?.();
+          setOrderedNumbers(numbers);
+        }} />
+      ) : null}
+      {exercise.type === "MATCHING" ? <MatchingExercise exercise={exercise} pairs={matchedPairs} onChange={(pairs) => { if (assessmentMode) onAssessmentDirty?.(); setMatchedPairs(pairs); }} /> : null}
+      {exercise.type === "SORTING" ? <SortingExercise exercise={exercise} values={sortingValues} onChange={(values) => { if (assessmentMode) onAssessmentDirty?.(); setSortingValues(values); }} /> : null}
+      {exercise.type === "PLACE_VALUE" ? <PlaceValueExercise exercise={exercise} value={placeValue} onChange={(value) => { if (assessmentMode) onAssessmentDirty?.(); setPlaceValue(value); }} /> : null}
+      {exercise.type === "OPS_ACTIVITY" ? <OperationsExercise exercise={exercise} answer={operationsAnswer} onChange={(value) => { if (assessmentMode) onAssessmentDirty?.(); setOperationsAnswer(value); }} /> : null}
+      {exercise.type === "MULTIPLE_CHOICE" && exercise.comparisonMode === "DRAG_SIGN" ? <CompareExercise exercise={exercise} selected={selectedOption} onSelect={(optionId) => { if (assessmentMode) onAssessmentDirty?.(); setSelectedOption(optionId); }} /> : null}
+      {exercise.type === "MULTIPLE_CHOICE" && exercise.comparisonMode !== "DRAG_SIGN" ? (
         <MultipleChoiceExercise
           exercise={exercise}
           selected={selectedOption}
           onSelect={(optionId) => {
             if (!assessmentMode) prepare();
+            if (assessmentMode) onAssessmentDirty?.();
             setSelectedOption(optionId);
           }}
         />
@@ -543,6 +703,11 @@ export function ExerciseRenderer({
           exercise={exercise}
           selectedIds={selectedIds}
           onToggle={toggle}
+          selectedOption={selectedOption}
+          onSelectOption={(optionId) => {
+            if (assessmentMode) onAssessmentDirty?.();
+            setSelectedOption(optionId);
+          }}
           onCountObject={(selectedCount) => {
             if (assessmentMode || !enabled) return;
             speakText(String(selectedCount));
@@ -598,8 +763,17 @@ export function ExerciseRenderer({
           type="button"
           disabled={assessmentMode && (Boolean(result) || assessmentSubmitted)}
           onClick={async () => {
+            if (assessmentMode) onAssessmentDirty?.();
             setSelectedOption(undefined);
             setSelectedIds([]);
+            setTranscript(undefined);
+            setWrittenValue(undefined);
+            setBlankValue("");
+            setOrderedNumbers(exercise.orderingNumbers ?? []);
+            setMatchedPairs([]);
+            setSortingValues({});
+            setPlaceValue(exercise.placeValueMode === "BUILD" ? { tens: 0, units: 0 } : { tens: -1, units: -1 });
+            setOperationsAnswer(initialOperationsAnswer(exercise));
             setResult(undefined);
             await onRestart?.();
           }}

@@ -1,0 +1,45 @@
+import type { Assessment, AssessmentQuestionSet, Exercise, Hint, Lesson, LearningMaterial, Topic } from "../../../types/learning";
+
+const names = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+export function numberWords(value: number): string {
+  if (value === 100) return "một trăm";
+  if (value < 10) return names[value];
+  const tens = Math.floor(value / 10), units = value % 10;
+  const prefix = tens === 1 ? "mười" : `${names[tens]} mươi`;
+  if (!units) return prefix;
+  return `${prefix} ${units === 5 ? "lăm" : tens > 1 && units === 1 ? "mốt" : tens > 1 && units === 4 ? "tư" : names[units]}`;
+}
+export const hundredTopic: Topic = { id: "topic-num100", subjectId: "subject-math-1", code: "TOP-NUM100", name: "Các số trong phạm vi 100", description: "Đếm, đọc, viết, so sánh và sắp xếp các số đến 100." };
+const specs: Array<[string, string, string, string[], string]> = [
+  ["11", "Đếm số lượng trong phạm vi 100", "M1-N01", ["05", "10"], "Đếm các bó chục và que rời để xác định số lượng."],
+  ["12", "Đọc số trong phạm vi 100", "M1-N01", ["06", "10"], "Nhận biết tên gọi và ký hiệu của số đến 100."],
+  ["13", "Viết số trong phạm vi 100", "M1-N01", ["07", "10"], "Viết hoặc chọn số từ cách đọc và hình biểu diễn."],
+  ["14", "So sánh hai số trong phạm vi 10", "M1-N03", ["01", "02"], "So sánh hai nhóm và chọn dấu lớn hơn, bé hơn hoặc bằng."],
+  ["15", "So sánh hai số trong phạm vi 100", "M1-N03", ["10", "12", "14"], "So sánh số chục trước, rồi so sánh đơn vị."],
+  ["16", "Sắp xếp tối đa bốn số trong phạm vi 100", "M1-N03", ["15"], "Sắp xếp tối đa bốn số theo thứ tự tăng hoặc giảm."],
+];
+export const hundredLessons: Lesson[] = specs.map(([code, title, outcome, prerequisites, summary]) => ({ id: `lesson-num-${code}`, topicId: code === "14" ? "topic-num10" : hundredTopic.id, code: `L-NUM-${code}`, title, summary, minutes: 14, skills: [{ role: "PRIMARY", skill: { id: `skill-num-${code}`, code: `NUM-${code}`, name: title, observableIndicator: summary, prerequisiteSkillIds: prerequisites.map((value) => `skill-num-${value}`), learningOutcome: { id: `outcome-${outcome.toLowerCase()}`, code: outcome, description: summary } } }] }));
+export const hundredMaterials: LearningMaterial[] = hundredLessons.map((lesson) => ({ id: `material-${lesson.id}`, lessonId: lesson.id, title: lesson.title, components: [{ type: "TEXT", text: lesson.summary }, { type: "TEXT", text: lesson.id.endsWith("11") ? "Một bó có 10 que. Bốn bó và bảy que rời là 47 que; mười bó là 100 que." : lesson.id.endsWith("12") || lesson.id.endsWith("13") ? "Đọc số chục trước, rồi đọc số đơn vị. Ví dụ 21 đọc là hai mươi mốt, 35 đọc là ba mươi lăm." : "So sánh hàng chục trước. Nếu bằng nhau, so sánh hàng đơn vị; dấu > chỉ lớn hơn, < chỉ bé hơn và = chỉ bằng nhau." }, { type: "TTS", text: lesson.summary }, { type: "VIDEO" }], video: { kind: "NONE" } }));
+const base = (id: string, skill: string, type: Exercise["type"], title: string, instruction: string, representationId: string): Exercise => ({ id, versionId: `${id}-v1`, code: id.toUpperCase(), skillId: `skill-num-${skill}`, type, title, instruction, instructionTts: instruction, representationId, difficulty: "MEDIUM", objects: [] });
+function count(id: string, value: number, build: boolean): Exercise {
+  return build ? { ...base(id, "11", "PLACE_VALUE", "Xếp bó chục và que rời", `Xếp ${Math.floor(value / 10)} bó chục và ${value % 10} que rời vào đúng vùng.`, "count-groups"), displayedNumber: value, placeValueMode: "BUILD" } : { ...base(id, "11", "FILL_BLANK", "Đếm que tính", "Đếm các bó chục và que rời rồi điền tổng số que.", "count-visual"), displayedNumber: value, visualCount: { tens: Math.floor(value / 10), units: value % 10 } };
+}
+function matching(id: string, skill: "12" | "13", values: number[]): Exercise { return { ...base(id, skill, "MATCHING", skill === "12" ? "Nối cách đọc với số" : "Nối hình với số", skill === "12" ? "Nối tên số với thẻ số phù hợp." : "Nối mỗi hình bó que với thẻ số phù hợp.", skill === "12" ? "word-cards" : "ten-unit-cards"), matchingPairs: values.map((value) => ({ leftId: `${skill === "12" ? "word" : "ten-units"}-${value}`, leftLabel: skill === "12" ? numberWords(value) : `${Math.floor(value / 10)} chục và ${value % 10} đơn vị`, rightId: `number-${value}`, rightLabel: String(value) })) }; }
+function read(id: string, value: number): Exercise { return { ...base(id, "12", "MULTIPLE_CHOICE", "Nghe và chọn số", "Nghe tên số rồi chọn thẻ số phù hợp.", "listening-choice"), instructionTts: `Hãy tìm số ${numberWords(value)}.`, listeningNumber: value, displayedNumber: value, options: [value, value === 100 ? 90 : value + 1, value > 10 ? value - 1 : value + 2].map((n) => ({ id: `number-${n}`, label: String(n) })) }; }
+function write(id: string, value: number): Exercise { return { ...base(id, "13", "WRITE_NUMBER", "Em tập viết số", `Hãy viết số ${value} vào ô bên dưới.`, "handwritten-number"), instructionTts: `Hãy viết số ${numberWords(value)} vào ô bên dưới.`, displayedNumber: value }; }
+function compare(id: string, skill: "14" | "15", a: number, b: number, drag = false): Exercise { return { ...base(id, skill, "MULTIPLE_CHOICE", "So sánh hai số", drag ? "Kéo hoặc chọn dấu thích hợp để so sánh hai số." : "Chọn dấu thích hợp để so sánh hai số.", `${skill === "14" ? "small" : "two-digit"}-${drag ? "drag" : "choice"}`), comparisonNumbers: [a, b], comparisonMode: drag ? "DRAG_SIGN" : "CHOICE", options: ["<", "=", ">"].map((sign) => ({ id: sign, label: sign })) }; }
+function ordering(id: string, skill: "15" | "16", numbers: number[], direction: "ASCENDING" | "DESCENDING"): Exercise { return { ...base(id, skill, "ORDERING", "Sắp xếp các số", direction === "ASCENDING" ? "Sắp xếp từ bé đến lớn." : "Sắp xếp từ lớn đến bé.", `number-cards-${direction.toLowerCase()}`), orderingNumbers: numbers, orderDirection: direction }; }
+function make(skill: string, prefix: string, variant: number): Exercise[] {
+  const ids = (index: number) => `num${skill}-${prefix}${index + 1}`;
+  const adjusted = (number: number) => variant ? number + variant <= 100 ? number + variant : number - variant : number;
+  if (skill === "11") return [23, 47, 80, 100, 63, 52, 94, 36].map((n, i) => count(ids(i), adjusted(n), i % 3 === 0 && adjusted(n) < 100));
+  if (skill === "12") return [72, 21, 45, 84, 15, 100, 36, 59].map((n, i) => { const value = adjusted(n); return i % 2 ? matching(ids(i), "12", [value, value === 100 ? 90 : value + 1, value > 10 ? value - 1 : value + 2]) : read(ids(i), value); });
+  if (skill === "13") return [54, 85, 100, 36, 72, 47, 90, 29].map((n, i) => write(ids(i), adjusted(n)));
+  if (skill === "14") return (variant === 2 ? [[1, 8], [9, 4], [2, 2], [10, 6], [3, 0], [5, 9], [6, 3], [7, 7]] : variant === 3 ? [[8, 2], [1, 7], [4, 4], [10, 5], [0, 9], [6, 1], [3, 7], [8, 8]] : [[4, 7], [8, 3], [5, 5], [0, 6], [9, 10], [7, 2], [3, 8], [6, 6]]).map(([a, b], i) => compare(ids(i), "14", a, b, i % 2 === 1));
+  if (skill === "15") return [[46, 64], [72, 27], [38, 35], [99, 100], [21, 21], [50, 49], [67, 76], [81, 18]].map(([a, b], i) => i % 2 ? ordering(ids(i), "15", variant ? [adjusted(b), adjusted(a)] : [a, b], "ASCENDING") : compare(ids(i), "15", adjusted(a), adjusted(b)));
+  return [[18, 45, 32, 9], [67, 28, 40, 11], [100, 75, 5, 24], [52, 31, 89, 16], [80, 41, 27, 60], [14, 93, 36, 70], [19, 44, 85, 62], [7, 56, 39, 99]].map((numbers, i) => ordering(ids(i), "16", variant ? numbers.map(adjusted).reverse() : numbers, i % 2 ? "DESCENDING" : "ASCENDING"));
+}
+export const hundredPractice = specs.flatMap(([skill]) => make(skill, "p", 0));
+export const hundredAssessments: Assessment[] = hundredLessons.map((lesson) => ({ id: `assessment-skill-num-${lesson.id.slice(-2)}`, lessonId: lesson.id, title: `Kiểm tra ${lesson.title.toLocaleLowerCase("vi-VN")}`, description: "Em hãy tự làm từng câu. Bài kiểm tra không có gợi ý.", exercises: make(lesson.id.slice(-2), "a", 2).slice(0, 5) }));
+export const hundredQuestionSets: Record<string, AssessmentQuestionSet[]> = Object.fromEntries(hundredAssessments.map((assessment) => [assessment.id, [{ version: `${assessment.id}-a`, exercises: assessment.exercises }, { version: `${assessment.id}-b`, exercises: make(assessment.lessonId.slice(-2), "b", 3).slice(3, 8) }]]));
+export function hundredHints(exercise: Exercise): Hint[] { const steps = exercise.skillId.endsWith("11") ? ["Hãy quan sát các bó và que rời.", "Mỗi bó có mười que.", "Đếm các bó theo chục rồi đếm tiếp que rời.", "Đếm lại từng nhóm để đối chiếu."] : exercise.skillId.endsWith("12") || exercise.skillId.endsWith("13") ? ["Hãy chú ý phần chục và đơn vị.", "Đọc phần chục trước, phần đơn vị sau.", "Tách số thành các chục và đơn vị.", "Đọc lại số và đối chiếu với thẻ."] : ["Hãy so sánh các số thật cẩn thận.", "So sánh hàng chục trước, rồi hàng đơn vị.", "Có thể dùng bảng chục và đơn vị hoặc tia số.", "Đọc lại kết quả để tự kiểm tra."]; return steps.map((text, index) => ({ id: `${exercise.id}-hint-${index + 1}`, sequenceNumber: (index + 1) as Hint["sequenceNumber"], supportLevel: index === 0 ? "LOW" : index === 1 ? "MEDIUM" : "HIGH", text })); }

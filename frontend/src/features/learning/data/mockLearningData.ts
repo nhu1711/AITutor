@@ -9,6 +9,11 @@ import type {
   Subject,
   Topic,
 } from "../../../types/learning";
+import { sequencingLesson, sequencingMaterial, sequencingPractice, sequencingHints } from "./numberSequencingData";
+import { withinTwentyLessons, withinTwentyMaterials, withinTwentyPractice, withinTwentyTopic, withinTwentyHints, tensUnitsTopic } from "./withinTwentyData";
+import { tensUnitsLessons, tensUnitsMaterials, tensUnitsHints, tensUnitsPractice } from "./tensUnitsData";
+import { hundredTopic, hundredLessons, hundredMaterials, hundredPractice, hundredHints } from "./numbersToHundred";
+import { operationsTopic, operationsLessons, operationsMaterials, operationsPractice, operationsHints } from "./operationsData";
 
 export const grades: Grade[] = [
   {
@@ -38,6 +43,10 @@ export const topics: Topic[] = [
     name: "Các số từ 0 đến 10",
     description: "Cùng quan sát, chỉ từng đồ vật và đếm thật chính xác.",
   },
+  withinTwentyTopic,
+  tensUnitsTopic,
+  hundredTopic,
+  operationsTopic,
 ];
 
 export const lessons: Lesson[] = [
@@ -45,7 +54,7 @@ export const lessons: Lesson[] = [
     id: "lesson-num-count",
     topicId: "topic-num10",
     code: "L-NUM-COUNT",
-    title: "Em đếm các đồ vật",
+    title: "Đếm đối tượng trong phạm vi 10",
     summary: "Chỉ từng đồ vật, đếm lần lượt rồi chọn số lượng phù hợp.",
     minutes: 12,
     skills: [
@@ -69,7 +78,7 @@ export const lessons: Lesson[] = [
         skill: {
           id: "skill-num-02",
           code: "NUM-02",
-          name: "Đọc số trong phạm vi 10",
+          name: "Đọc số từ 0 đến 10",
           observableIndicator: "Nhận biết và đọc số.",
           learningOutcome: {
             id: "outcome-m1-n01",
@@ -83,8 +92,8 @@ export const lessons: Lesson[] = [
         skill: {
           id: "skill-num-03",
           code: "NUM-03",
-          name: "Ghép số với số lượng",
-          observableIndicator: "Nối số với nhóm đồ vật phù hợp.",
+          name: "Viết/chọn ký hiệu số từ 0 đến 10",
+          observableIndicator: "Viết các chữ số từ 0 đến 10.",
           learningOutcome: {
             id: "outcome-m1-n01",
             code: "M1-N01",
@@ -113,6 +122,50 @@ export const materials: LearningMaterial[] = [
   },
 ];
 
+for (const [index, id, title, summary] of [
+  [1, "lesson-num-read", "Đọc số từ 0 đến 10", "Nhìn số và đọc thành tiếng."],
+  [2, "lesson-num-write", "Viết/chọn ký hiệu số từ 0 đến 10", "Tập viết chữ số trên bảng."],
+] as const) {
+  const skill = lessons[0]?.skills[index]?.skill;
+  if (!skill) continue;
+  lessons.push({
+    id,
+    topicId: "topic-num10",
+    code: id.toUpperCase(),
+    title,
+    summary,
+    minutes: 10,
+    skills: [{ role: "PRIMARY", skill }],
+  });
+  materials.push({
+    id: `material-${id}`,
+    lessonId: id,
+    title,
+    components: [
+      { type: "TEXT", text: summary },
+      {
+        type: "TEXT",
+        text:
+          index === 1
+            ? "Làm quen với các số: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10. Nhấn micro và đọc rõ số em nhìn thấy."
+            : "Quan sát hình dạng chữ số, rồi dùng chuột hoặc ngón tay viết vào ô. Chọn Xóa và viết lại khi cần.",
+      },
+    ],
+    video: { kind: "NONE" },
+  });
+}
+
+lessons.push(sequencingLesson);
+materials.push(sequencingMaterial);
+lessons.push(...withinTwentyLessons);
+materials.push(...withinTwentyMaterials);
+lessons.push(...tensUnitsLessons);
+materials.push(...tensUnitsMaterials);
+lessons.push(...hundredLessons);
+materials.push(...hundredMaterials);
+lessons.push(...operationsLessons);
+materials.push(...operationsMaterials);
+
 const objects = (
   prefix: string,
   count: number,
@@ -124,6 +177,37 @@ const objects = (
     label,
     symbol,
   }));
+
+export const recognitionPracticeExercises: Exercise[] = [
+  {
+    id: "exercise-n02-speak-8",
+    versionId: "exercise-n02-speak-8-v1",
+    representationId: "spoken-digit-8",
+    code: "EX-N02-SPEAK-8",
+    title: "Em đọc số",
+    type: "SPEAK_NUMBER",
+    difficulty: "EASY",
+    instruction: "Nhìn chữ số rồi đọc vào micro nhé.",
+    instructionTts: "Nhìn chữ số rồi đọc vào micro nhé.",
+    displayedNumber: 8,
+    objects: [],
+    skillId: "skill-num-02",
+  },
+  {
+    id: "exercise-n03-write-5",
+    versionId: "exercise-n03-write-5-v1",
+    representationId: "handwritten-digit-5",
+    code: "EX-N03-WRITE-5",
+    title: "Em tập viết số",
+    type: "WRITE_NUMBER",
+    difficulty: "EASY",
+    instruction: "Hãy viết số 5 vào ô bên dưới.",
+    instructionTts: "Hãy viết số năm vào ô bên dưới.",
+    displayedNumber: 5,
+    objects: [],
+    skillId: "skill-num-03",
+  },
+];
 
 export const practiceExercises: Exercise[] = [
   {
@@ -152,9 +236,10 @@ export const practiceExercises: Exercise[] = [
     title: "Chạm đếm ngôi sao",
     type: "TAP_TO_COUNT",
     difficulty: "EASY",
-    instruction: "Chạm từng ngôi sao một lần. Khi đủ, nhấn Kiểm tra.",
-    instructionTts: "Chạm từng ngôi sao một lần. Khi đủ, nhấn kiểm tra.",
+    instruction: "Chạm từng ngôi sao, rồi chọn số lượng.",
+    instructionTts: "Chạm từng ngôi sao, rồi chọn số lượng.",
     objects: objects("star", 5, "⭐", "ngôi sao"),
+    options: [4, 5, 6].map((count) => ({ id: `count-${count}`, label: String(count) })),
     skillId: "skill-num-01",
   },
   {
@@ -198,9 +283,10 @@ export const practiceExercises: Exercise[] = [
     title: "Chạm đếm các ngôi sao",
     type: "TAP_TO_COUNT",
     difficulty: "MEDIUM",
-    instruction: "Các ngôi sao đang xáo trộn. Chạm từng ngôi sao một lần.",
-    instructionTts: "Chạm từng ngôi sao một lần.",
+    instruction: "Chạm từng ngôi sao, rồi chọn số lượng.",
+    instructionTts: "Chạm từng ngôi sao, rồi chọn số lượng.",
     objects: objects("mixed-star", 7, "⭐", "ngôi sao"),
+    options: [6, 7, 8].map((count) => ({ id: `count-${count}`, label: String(count) })),
     skillId: "skill-num-01",
   },
   {
@@ -238,6 +324,7 @@ export const practiceExercises: Exercise[] = [
   },
 ];
 
+
 const assessmentExercise = (
   id: string,
   title: string,
@@ -257,17 +344,17 @@ const assessmentExercise = (
     type === "DRAG_DROP"
       ? `Đưa đủ ${count} ${label} vào khay, rồi nhấn Kiểm tra.`
       : type === "TAP_TO_COUNT"
-        ? `Chạm từng ${label} một lần, rồi nhấn Kiểm tra.`
+        ? `Chạm từng ${label}, rồi chọn số lượng.`
         : `Đếm tất cả ${label} rồi chọn đáp án đúng.`,
   instructionTts:
     type === "DRAG_DROP"
       ? `Hãy đếm ${count} ${label} rồi đưa vào khay.`
       : type === "TAP_TO_COUNT"
-        ? `Chạm từng ${label} một lần.`
+        ? `Chạm từng ${label}, rồi chọn số lượng.`
         : `Hãy đếm các ${label} rồi chọn đáp án.`,
   objects: objects(id, type === "DRAG_DROP" ? count + 2 : count, symbol, label),
   options:
-    type === "MULTIPLE_CHOICE"
+    type === "MULTIPLE_CHOICE" || type === "TAP_TO_COUNT"
       ? [
           { id: `count-${count - 1}`, label: String(count - 1) },
           { id: `count-${count}`, label: String(count) },
@@ -282,7 +369,7 @@ const assessmentExercise = (
 export const assessment: Assessment = {
   id: "assessment-num-01-a",
   lessonId: "lesson-num-count",
-  title: "Kiểm tra kỹ năng đếm",
+  title: "Kiểm tra đếm đối tượng trong phạm vi 10",
   description: "Em sẽ làm 5 nhiệm vụ độc lập. Bài kiểm tra không có gợi ý.",
   exercises: [
     assessmentExercise(
@@ -380,34 +467,106 @@ export const assessmentQuestionSets: AssessmentQuestionSet[] = [
   },
 ];
 
+export const recognitionAssessments: Assessment[] =
+  recognitionPracticeExercises.map((template) => ({
+    id: `assessment-${template.skillId}`,
+    lessonId:
+      template.type === "SPEAK_NUMBER" ? "lesson-num-read" : "lesson-num-write",
+    title:
+      template.type === "SPEAK_NUMBER" ? "Kiểm tra đọc số từ 0 đến 10" : "Kiểm tra viết/chọn ký hiệu số từ 0 đến 10",
+    description: "Em hãy tự làm từng câu nhé.",
+    exercises: Array.from({ length: 11 }, (_, number) => ({
+      ...template,
+      id: `assessment-${template.skillId}-${number}`,
+      versionId: `assessment-${template.skillId}-${number}-v1`,
+      representationId: `${template.type}-${number}`,
+      displayedNumber: number,
+      instruction:
+        template.type === "WRITE_NUMBER"
+          ? `Hãy viết số ${number} vào ô bên dưới.`
+          : template.instruction,
+      instructionTts:
+        template.type === "WRITE_NUMBER"
+          ? `Hãy viết số ${number} vào ô bên dưới.`
+          : template.instructionTts,
+    })),
+  }));
+
+for (const template of [...recognitionPracticeExercises]) {
+  for (let number = 0; number <= 10; number += 1) {
+    if (number === template.displayedNumber) continue;
+    const id = `${template.skillId}-${template.type.toLowerCase()}-${number}`;
+    recognitionPracticeExercises.push({
+      ...template,
+      id,
+      versionId: `${id}-v1`,
+      code: id.toUpperCase(),
+      representationId: `${template.type.toLowerCase()}-${number}`,
+      displayedNumber: number,
+      instruction: template.type === "WRITE_NUMBER" ? `Hãy viết số ${number} vào ô bên dưới.` : template.instruction,
+      instructionTts: template.type === "WRITE_NUMBER" ? `Hãy viết số ${number} vào ô bên dưới.` : template.instructionTts,
+    });
+  }
+}
+
 export const hintsByExerciseId: Record<string, Hint[]> = Object.fromEntries(
-  practiceExercises.map((exercise) => [
+  [...practiceExercises, ...recognitionPracticeExercises].map((exercise) => [
     exercise.id,
     [
       {
         id: `${exercise.id}-hint-1`,
         sequenceNumber: 1,
         supportLevel: "LOW",
-        text: "Hãy chỉ vào từng đồ vật khi em đếm.",
+        text:
+          exercise.type === "SPEAK_NUMBER"
+            ? "Hãy nhìn kỹ chữ số rồi đọc rõ vào micro."
+            : exercise.type === "WRITE_NUMBER"
+              ? "Hãy viết chậm từng nét trong ô."
+              : "Hãy chỉ vào từng đồ vật khi em đếm.",
       },
       {
         id: `${exercise.id}-hint-2`,
         sequenceNumber: 2,
         supportLevel: "LOW",
-        text: "Mỗi đồ vật chỉ được đếm một lần thôi nhé.",
+        text:
+          exercise.type === "SPEAK_NUMBER"
+            ? "Đưa micro lại gần và thử nói lại nhé."
+            : exercise.type === "WRITE_NUMBER"
+              ? "Em có thể xóa để viết lại."
+              : "Mỗi đồ vật chỉ được đếm một lần thôi nhé.",
       },
       {
         id: `${exercise.id}-hint-3`,
         sequenceNumber: 3,
         supportLevel: "MEDIUM",
-        text: "Đếm chậm từ 1, rồi nói số cuối cùng em vừa đếm.",
+        text:
+          exercise.type === "SPEAK_NUMBER"
+            ? "Hãy nói một số duy nhất."
+            : exercise.type === "WRITE_NUMBER"
+              ? "Quan sát hình dạng chữ số trước khi viết."
+              : "Đếm chậm từ 1, rồi nói số cuối cùng em vừa đếm.",
       },
       {
         id: `${exercise.id}-hint-4`,
         sequenceNumber: 4,
         supportLevel: "HIGH",
-        text: `Hãy kiểm tra lại: có ${exercise.objects.length} ${exercise.objects[0]?.label ?? "đồ vật"}.`,
+        text:
+          exercise.type === "SPEAK_NUMBER"
+            ? "Em hãy thử phát âm một lần nữa nhé."
+            : exercise.type === "WRITE_NUMBER"
+              ? "Em hãy viết lại chữ số thật rõ nhé."
+              : `Hãy kiểm tra lại: có ${exercise.objects.length} ${exercise.objects[0]?.label ?? "đồ vật"}.`,
       },
     ],
   ]),
 );
+
+for (const exercise of sequencingPractice) {
+  hintsByExerciseId[exercise.id] = sequencingHints(exercise);
+}
+for (const exercise of withinTwentyPractice) {
+  hintsByExerciseId[exercise.id] = withinTwentyHints(exercise);
+}
+for (const exercise of tensUnitsPractice) hintsByExerciseId[exercise.id] = tensUnitsHints(exercise);
+for (const exercise of hundredPractice) hintsByExerciseId[exercise.id] = hundredHints(exercise);
+for (const exercise of operationsPractice) hintsByExerciseId[exercise.id] = operationsHints(exercise);

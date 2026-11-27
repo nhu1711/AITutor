@@ -2,6 +2,8 @@
 
 Foundation monorepo for a Vietnamese primary-school AI Tutor. The catalog remains mock-first, while Phase 1.2A provides local PostgreSQL-backed Student/Teacher authentication.
 
+For a new conversation or handoff, start with [docs/project-handoff.md](docs/project-handoff.md).
+
 ## Stack and architecture
 
 - **Frontend:** React, TypeScript, Vite, React Router, TanStack Query, Zod, MSW, Vitest, and Testing Library.
@@ -23,6 +25,8 @@ npm run dev
 ```
 
 During local development, MSW intercepts the Phase 2 learning routes while all unhandled requests bypass to the backend. Therefore `VITE_API_MODE=real` can be used for real authentication at the same time as mock-first learning.
+
+For the mock-first NUM-02 voice and NUM-03 handwriting activities, including setup, model provenance, test results, and current limitations, see [Phase 3B recognition](docs/phase-3b-recognition.md).
 
 ## Run the backend
 
@@ -80,7 +84,7 @@ cd backend && mvn test && mvn package
 
 Phase 2 is mock-first and does not add or run a database migration. With the frontend running, sign in as a Student with the real backend, then follow:
 
-1. Open `/student`, choose **Bắt đầu học**, then follow **Lớp 1 → Toán → Các số từ 0 đến 10 → Em đếm các đồ vật**.
+1. Open `/student`, choose **Bắt đầu học**, then follow **Lớp 1 → Toán → Các số từ 0 đến 10 → Đếm đối tượng trong phạm vi 10**.
 2. Open **Học bài**. NUM-01 intentionally shows the friendly “Bài giảng chưa có nội dung” state because no real video is supplied; choose **Đi tới luyện tập**.
 3. Complete the seven activities using choices, touch-to-count, or drag-and-drop. Drag-and-drop also has a button/keyboard alternative. Press **Kiểm tra** to submit; selecting, dragging, or tapping alone does not submit an attempt.
 4. Use **Xin gợi ý** to receive four increasing hints. Assessment has no hint control.

@@ -3,8 +3,15 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { setupServer } from "msw/node";
-import { GradesPage, LessonDetailPage, TopicsPage } from "./LearningPages";
+import {
+  GradesPage,
+  LearnPage,
+  LessonDetailPage,
+  PracticePage,
+  TopicsPage,
+} from "./LearningPages";
 import { handlers } from "../../../mocks/handlers";
+import { learningApi } from "../api/learningApi";
 import {
   openPracticeExercise,
   resetLearningStore,
@@ -46,6 +53,43 @@ it("loads the grade from the mock curriculum API", async () => {
   );
 });
 
+it("returns separate initial mastery for the new recognition skills", async () => {
+  for (const skillId of ["skill-num-02", "skill-num-03"]) {
+    await expect(learningApi.getMastery(skillId)).resolves.toMatchObject({
+      skillId,
+      level: "NOT_STARTED",
+    });
+  }
+});
+
+it("shows reading lesson material from the mock API", async () => {
+  renderPage(
+    <LearnPage />,
+    "/student/lessons/lesson-num-read/learn",
+    "/student/lessons/:lessonId/learn",
+  );
+  expect(await screen.findByText(/Nhấn micro và đọc rõ/)).toBeInTheDocument();
+});
+
+it("shows the current lesson title in its practice session", async () => {
+  const view = renderPage(<PracticePage />, "/student/lessons/lesson-num-10/practice", "/student/lessons/:lessonId/practice");
+  expect(await screen.findByText("Xác định chục và đơn vị")).toBeInTheDocument();
+  expect(screen.queryByText("Đếm đối tượng trong phạm vi 10")).not.toBeInTheDocument();
+  view.unmount();
+});
+
+it("shows a visual digit example in the writing lesson", async () => {
+  renderPage(<LearnPage />, "/student/lessons/lesson-num-write/learn", "/student/lessons/:lessonId/learn");
+  expect(await screen.findByLabelText("Ví dụ chữ số")).toHaveTextContent("0123");
+});
+
+it("shows NUM-04 material and a number line through the learning API", async () => {
+  renderPage(<LearnPage />, "/student/lessons/lesson-num-order/learn", "/student/lessons/:lessonId/learn");
+  expect(await screen.findByRole("heading", { name: "Sắp thứ tự số trong phạm vi 10" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Tia số từ 0 đến 10")).toHaveTextContent("012345678910");
+  await expect(learningApi.getMastery("skill-num-04")).resolves.toMatchObject({ level: "NOT_STARTED" });
+});
+
 it("shows named target and supporting skills on the lesson detail", async () => {
   renderPage(
     <LessonDetailPage />,
@@ -74,7 +118,7 @@ it("opens subject topic blocks by default and lets a learner collapse them", asy
   expect(topicToggle).toHaveAttribute("aria-expanded", "true");
   const outlinePanel = document.getElementById("topic-panel-topic-num10");
   expect(outlinePanel).not.toBeNull();
-  expect(outlinePanel).toHaveTextContent("Em đếm các đồ vật");
+  expect(outlinePanel).not.toHaveTextContent("Kỹ năng em sẽ luyện");
   expect(outlinePanel).toHaveTextContent("Đếm đối tượng trong phạm vi 10");
 
   fireEvent.click(topicToggle);

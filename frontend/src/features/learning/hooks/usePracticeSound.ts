@@ -69,10 +69,17 @@ export function usePracticeSound() {
     if (context) playTone(context, 420, 0.1, 0.05);
   }, [enabled, getAudioContext]);
 
+  const playListeningCue = useCallback((state: "start" | "end") => {
+    if (!enabled) return;
+    const context = getAudioContext();
+    if (context) playTone(context, state === "start" ? 880 : 580, 0.12, 0.035);
+  }, [enabled, getAudioContext]);
+
   return {
     enabled,
     setEnabled,
     prepare: getAudioContext,
     playDrop,
+    playListeningCue,
   };
 }

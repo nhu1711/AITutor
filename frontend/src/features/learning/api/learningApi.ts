@@ -86,7 +86,7 @@ export const learningApi = {
       },
     ),
   startAssessmentAttempt: (sessionId: string, exerciseId: string) =>
-    api<Attempt>(
+    api<Pick<Attempt, "id" | "exerciseId" | "status" | "answer">>(
       `/learning/assessment-sessions/${sessionId}/exercises/${exerciseId}/attempts`,
       {
         method: "POST",
@@ -100,7 +100,7 @@ export const learningApi = {
       },
     ),
   submitAssessmentAttempt: (attemptId: string, answer: ExerciseAnswer) =>
-    api<GradeResult>(`/learning/assessment-attempts/${attemptId}/submit`, {
+    api<{ saved: true }>(`/learning/assessment-attempts/${attemptId}/submit`, {
       method: "POST",
       body: answer,
     }),

@@ -12,16 +12,13 @@ The TypeScript contracts in `frontend/src/types/learning.ts` are the intended AP
 Open question
   -> create/find IN_PROGRESS Attempt
   -> learner changes answer, taps, drags, requests hint (same Attempt)
-  -> learner presses Check / Save answer
-  -> grade once and mark Attempt SUBMITTED
-  -> emit learning events
-  -> Practice updates preliminary progress only
+  -> Practice: learner presses Check; grade and update preliminary progress
 
 Assessment
   -> create immutable IN_PROGRESS AssessmentSession + selected question set
   -> create one Attempt per session question
-  -> submit every question once
-  -> complete session
+  -> save or edit a draft for each question while IN_PROGRESS
+  -> submit the whole session; grade each answer once and mark SUBMITTED
   -> evaluate that session only for mastery confirmation
 ```
 
@@ -45,7 +42,7 @@ Answer contracts sent at submission:
 | Exercise type | `ExerciseAnswer` data |
 | --- | --- |
 | `MULTIPLE_CHOICE` | `optionId` |
-| `TAP_TO_COUNT` | `objectIds` |
+| `TAP_TO_COUNT` | `objectIds` and the chosen `optionId` |
 | `DRAG_DROP` | `itemIds` |
 
 For drag counting, the mock accepts **any distinct valid objects** whose count equals `targetCount`; it does not require one fixed subset of source IDs.
@@ -62,10 +59,10 @@ For drag counting, the mock accepts **any distinct valid objects** whose count e
 | `context` | Start | `PRACTICE` or `ASSESSMENT`. |
 | `assessmentSessionId` | Start, Assessment only | Links a question attempt to its immutable session. |
 | `attemptNumber` | Start | Retry sequence for the same exercise/context/session. |
-| `status` | Start/submit | `IN_PROGRESS` at start; `SUBMITTED` only after Check/Save answer. |
+| `status` | Start/submit | Assessment stays `IN_PROGRESS` while drafts are saved; `SUBMITTED` after the whole assessment is submitted. |
 | `startedAt` | Start | UTC timestamp. |
 | `submittedAt`, `durationMs` | Submit | Submission timestamp and elapsed time. |
-| `answer` | Submit | The typed answer payload. |
+| `answer` | Draft save or submit | The typed answer payload; assessment drafts may be edited before final submission. |
 | `correct` | Submit | Grade result calculated by the mock service/backend boundary. |
 | `hintCount` | Each shown Practice hint | Number of hints used in this exact attempt. |
 | `countedEvidence` | Submit | Whether the submitted interaction contains valid counting evidence. |
@@ -151,6 +148,8 @@ Only submitted Practice attempts are considered. Practice can improve preliminar
 | Any Practice result | Never `MASTERED` |
 
 If a learner is already `MASTERED`, later Practice does not automatically reduce that state.
+
+For NUM-02 and NUM-03, a completed 11-question assessment uses separate experimental thresholds: 0–7 correct is `DEVELOPING`, 8–9 is `NEARLY_MASTERED`, and 10–11 with no hints is `MASTERED`. Recognition quality has not been validated for high-stakes educational decisions. The following counting-evidence rules apply to NUM-01.
 
 ### Assessment confirmation for NUM-01
 

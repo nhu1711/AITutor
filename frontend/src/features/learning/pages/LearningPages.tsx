@@ -24,6 +24,7 @@ import { LessonVideoPlayer } from "../components/LessonVideoPlayer";
 import { ExerciseRenderer } from "../components/ExerciseRenderer";
 import { CelebrationEffect } from "../components/CelebrationEffect";
 import { ExerciseSessionFrame } from "../components/ExerciseSessionFrame";
+import { NumberLine } from "../components/NumberSequenceExercises";
 import { celebrationConfig } from "../config/celebrationConfig";
 import {
   useAssessment,
@@ -39,6 +40,7 @@ import { learningApi } from "../api/learningApi";
 import type {
   AssessmentResult,
   AssessmentSessionStart,
+  ExerciseAnswer,
   PracticeProgress,
 } from "../../../types/learning";
 
@@ -300,23 +302,6 @@ export function TopicsPage() {
                           </div>
                           <div className="course-outline-lesson-copy">
                             <h2>{lesson.title}</h2>
-                            <div className="course-outline-skills">
-                              <strong>Kỹ năng em sẽ luyện</strong>
-                              <ul>
-                                {lesson.skills.map((lessonSkill) => (
-                                  <li
-                                    className={
-                                      lessonSkill.role === "PRIMARY"
-                                        ? "is-primary"
-                                        : undefined
-                                    }
-                                    key={lessonSkill.skill.id}
-                                  >
-                                    {lessonSkill.skill.name}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
                           </div>
                           <div className="course-outline-lesson-actions">
                             <small>
@@ -496,6 +481,32 @@ export function LearnPage() {
             backTo={`/student/lessons/${lessonId}`}
             practiceTo={`/student/lessons/${lessonId}/practice`}
           />
+          {lessonId !== "lesson-num-count" ? (
+            <section className="exercise-card" aria-label="Nội dung bài học">
+              <h1>{query.data.title}</h1>
+              {query.data.components.map((component, index) =>
+                component.text ? (
+                  <p key={`${component.type}-${index}`}>{component.text}</p>
+                ) : null,
+              )}
+              {lessonId === "lesson-num-order" ? <NumberLine /> : null}
+              {lessonId === "lesson-num-read" ? (
+                <div className="choice-list" aria-label="Các số từ 0 đến 10">
+                  {Array.from({ length: 11 }, (_, number) => (
+                    <span className="learning-chip" key={number}>{number}</span>
+                  ))}
+                </div>
+              ) : null}
+              {lessonId === "lesson-num-write" ? (
+                <div className="choice-list" aria-label="Ví dụ chữ số">
+                  <span className="learning-chip">0</span>
+                  <span className="learning-chip">1</span>
+                  <span className="learning-chip">2</span>
+                  <span className="learning-chip">3</span>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
         </section>
       ) : null}
     </QueryState>
@@ -505,6 +516,7 @@ export function LearnPage() {
 export function PracticePage() {
   const { lessonId = "" } = useParams();
   const query = usePracticeExercises(lessonId);
+  const lessonQuery = useLesson(lessonId);
   const [index, setIndex] = useState(0);
   const [practiceCompleteKey, setPracticeCompleteKey] = useState<string>();
   const [practiceRunId, setPracticeRunId] = useState<string>();
@@ -549,7 +561,7 @@ export function PracticePage() {
   }
 
   return (
-    <QueryState loading={query.isLoading} error={query.error}>
+    <QueryState loading={query.isLoading || lessonQuery.isLoading} error={query.error ?? lessonQuery.error}>
       {query.data?.[index] ? (
         <section className="learning-page">
           <LearningBreadcrumb
@@ -560,6 +572,7 @@ export function PracticePage() {
           />
           <ExerciseSessionFrame
             mode="PRACTICE"
+            title={lessonQuery.data?.title}
             current={index + 1}
             total={query.data.length}
             flaggedQuestionIndexes={flaggedQuestionIndexes}
@@ -637,6 +650,7 @@ export function AssessmentPage() {
   const [assessmentAttemptIds, setAssessmentAttemptIds] = useState<
     Record<string, string>
   >({});
+  const [assessmentDrafts, setAssessmentDrafts] = useState<Record<string, ExerciseAnswer>>({});
   const [savedExerciseIds, setSavedExerciseIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -687,6 +701,10 @@ export function AssessmentPage() {
             ...current,
             [exercise.id]: attempt.id,
           }));
+          if (attempt.answer) {
+            const answer = attempt.answer;
+            setAssessmentDrafts((current) => ({ ...current, [exercise.id]: answer }));
+          }
         }
       })
       .catch((caught) => {
@@ -766,6 +784,7 @@ export function AssessmentPage() {
       {session && exercise ? (
         <ExerciseSessionFrame
           mode="ASSESSMENT"
+          title={assessment.title}
           current={index + 1}
           total={session.exercises.length}
           flaggedQuestionIndexes={flaggedQuestionIndexes}
@@ -816,7 +835,15 @@ export function AssessmentPage() {
             showProgress={false}
             attemptId={assessmentAttemptIds[exercise.id]}
             assessmentMode
-            assessmentSubmitted={savedExerciseIds.has(exercise.id)}
+            initialAnswer={assessmentDrafts[exercise.id]}
+            draftSaved={savedExerciseIds.has(exercise.id)}
+            onAssessmentDirty={() => {
+              setSavedExerciseIds((current) => {
+                const next = new Set(current);
+                next.delete(exercise.id);
+                return next;
+              });
+            }}
             onAssessmentAnswer={async (answer) => {
               const attemptId = assessmentAttemptIds[exercise.id];
               if (!attemptId)
@@ -828,6 +855,7 @@ export function AssessmentPage() {
               setSavedExerciseIds((current) =>
                 new Set(current).add(exercise.id),
               );
+              setAssessmentDrafts((current) => ({ ...current, [exercise.id]: answer }));
               return graded;
             }}
           />

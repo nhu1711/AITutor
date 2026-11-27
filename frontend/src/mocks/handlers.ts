@@ -5,6 +5,8 @@ import {
   lessons,
   materials,
   practiceExercises,
+  recognitionPracticeExercises,
+  recognitionAssessments,
   subjects,
   topics,
 } from "../features/learning/data/mockLearningData";
@@ -19,11 +21,16 @@ import {
   restartPracticeRun,
   startAssessmentAttempt,
   startAssessmentSession,
-  submitAssessmentAttempt,
+  saveAssessmentDraft,
   submitPracticeRun,
   completeAssessmentSession,
 } from "./learningStore";
 import type { ExerciseAnswer } from "../types/learning";
+import { sequencingAssessment, sequencingPractice } from "../features/learning/data/numberSequencingData";
+import { withinTwentyAssessments, withinTwentyPractice } from "../features/learning/data/withinTwentyData";
+import { tensUnitsAssessments, tensUnitsPractice } from "../features/learning/data/tensUnitsData";
+import { hundredAssessments, hundredPractice } from "../features/learning/data/numbersToHundred";
+import { operationsAssessments, operationsPractice } from "../features/learning/data/operationsData";
 
 const studentId = (request: Request) =>
   request.headers.get("x-mock-student-id") ?? "__not-a-student__";
@@ -70,14 +77,39 @@ export const handlers = [
     return material ? HttpResponse.json(material) : notFound();
   }),
   http.get("*/api/v1/learning/lessons/:lessonId/exercises", ({ params }) =>
-    params.lessonId === "lesson-num-count"
+    params.lessonId === "lesson-num-order"
+      ? HttpResponse.json(sequencingPractice)
+      : params.lessonId === "lesson-num-count"
       ? HttpResponse.json(practiceExercises)
-      : notFound(),
+      : params.lessonId === "lesson-num-read"
+        ? HttpResponse.json(
+            recognitionPracticeExercises.filter(
+              (item) => item.type === "SPEAK_NUMBER",
+            ),
+          )
+        : params.lessonId === "lesson-num-write"
+          ? HttpResponse.json(
+              recognitionPracticeExercises.filter(
+                (item) => item.type === "WRITE_NUMBER",
+              ),
+            )
+          : operationsAssessments.some((item) => item.lessonId === params.lessonId)
+            ? HttpResponse.json(operationsPractice.filter((item) => item.skillId === `skill-ops-${String(params.lessonId).slice(-2)}`))
+          : hundredAssessments.some((item) => item.lessonId === params.lessonId)
+            ? HttpResponse.json(hundredPractice.filter((item) => item.skillId === `skill-num-${String(params.lessonId).slice(-2)}`))
+          : tensUnitsAssessments.some((item) => item.lessonId === params.lessonId)
+            ? HttpResponse.json(tensUnitsPractice.filter((item) => item.skillId === `skill-num-${String(params.lessonId).slice(-2)}`))
+          : withinTwentyPractice.some((item) => item.id.startsWith(`num${String(params.lessonId).slice(-2)}-`))
+            ? HttpResponse.json(withinTwentyPractice.filter((item) => item.skillId === `skill-num-${String(params.lessonId).slice(-2)}`))
+          : notFound(),
   ),
   http.get("*/api/v1/learning/lessons/:lessonId/assessment", ({ params }) =>
-    params.lessonId === assessment.lessonId
-      ? HttpResponse.json(assessment)
-      : notFound(),
+    (() => {
+      const match = [assessment, ...recognitionAssessments, sequencingAssessment, ...withinTwentyAssessments, ...tensUnitsAssessments, ...hundredAssessments, ...operationsAssessments].find(
+        (item) => item.lessonId === params.lessonId,
+      );
+      return match ? HttpResponse.json(match) : notFound();
+    })(),
   ),
   http.post(
     "*/api/v1/learning/practice/exercises/:exerciseId/runs",
@@ -196,15 +228,19 @@ export const handlers = [
   ),
   http.post(
     "*/api/v1/learning/assessment-sessions/:sessionId/exercises/:exerciseId/attempts",
-    ({ params, request }) =>
-      HttpResponse.json(
-        startAssessmentAttempt(
-          studentId(request),
-          String(params.sessionId),
-          String(params.exerciseId),
-        ),
-        { status: 201 },
-      ),
+    ({ params, request }) => {
+      const attempt = startAssessmentAttempt(
+        studentId(request),
+        String(params.sessionId),
+        String(params.exerciseId),
+      );
+      return HttpResponse.json({
+        id: attempt.id,
+        exerciseId: attempt.exerciseId,
+        status: attempt.status,
+        answer: attempt.answer,
+      }, { status: 201 });
+    },
   ),
   http.post(
     "*/api/v1/learning/assessment-attempts/:attemptId/submit",
@@ -216,13 +252,12 @@ export const handlers = [
           { status: 400 },
         );
       }
-      return HttpResponse.json(
-        submitAssessmentAttempt(
-          studentId(request),
-          String(params.attemptId),
-          answer,
-        ),
+      saveAssessmentDraft(
+        studentId(request),
+        String(params.attemptId),
+        answer,
       );
+      return HttpResponse.json({ saved: true });
     },
   ),
   http.post(
@@ -235,8 +270,9 @@ export const handlers = [
   http.get(
     "*/api/v1/learning/skills/:skillId/mastery",
     ({ params, request }) => {
-      if (params.skillId !== "skill-num-01") return notFound();
-      return HttpResponse.json(getMastery(studentId(request), "skill-num-01"));
+      const skillId = String(params.skillId);
+      if (!lessons.some((lesson) => lesson.skills.some((item) => item.skill.id === skillId))) return notFound();
+      return HttpResponse.json(getMastery(studentId(request), skillId));
     },
   ),
 ];

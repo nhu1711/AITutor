@@ -1,5 +1,16 @@
 export type LessonSkillRole = "PRIMARY" | "SUPPORTING";
-export type ExerciseType = "MULTIPLE_CHOICE" | "DRAG_DROP" | "TAP_TO_COUNT";
+export type ExerciseType =
+  | "MULTIPLE_CHOICE"
+  | "DRAG_DROP"
+  | "TAP_TO_COUNT"
+  | "SPEAK_NUMBER"
+  | "WRITE_NUMBER"
+  | "FILL_BLANK"
+  | "ORDERING"
+  | "MATCHING"
+  | "SORTING"
+  | "PLACE_VALUE"
+  | "OPS_ACTIVITY";
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
 export type MaterialComponentType =
   "VIDEO" | "IMAGE" | "TEXT" | "AUDIO" | "TTS" | "EMBED";
@@ -46,7 +57,9 @@ export type Skill = {
   code: string;
   name: string;
   observableIndicator: string;
+  prerequisiteSkillIds?: string[];
   learningOutcome: LearningOutcome;
+  additionalLearningOutcomes?: LearningOutcome[];
 };
 
 export type LessonSkill = {
@@ -101,6 +114,19 @@ export type Exercise = {
   options?: Array<{ id: string; label: string }>;
   dropZoneLabel?: string;
   targetCount?: number;
+  displayedNumber?: number;
+  numberSequence?: (number | null)[];
+  orderingNumbers?: number[];
+  orderDirection?: "ASCENDING" | "DESCENDING";
+  matchingPairs?: Array<{ leftId: string; leftLabel: string; rightId: string; rightLabel: string }>;
+  sortingCategories?: Array<{ id: string; label: string }>;
+  sortingCorrectCategoryByObjectId?: Record<string, string>;
+  placeValueMode?: "BUILD" | "DECOMPOSE";
+  comparisonNumbers?: [number, number];
+  comparisonMode?: "CHOICE" | "DRAG_SIGN";
+  listeningNumber?: number;
+  visualCount?: { tens: number; units: number };
+  operations?: { mode: "ADD_OBJECTS" | "REMOVE_OBJECTS" | "TEN_FRAME" | "GROUP_SPLIT" | "NUMBER_LINE" | "CALCULATE" | "CHOICE"; left: number; right: number; operator: "+" | "-"; symbol: string; objectLabel: string };
   skillId: string;
 };
 
@@ -114,7 +140,15 @@ export type Hint = {
 export type ExerciseAnswer =
   | { type: "MULTIPLE_CHOICE"; optionId: string }
   | { type: "DRAG_DROP"; itemIds: string[] }
-  | { type: "TAP_TO_COUNT"; objectIds: string[] };
+  | { type: "TAP_TO_COUNT"; objectIds: string[]; optionId: string }
+  | { type: "SPEAK_NUMBER"; transcript: string }
+  | { type: "WRITE_NUMBER"; recognizedValue: string }
+  | { type: "FILL_BLANK"; value: number }
+  | { type: "ORDERING"; numbers: number[] }
+  | { type: "MATCHING"; pairs: Array<{ leftId: string; rightId: string }> }
+  | { type: "SORTING"; categoryByObjectId: Record<string, string> }
+  | { type: "PLACE_VALUE"; tens: number; units: number }
+  | { type: "OPS_ACTIVITY"; selectedIds: string[]; cells: Array<"A" | "B" | null>; position: number; jumps: number; value: number | null };
 
 export type GradeResult = {
   attemptId: string;

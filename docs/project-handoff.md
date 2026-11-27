@@ -1,0 +1,34 @@
+# Bàn giao nhanh dự án Catemy
+
+Tài liệu này giúp bắt đầu cuộc trò chuyện mới mà không cần đọc lại lịch sử trò chuyện hoặc toàn bộ repository. Trước khi sửa, đọc `AGENTS.md`, các quy tắc `.agent/rules/` liên quan và kiểm tra trực tiếp các file thuộc phạm vi thay đổi; tài liệu mô tả trạng thái tại thời điểm viết và có thể chưa phản ánh thay đổi sau đó.
+
+## Các tài liệu nên đọc
+
+- [Kiến trúc và cách chạy](../README.md): cấu trúc, lệnh chạy và kiểm thử, authentication.
+- [Quy tắc dự án](../AGENTS.md) và `.agent/rules/`: kiến trúc, frontend, bảo mật và kiểm thử.
+- [Luồng luyện tập và mastery](learning-attempt-mastery-flow.md): hợp đồng Attempt, PracticeProgress, AssessmentSession và dữ liệu liên quan. Đối chiếu source trước khi thay đổi quy tắc đánh giá.
+- [Thiết kế giao diện học](learning-ui-design.md) và `.agent/rules/frontend.md`: nhận diện Catemy, responsive và component có thể tái sử dụng.
+- [NUM-02/03](phase-3b-recognition.md): nhận diện giọng nói/chữ viết, cấu hình, ngưỡng và giới hạn.
+- [NUM-04](phase-3c-num04.md): học liệu, hai loại bài tập, gợi ý, kiểm tra và mastery.
+- [NUM-05–08](phase-3d-num05-num08.md): nội dung phạm vi 20, nối thẻ, nhóm một chục và giới hạn assessment/mastery hiện tại.
+- [NUM-08–10](phase-3e-tens-units.md): topic chục và đơn vị, số tròn chục và tạo số hai chữ số.
+- [NUM-11–16](phase-3f-num11-num16.md): đếm/đọc/viết số đến 100, so sánh và sắp xếp; NUM-14 thuộc topic số 0–10.
+- [OPS-01–09](phase-ops01-ops09.md): gộp, tách, phép cộng/trừ và tính trong phạm vi 10.
+- [Từ mock sang backend](phase-2-mock-to-real.md) và [kết nối database](database-connection.md): ranh giới tích hợp.
+
+## Trạng thái kỹ thuật
+
+- Frontend dùng React, TypeScript, Vite và MSW. Module học hiện **mock-first**, chấm điểm ở mock store; dữ liệu học trong bộ nhớ, bị đặt lại khi tải lại trang. Không coi mock trong trình duyệt là bảo mật answer key.
+- Backend Java 17/Spring Boot và PostgreSQL được dùng cho authentication; không suy ra dữ liệu học đã được lưu PostgreSQL. Không sửa migration đã áp dụng hoặc xóa dữ liệu khi chưa có yêu cầu.
+- NUM-01 là đếm; NUM-02 là đọc số bằng micro; NUM-03 là viết số; NUM-04 là sắp thứ tự số. Các kỹ năng nằm trong chủ đề Toán lớp 1, số 0–10. Các quy tắc mastery và giới hạn hiện tại nằm trong tài liệu từng phase và source `features/learning/domain/mastery.ts`.
+- Chủ đề số 11–20 có NUM-05 đếm, NUM-06 đọc bằng micro và NUM-07 viết/chọn; NUM-08–10 thuộc chủ đề chục và đơn vị. Các biến thể kiểm tra NUM-05–08 hiện tái dùng nội dung luyện tập và mastery chưa áp dụng đầy đủ quy tắc riêng của Phase 3D; xem tài liệu phase trước khi phát triển tiếp.
+- Session kiểm tra hỗ trợ lưu nháp, sửa đáp án trước khi nộp và giữ kết quả sau khi hoàn tất. Practice không xác nhận mastery.
+- Xác nhận dùng dịch vụ nhận giọng nói được nhớ trong session của tab theo học sinh; có thể thu hồi. Giọng nói có thể được trình duyệt gửi đến dịch vụ bên ngoài.
+- Giao diện học sử dụng headbar, font Nunito, màu Catemy và bố cục responsive. Các tương tác cần hỗ trợ bàn phím/chạm; không làm lộ đáp án hoặc phản hồi đúng/sai trong lúc kiểm tra.
+
+## Khi tiếp tục công việc
+
+1. Đọc yêu cầu mới, tài liệu liên quan và `git status`; giữ lại thay đổi chưa commit của người dùng.
+2. Kiểm tra source và test **liên quan trực tiếp** để xác nhận trạng thái, vì tài liệu không thay thế bằng chứng trong code hoặc runtime.
+3. Thực hiện thay đổi trong đúng phạm vi, chạy kiểm thử phù hợp và cập nhật tài liệu khi flow hoặc hợp đồng thay đổi.
+4. Không công bố đã kiểm thử trên thiết bị thật khi chỉ có unit test hoặc mô phỏng. Touch/stylus thật và độ chính xác nhận diện chữ viết trẻ em vẫn cần kiểm chứng rộng hơn.
