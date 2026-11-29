@@ -1,4 +1,6 @@
 spring:
+  mail:
+    host: localhost
   datasource:
     url: jdbc:postgresql://${TEST_DB_HOST:localhost}:${TEST_DB_PORT:5432}/${TEST_DB_NAME}
     username: ${TEST_DB_USERNAME}

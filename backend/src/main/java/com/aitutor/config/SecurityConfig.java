@@ -59,6 +59,9 @@ public class SecurityConfig {
                         "/oauth2/**",
                         "/login/oauth2/**",
                         "/api/v1/catalog/**",
+                        "/api/v1/curriculum/**",
+                        "/api/v1/learning/**",
+                        "/api/v1/teacher/students/**",
                         "/api/v1/auth/**",
                         "/api/v1/admin/auth/**")
                     .permitAll()

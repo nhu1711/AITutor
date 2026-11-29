@@ -21,16 +21,33 @@ import type {
   TopicOutline,
 } from "../../../types/learning";
 
+async function catalogWithMockFallback<T extends { id: string }>(path: string): Promise<T[]> {
+  if (import.meta.env.VITE_API_MODE !== "real" || !import.meta.env.DEV) return api<T[]>(path);
+  const [real, mock] = await Promise.all([
+    api<T[]>(path),
+    api<T[]>(`${path}${path.includes("?") ? "&" : "?"}mockCatalog=1`),
+  ]);
+  const fromReal = new Map(real.map((entry) => [entry.id, entry]));
+  return [...mock.map((entry) => fromReal.get(entry.id) ?? entry),
+    ...real.filter((entry) => !mock.some((item) => item.id === entry.id))];
+}
+
 export const learningApi = {
   getGrades: () => api<Grade[]>("/curriculum/grades"),
   getSubjects: (gradeId: string) =>
     api<Subject[]>(`/curriculum/grades/${gradeId}/subjects`),
   getTopics: (subjectId: string) =>
-    api<Topic[]>(`/curriculum/subjects/${subjectId}/topics`),
+    catalogWithMockFallback<Topic>(`/curriculum/subjects/${subjectId}/topics`),
   getSubjectOutline: (subjectId: string) =>
-    api<TopicOutline[]>(`/curriculum/subjects/${subjectId}/outline`),
+    catalogWithMockFallback<TopicOutline>(`/curriculum/subjects/${subjectId}/outline`).then(async (topics) => {
+      if (import.meta.env.VITE_API_MODE !== "real" || !import.meta.env.DEV) return topics;
+      const mock = await api<TopicOutline[]>(`/curriculum/subjects/${subjectId}/outline?mockCatalog=1`);
+      return topics.map((topic) => topic.id === "topic-num10"
+        ? { ...topic, lessons: [...topic.lessons, ...(mock.find((item) => item.id === topic.id)?.lessons.filter((lesson) => lesson.id !== "lesson-num-count") ?? [])] }
+        : topic);
+    }),
   getLessons: (topicId: string) =>
-    api<Lesson[]>(`/curriculum/topics/${topicId}/lessons`),
+    catalogWithMockFallback<Lesson>(`/curriculum/topics/${topicId}/lessons`),
   getLesson: (lessonId: string) =>
     api<Lesson>(`/curriculum/lessons/${lessonId}`),
   getMaterial: (lessonId: string) =>
@@ -64,6 +81,8 @@ export const learningApi = {
     ),
   getPracticeSummary: (lessonId: string) =>
     api<PracticeSummary>(`/learning/lessons/${lessonId}/practice-summary`),
+  getLatestAssessmentResult: (lessonId: string) =>
+    api<AssessmentResult>(`/learning/lessons/${lessonId}/latest-assessment-result`),
   getPracticeHints: (runId: string) =>
     api<Hint[]>(`/learning/practice/runs/${runId}/hints`),
   getNextPracticeHint: (runId: string) =>

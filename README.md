@@ -84,7 +84,53 @@ cd backend && mvn test && mvn package
 
 ## NUM-01 learning flow (Phase 2)
 
-Phase 2 is mock-first and does not add or run a database migration. With the frontend running, sign in as a Student with the real backend, then follow:
+### NUM-01 PostgreSQL integration (Phase 1 connection)
+
+With `SPRING_PROFILES_ACTIVE=database`, Flyway applies the new V7 session schema, V8
+insert-only NUM-01 seed, and V9 trigger search-path fix. Start the frontend with `VITE_API_MODE=real`. Student login and
+NUM-01 curriculum, material, practice, hints, assessment, and mastery then use the backend.
+Other learning skills continue through MSW in development. The lesson detail reads the
+latest assessment result and mastery again after refresh. Do not run the standalone
+`AI_Tutor_V1_MVP_Database_Starter/02_seed_math1.sql` on an existing application database.
+
+### Learning data for Teacher integration
+
+V10 adds objective NUM-01 error codes to the existing `error_types` table. New submitted
+attempts retain their exercise version, context, timestamps, hint count, and a small
+`interaction_evidence` summary. A wrong answer creates `error_evidences` only when the
+submitted interaction establishes a specific mismatch; a wrong multiple-choice answer
+does not establish an error type. Earlier attempts are not backfilled.
+
+Mastery is updated only when an Assessment completes. NUM-01 requires at least four
+correct answers out of five, two correct direct count interactions, and two distinct
+representations to reach `MASTERED`. The stored level and score reflect the latest
+completed Assessment; practice correctness alone does not change Mastery. Duration
+is elapsed wall-clock time from the stored start and submit timestamps, so it may
+include time spent away from the page.
+
+The database-profile Teacher read APIs are:
+
+- `GET /api/v1/teacher/students/{studentId}/learning` — skill-level practice,
+  Assessment, Mastery, and an evidence-backed review flag.
+- `GET /api/v1/teacher/students/{studentId}/skills/{skillCode}/history` — separate
+  practice and Assessment histories, elapsed times, hint counts, and observed error
+  counts. Responses omit answers and grading keys.
+
+Both endpoints require an active, verified, approved Teacher session and a matching
+`classroom_students` enrollment under that Teacher's classroom. The current Student
+UI does not call these endpoints. They are read-only contracts for the future Teacher
+module, and they do not implement a recommendation engine.
+
+Run against an isolated test database before using a database with existing data. The
+NUM-01 integration requires a verified Student account; the seed does not create users.
+Before applying V7 to a database that predates this learning backend, check whether
+`aitutor.attempts` already contains rows with `assessment_id IS NOT NULL`. V7 assumes
+there are no historical database Assessment attempts: it assigns existing rows the
+`PRACTICE` context. If such rows exist, stop and plan a data-preserving migration for
+that database before enabling Flyway. Do not edit the already-applied V7 file.
+
+
+The other Phase 2 skills remain mock-first. With the frontend running, sign in as a Student with the real backend, then follow:
 
 1. Open `/student`, choose **Bắt đầu học**, then follow **Lớp 1 → Toán → Các số từ 0 đến 10 → Đếm đối tượng trong phạm vi 10**.
 2. Open **Học bài**. NUM-01 intentionally shows the friendly “Bài giảng chưa có nội dung” state because no real video is supplied; choose **Đi tới luyện tập**.

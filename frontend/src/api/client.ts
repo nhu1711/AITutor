@@ -6,11 +6,23 @@ export async function api<T>(
 ): Promise<T> {
   const base =
     import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1";
-  const response = await fetch(`${base}${path}`, {
+  const realLearning = import.meta.env.VITE_API_MODE === "real" &&
+    ((path.startsWith("/curriculum/") && !path.includes("mockCatalog=1") &&
+      (!path.startsWith("/curriculum/lessons/") || path.includes("lesson-num-count"))) ||
+      /lesson-num-count|exercise-n01|assessment-num-01|skill-num-01|\/(?:runs\/attempt|assessment-attempts\/attempt|assessment-sessions\/session)-\d+(?:\/|\?|$)/.test(path));
+  const url = `${base}${path}${realLearning ? `${path.includes("?") ? "&" : "?"}realLearning=1` : ""}`;
+  let csrf = "";
+  if (realLearning && options.method && options.method !== "GET") {
+    const tokenResponse = await fetch(`${base}/auth/csrf`, { credentials: "include" });
+    if (!tokenResponse.ok) throw new Error("Không thể xác thực yêu cầu.");
+    csrf = (await tokenResponse.json() as { token: string }).token;
+  }
+  const response = await fetch(url, {
     ...options,
     headers: {
       ...(body ? { "Content-Type": "application/json" } : {}),
-      "x-mock-student-id": getMockLearningStudentId() ?? "__not-a-student__",
+      ...(!realLearning ? { "x-mock-student-id": getMockLearningStudentId() ?? "__not-a-student__" } : {}),
+      ...(csrf ? { "X-XSRF-TOKEN": csrf } : {}),
       ...headers,
     },
     credentials: "include",

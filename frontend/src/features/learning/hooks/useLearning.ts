@@ -69,3 +69,11 @@ export const useMastery = (skillId: string) =>
     queryFn: () => learningApi.getMastery(skillId),
     enabled: Boolean(skillId),
   });
+
+export const useLatestAssessmentResult = (lessonId: string) =>
+  useQuery({
+    queryKey: ["learning", "latest-assessment-result", lessonId],
+    queryFn: () => learningApi.getLatestAssessmentResult(lessonId),
+    enabled: import.meta.env.VITE_API_MODE === "real" && lessonId === "lesson-num-count",
+    retry: false,
+  });

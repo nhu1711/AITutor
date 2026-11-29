@@ -30,8 +30,10 @@ import {
   useAssessment,
   useGrades,
   useLesson,
+  useLatestAssessmentResult,
   useLessons,
   useMaterial,
+  useMastery,
   usePracticeExercises,
   useSubjects,
   useSubjectOutline,
@@ -379,6 +381,8 @@ export function LessonsPage() {
 export function LessonDetailPage() {
   const { lessonId = "" } = useParams();
   const query = useLesson(lessonId);
+  const mastery = useMastery(query.data?.skills[0]?.skill.id ?? "");
+  const latestAssessment = useLatestAssessmentResult(lessonId);
   return (
     <QueryState loading={query.isLoading} error={query.error}>
       {query.data ? (
@@ -425,6 +429,12 @@ export function LessonDetailPage() {
               <Target aria-hidden="true" size={30} />
               <strong>Kỹ năng chính</strong>
               <span>{query.data.skills[0]?.skill.name}</span>
+              {mastery.data ? (
+                <small role="status">Mức kỹ năng: {mastery.data.level.replaceAll("_", " ")}</small>
+              ) : null}
+              {latestAssessment.data ? (
+                <small>Lần kiểm tra gần nhất: {latestAssessment.data.correctCount}/{latestAssessment.data.total} câu đúng</small>
+              ) : null}
               <small>
                 <Clock3 aria-hidden="true" size={15} /> {query.data.minutes}{" "}
                 phút

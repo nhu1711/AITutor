@@ -1,4 +1,4 @@
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse, passthrough } from "msw";
 import {
   assessment,
   grades,
@@ -40,6 +40,10 @@ function notFound(message = "Không tìm thấy nội dung.") {
 }
 
 export const handlers = [
+  // Real NUM-01 requests use the same API contract. Other skills keep their MSW handlers.
+  http.all("*/api/v1/*", ({ request }) => {
+    if (new URL(request.url).searchParams.has("realLearning")) return passthrough();
+  }),
   http.get("*/api/v1/curriculum/grades", () => HttpResponse.json(grades)),
   http.get("*/api/v1/curriculum/grades/:gradeId/subjects", ({ params }) =>
     HttpResponse.json(
