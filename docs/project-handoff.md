@@ -7,6 +7,7 @@ Tài liệu này giúp bắt đầu cuộc trò chuyện mới mà không cần 
 - [Kiến trúc và cách chạy](../README.md): cấu trúc, lệnh chạy và kiểm thử, authentication.
 - [Quy tắc dự án](../AGENTS.md) và `.agent/rules/`: kiến trúc, frontend, bảo mật và kiểm thử.
 - [Luồng luyện tập và mastery](learning-attempt-mastery-flow.md): hợp đồng Attempt, PracticeProgress, AssessmentSession và dữ liệu liên quan. Đối chiếu source trước khi thay đổi quy tắc đánh giá.
+- [Phase 0D mastery snapshots](phase-0d-mastery-infrastructure.md): versioned NUM-01 outcomes, historical limitations, migration safety, and readiness of NUM-02–16.
 - [Thiết kế giao diện học](learning-ui-design.md) và `.agent/rules/frontend.md`: nhận diện Catemy, responsive và component có thể tái sử dụng.
 - [NUM-02/03](phase-3b-recognition.md): nhận diện giọng nói/chữ viết, cấu hình, ngưỡng và giới hạn.
 - [NUM-04](phase-3c-num04.md): học liệu, hai loại bài tập, gợi ý, kiểm tra và mastery.

@@ -41,4 +41,17 @@ class Num01GraderTest {
         Map.of("optionId", "one"),
         json.readTree("{\"type\":\"MULTIPLE_CHOICE\",\"optionId\":\"foreign\"}")));
   }
+
+  @Test
+  void preservesWrongAndMalformedNum01Answers() throws Exception {
+    var objects = List.of(Map.<String, Object>of("id", "a"), Map.<String, Object>of("id", "b"));
+    var tap = Map.<String, Object>of("type", "TAP_TO_COUNT", "objects", objects,
+        "options", List.of(Map.of("id", "one"), Map.of("id", "two")));
+    assertFalse(grader.grade(tap, Map.of("optionId", "two"), json.readTree("{\"type\":\"TAP_TO_COUNT\",\"optionId\":\"one\",\"objectIds\":[\"a\",\"b\"]}")));
+    assertFalse(grader.grade(tap, Map.of("optionId", "two"), json.readTree("{\"type\":\"TAP_TO_COUNT\",\"optionId\":\"two\",\"objectIds\":[\"a\"]}")));
+    assertFalse(grader.grade(Map.of("type", "DRAG_DROP", "objects", objects), Map.of("count", 2), json.readTree("{\"type\":\"DRAG_DROP\",\"itemIds\":[\"a\"]}")));
+    assertThrows(IllegalArgumentException.class, () -> grader.grade(tap, Map.of("optionId", "two"), json.readTree("{\"type\":\"TAP_TO_COUNT\",\"optionId\":\"two\"}")));
+    assertThrows(IllegalArgumentException.class, () -> grader.grade(tap, Map.of("optionId", "two"), json.readTree("{\"type\":\"TAP_TO_COUNT\",\"optionId\":\"two\",\"objectIds\":[\"a\",\"a\"]}")));
+    assertThrows(IllegalArgumentException.class, () -> grader.grade(tap, Map.of("optionId", "two"), json.readTree("null")));
+  }
 }

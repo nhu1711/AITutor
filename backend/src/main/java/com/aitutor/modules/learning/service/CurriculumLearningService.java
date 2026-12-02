@@ -15,6 +15,12 @@ import org.springframework.context.annotation.Profile;
 @Service
 @Profile("database")
 public class CurriculumLearningService {
+  // Public IDs remain stable until a database-backed identifier mapping is designed.
+  static final String NUM01_LESSON_ID = "lesson-num-count";
+  static final String NUM01_LESSON_CODE = "L-NUM-COUNT";
+  static final String NUM01_SKILL_CODE = "NUM-01";
+  private static final String NUM10_TOPIC_CODE = "TOP-NUM10";
+  private static final String NUM01_MATERIAL_CODE = "MAT-NUM-COUNT";
   private final LearningRepository repo;
 
   public CurriculumLearningService(LearningRepository repo) {
@@ -46,7 +52,7 @@ public class CurriculumLearningService {
 
   public List<Map<String, Object>> topics(String subjectId) {
     if (!"subject-math-1".equals(subjectId)) return List.of();
-    return repo.rows(Sql.TOPIC_NUM10)
+    return repo.rows(Sql.TOPIC_BY_CODE, NUM10_TOPIC_CODE)
         .stream().map(row -> Map.<String, Object>of("id", "topic-num10", "subjectId", subjectId,
             "code", "TOP-NUM10", "name", row.get("name"), "description", Objects.toString(row.get("description"), ""))).toList();
   }
@@ -63,11 +69,11 @@ public class CurriculumLearningService {
 
   public List<Map<String, Object>> lessons(String topicId) {
     if (!"topic-num10".equals(topicId)) return List.of();
-    return repo.rows(Sql.LESSON_NUM01)
-        .stream().map(row -> Map.<String, Object>of("id", "lesson-num-count", "topicId", topicId,
-            "code", "L-NUM-COUNT", "title", row.get("title"), "summary", Objects.toString(row.get("description"), ""),
+    return repo.rows(Sql.LESSON_BY_CODES, NUM01_LESSON_CODE, NUM01_SKILL_CODE)
+        .stream().map(row -> Map.<String, Object>of("id", NUM01_LESSON_ID, "topicId", topicId,
+            "code", NUM01_LESSON_CODE, "title", row.get("title"), "summary", Objects.toString(row.get("description"), ""),
             "minutes", 12, "skills", List.of(Map.of("role", "PRIMARY", "skill", Map.of(
-                "id", "skill-num-01", "code", "NUM-01", "name", row.get("skill_name"),
+                "id", "skill-num-01", "code", NUM01_SKILL_CODE, "name", row.get("skill_name"),
                 "observableIndicator", Objects.toString(row.get("observable_indicator"), ""), "learningOutcome", Map.of(
                     "id", "outcome-m1-n01", "code", "M1-N01", "description", Objects.toString(row.get("outcome_description"), ""))))))).toList();
   }
@@ -77,17 +83,23 @@ public class CurriculumLearningService {
         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bài học."));
   }
 
+  String lessonCode(String publicId) {
+    return String.valueOf(lesson(publicId).get("code"));
+  }
+
+  long lessonDatabaseId(String publicId) {
+    return repo.id(Sql.LESSON_ID_BY_CODE, lessonCode(publicId));
+  }
+
   public Map<String, Object> material(String lessonId) {
-    lesson(lessonId);
-    var row = repo.one(Sql.MATERIAL_NUM01);
+    var row = repo.one(Sql.MATERIAL_BY_CODES, lessonCode(lessonId), NUM01_MATERIAL_CODE);
     return Map.of("id", "material-num-count", "lessonId", lessonId, "title", row.get("title"),
         "components", List.of(Map.of("type", "TEXT", "text", repo.object(row.get("content")).get("text"))),
         "video", Map.of("kind", "NONE"));
   }
 
   public List<Map<String, Object>> practiceExercises(String lessonId) {
-    lesson(lessonId);
-    return repo.exercises(Sql.PRACTICE_EXERCISE_CLAUSE)
+    return repo.exercises(Sql.PRACTICE_EXERCISE_CLAUSE, lessonCode(lessonId))
         .stream().map(row -> repo.object(row.get("question"))).toList();
   }
 

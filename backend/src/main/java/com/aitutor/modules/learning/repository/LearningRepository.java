@@ -17,22 +17,26 @@ public class LearningRepository {
     GRADE_ONE("select id from aitutor.grades where grade_number=1"),
     SUBJECT_MATH("select s.name,s.description from aitutor.subjects s join aitutor.grade_subjects gs on gs.subject_id=s.id "
         + "join aitutor.grades g on g.id=gs.grade_id where g.grade_number=1 and s.code='MATH' and s.status='ACTIVE'"),
-    TOPIC_NUM10("select name,description from aitutor.topics where code='TOP-NUM10' and status='PUBLISHED'"),
-    LESSON_NUM01("select l.title,l.description,s.name skill_name,s.observable_indicator,o.description outcome_description "
+    TOPIC_BY_CODE("select name,description from aitutor.topics where code=? and status='PUBLISHED'"),
+    LESSON_BY_CODES("select l.title,l.description,s.name skill_name,s.observable_indicator,o.description outcome_description "
         + "from aitutor.lessons l join aitutor.lesson_skills ls on ls.lesson_id=l.id "
         + "join aitutor.skills s on s.id=ls.skill_id left join aitutor.outcome_skills os on os.skill_id=s.id "
         + "left join aitutor.learning_outcomes o on o.id=os.outcome_id "
-        + "where l.code='L-NUM-COUNT' and l.status='PUBLISHED' and s.code='NUM-01' limit 1"),
-    MATERIAL_NUM01("select m.title,c.content::text content from aitutor.learning_materials m "
+        + "where l.code=? and l.status='PUBLISHED' and s.code=? limit 1"),
+    MATERIAL_BY_CODES("select m.title,c.content::text content from aitutor.learning_materials m "
         + "join aitutor.lesson_materials lm on lm.material_id=m.id "
         + "join aitutor.lessons l on l.id=lm.lesson_id join aitutor.material_components c on c.material_id=m.id "
-        + "where l.code='L-NUM-COUNT' and m.code='MAT-NUM-COUNT' and m.status='APPROVED' order by c.order_index limit 1"),
+        + "where l.code=? and m.code=? and m.status='APPROVED' order by c.order_index limit 1"),
     PRACTICE_EXERCISE_CLAUSE("e.id in (select le.exercise_id from aitutor.lesson_exercises le "
-        + "join aitutor.lessons l on l.id=le.lesson_id where l.code='L-NUM-COUNT')"),
+        + "join aitutor.lessons l on l.id=le.lesson_id where l.code=?)"),
     ASSESSMENT_SET_A_CLAUSE("e.code like 'ASMT-N01-0%' "),
-    LESSON_ID("select id from aitutor.lessons where code='L-NUM-COUNT' and status='PUBLISHED'"),
-    SKILL_ID("select id from aitutor.skills where code='NUM-01'"),
-    ASSESSMENT_ID("select id from aitutor.assessments where title='Kiểm tra đếm đối tượng trong phạm vi 10'"),
+    LESSON_ID_BY_CODE("select id from aitutor.lessons where code=? and status='PUBLISHED'"),
+    SKILL_ID_BY_CODE("select id from aitutor.skills where code=?"),
+    ASSESSMENT_ID_BY_LESSON_SKILL("select distinct a.id from aitutor.assessments a "
+        + "join aitutor.assessment_exercises ae on ae.assessment_id=a.id "
+        + "join aitutor.exercise_skills es on es.exercise_id=ae.exercise_id "
+        + "join aitutor.skills s on s.id=es.skill_id join aitutor.lesson_skills ls on ls.skill_id=s.id "
+        + "join aitutor.lessons l on l.id=ls.lesson_id where a.title=? and l.code=? and s.code=?"),
     OWNED_ATTEMPT("select a.*,e.code exercise_code,v.question_data::text question,v.answer_key::text answer_key "
         + "from aitutor.attempts a join aitutor.exercises e on e.id=a.exercise_id "
         + "join aitutor.exercise_versions v on v.id=a.exercise_version_id where a.id=? and a.student_id=?"),
@@ -68,6 +72,27 @@ public class LearningRepository {
     LOCK_STUDENT_ASSESS("select id from aitutor.users where id=? for update"),
     ACTIVE_ASSESS("select id from aitutor.assessment_sessions where student_id=? and assessment_id=? and status='IN_PROGRESS'"),
     SESSION_COUNT("select count(*) n from aitutor.assessment_sessions where student_id=? and assessment_id=?"),
+    ASSESSMENT_SETS("select qs.id,qs.set_code,qs.version_number,qs.status,qs.policy_version,qs.max_score,a.status assessment_status,a.hints_allowed "
+        + "from aitutor.assessment_question_sets qs join aitutor.lesson_skills ls on ls.lesson_id=qs.lesson_id and ls.skill_id=qs.skill_id "
+        + "join aitutor.assessments a on a.id=qs.assessment_id where qs.assessment_id=? and qs.skill_id=? and qs.lesson_id=? "
+        + "order by qs.set_code,qs.version_number desc"),
+    SET_QUESTIONS("select q.order_index,q.exercise_id numeric_id,q.exercise_version_id version_numeric_id,q.points,e.code "
+        + "from aitutor.assessment_set_questions q join aitutor.exercises e on e.id=q.exercise_id "
+        + "join aitutor.exercise_version_publications p on p.exercise_version_id=q.exercise_version_id and p.exercise_id=q.exercise_id "
+        + "where q.question_set_id=? order by q.order_index"),
+    LEGACY_ASSESSMENT_QUESTIONS("select ae.order_index,ae.points,e.id numeric_id,v.id version_numeric_id,e.code, "
+        + "v.question_data::text question,v.answer_key::text answer_key,v.grading_rule::text grading_rule "
+        + "from aitutor.assessment_exercises ae join aitutor.exercises e on e.id=ae.exercise_id "
+        + "join aitutor.exercise_versions v on v.exercise_id=e.id and v.version_number=1 "
+        + "join aitutor.exercise_skills es on es.exercise_id=e.id and es.skill_id=? "
+        + "join aitutor.lesson_skills ls on ls.skill_id=es.skill_id and ls.lesson_id=? "
+        + "where ae.assessment_id=? and e.status='APPROVED' order by ae.order_index"),
+    INSERT_VERSIONED_SESSION("insert into aitutor.assessment_sessions(assessment_id,student_id,skill_id,lesson_id,question_set_version,attempt_number,total_count,question_set_id,policy_version,max_score) "
+        + "values (?,?,?,?,?,?,?,?,?,?) returning id"),
+    VERSIONED_ATTEMPT_MISMATCH("select count(*) n from aitutor.attempts a join aitutor.assessment_sessions s on s.id=a.assessment_session_id "
+        + "where s.id=? and (a.student_id<>s.student_id or a.lesson_id is distinct from s.lesson_id or a.assessment_id is distinct from s.assessment_id "
+        + "or not exists (select 1 from aitutor.assessment_session_questions q where q.session_id=s.id "
+        + "and q.exercise_id=a.exercise_id and q.exercise_version_id=a.exercise_version_id))"),
     ASSESSMENT_SET_CLAUSE("e.code like ?"),
     INSERT_SESSION("insert into aitutor.assessment_sessions(assessment_id,student_id,skill_id,lesson_id,question_set_version,attempt_number,total_count) "
         + "values (?,?,?,?,?,?,5) returning id"),
@@ -93,6 +118,11 @@ public class LearningRepository {
     GRADE_SESSION_ATTEMPT("update aitutor.attempts set is_correct=?,score=?,counted_evidence=?,"
         + "interaction_evidence=?::jsonb,status='SUBMITTED',submitted_at=now() where id=?"),
     COMPLETE_SESSION("update aitutor.assessment_sessions set status='COMPLETED',completed_at=now(),correct_count=? where id=?"),
+    COMPLETE_VERSIONED_SESSION("update aitutor.assessment_sessions set status='COMPLETED',completed_at=now(),correct_count=?,earned_score=? where id=?"),
+    SKILL_CODE_BY_ID("select code from aitutor.skills where id=?"),
+    INSERT_RESULT_SNAPSHOT("insert into aitutor.assessment_result_snapshots(session_id,student_id,skill_id,policy_id,policy_version,mastery_level,question_count,valid_count,correct_count,independent_correct_count,representation_count,normalized_score,evidence_summary,completed_at) "
+        + "select id,student_id,skill_id,?,?,?,?,?,?,?,?,?,?::jsonb,completed_at from aitutor.assessment_sessions where id=?"),
+    RESULT_SNAPSHOT("select * from aitutor.assessment_result_snapshots where session_id=?"),
     UPSERT_MASTERY("insert into aitutor.mastery(student_id,skill_id,mastery_level,mastery_score,attempt_count,independent_correct_count,last_assessed_at) "
         + "values (?,?,?,?,?,?,now()) on conflict (student_id,skill_id) do update set "
         + "mastery_level=excluded.mastery_level,"
