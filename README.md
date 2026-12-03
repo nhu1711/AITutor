@@ -241,6 +241,18 @@ After the account is created, stop that command and start the backend normally w
 
 Read [AGENTS.md](AGENTS.md) and the actionable rules in `.agent/rules/` before contributing. The frontend UI guidance lives in `.agent/skills/frontend-design/`.
 
+## Teacher and Parent modules (UC-10–UC-22, implementation in progress)
+
+With `SPRING_PROFILES_ACTIVE=database`, Flyway V11–V13 extend the existing assignment/recommendation schema and add Parent–Student links. Apply them through Spring Boot/Flyway on a reviewed test database before using these endpoints. Do not edit applied migrations V1–V13.
+
+The `/teacher` page uses real session-backed API requests when `VITE_API_MODE=real`. Teacher endpoints under `/api/v1/teacher` provide grades, owned classes, class rosters, approved content, and assignment creation/listing. Mutations require the existing CSRF token. `GET /api/v1/learning/assignments` returns the signed-in Student's published assignments; it never accepts a browser-supplied student ID. Teacher access requires an active, verified, approved Teacher account.
+
+Assignment-aware Student API calls now link submitted Attempts and AssessmentSessions, enforce the assignment window, and update each recipient's status. The Student UI does not yet show the new assignment inbox; it must call the assignment-aware open endpoints for attribution. Roster removal currently blocks when a published assignment for that student is unfinished, preserving learning history until the team confirms the withdrawal rule.
+
+Teacher Core now has an assignment-aware Student API and a NUM-01 Assessment builder. See [Teacher assignment API contract](docs/teacher-assignment-api.md) for the Student UI sequence. Flyway V12 links AssessmentSession to Assignment and records the creator of Teacher-authored Assessments; it preserves existing rows.
+
+Teacher analytics (UC-14–UC-18) reads class progress, learning history and recorded Error Evidence. A temporary engineering guard only suggests review when the same Error Type appears in at least two distinct Attempts; this threshold is not an approved Business Rule or a diagnosis. A Teacher must review a suggestion before it can create an assignment. Parent (UC-19–UC-22) uses short-lived single-use student-issued link codes and reads only linked learner progress and activity. Date-filtered activity includes current Mastery only; historical Mastery snapshots are not stored. See [Teacher/Parent API](docs/teacher-parent-api.md) and the [runbook](docs/teacher-parent-runbook.md). Flyway V13 adds recommendation trace metadata and Parent–Student link tables.
+
 ## Later phases
 
 OAuth2 and learning modules remain out of scope for Phase 1.2B.

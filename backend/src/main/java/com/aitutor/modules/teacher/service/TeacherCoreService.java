@@ -1,0 +1,284 @@
+package com.aitutor.modules.teacher.service;
+
+import com.aitutor.modules.auth.exception.AccountAccessDeniedException;
+import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
+import com.aitutor.modules.learning.repository.TeacherLearningRepository;
+import com.aitutor.modules.learning.service.CurriculumLearningService;
+import com.aitutor.modules.teacher.dto.TeacherRequests.CreateAssignment;
+import com.aitutor.modules.teacher.dto.TeacherRequests.CreateAssessmentAssignment;
+import com.aitutor.modules.teacher.dto.TeacherRequests.CreateClass;
+import com.aitutor.modules.teacher.dto.TeacherRequests.UpdateClass;
+import com.aitutor.modules.teacher.dto.TeacherResponses.Assignment;
+import com.aitutor.modules.teacher.dto.TeacherResponses.AssignmentStudentStatus;
+import com.aitutor.modules.teacher.dto.TeacherResponses.Classroom;
+import com.aitutor.modules.teacher.dto.TeacherResponses.Content;
+import com.aitutor.modules.teacher.dto.TeacherResponses.CurriculumLesson;
+import com.aitutor.modules.teacher.dto.TeacherResponses.Grade;
+import com.aitutor.modules.teacher.dto.TeacherResponses.Student;
+import com.aitutor.modules.teacher.dto.TeacherResponses.StudentAssignment;
+import com.aitutor.modules.teacher.repository.TeacherCoreRepository;
+import com.aitutor.modules.teacher.repository.AssignmentLearningRepository;
+import jakarta.servlet.http.HttpSession;
+import java.time.Instant;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Profile("database")
+public class TeacherCoreService {
+  private final TeacherCoreRepository repo;
+  private final TeacherLearningRepository access;
+  private final CurriculumLearningService studentAccess;
+  private final AssignmentLearningRepository assignmentLearning;
+
+  public TeacherCoreService(TeacherCoreRepository repo, TeacherLearningRepository access,
+      CurriculumLearningService studentAccess,
+      AssignmentLearningRepository assignmentLearning) {
+    this.repo = repo;
+    this.access = access;
+    this.studentAccess = studentAccess;
+    this.assignmentLearning = assignmentLearning;
+  }
+
+  private long teacher(HttpSession session) {
+    Object id = session.getAttribute("userId");
+    if (!(id instanceof Number number)) throw new AuthenticationRequiredException();
+    long teacherId = number.longValue();
+    if (!access.activeTeacher(teacherId))
+      throw new AccountAccessDeniedException("Teacher access required");
+    return teacherId;
+  }
+
+  private Map<String, Object> ownedClass(long teacherId, long classroomId, boolean lock) {
+    var row = repo.classroom(teacherId, classroomId, lock);
+    if (row == null) throw new AccountAccessDeniedException("Classroom is unavailable");
+    return row;
+  }
+
+  private String schoolYear(String value) {
+    if (value == null || value.isBlank()) return null;
+    if (!value.matches("\\d{4}-\\d{4}"))
+      throw new IllegalArgumentException("Năm học phải có dạng YYYY-YYYY.");
+    int first = Integer.parseInt(value.substring(0, 4));
+    int last = Integer.parseInt(value.substring(5));
+    if (last != first + 1) throw new IllegalArgumentException("Năm học chưa hợp lệ.");
+    return value;
+  }
+
+  private Classroom classroom(Map<String, Object> row) {
+    return new Classroom(((Number) row.get("id")).longValue(), String.valueOf(row.get("name")),
+        String.valueOf(row.get("class_code")), ((Number) row.get("grade_id")).longValue(),
+        (String) row.get("school_year"),
+        row.get("student_count") == null ? 0 : ((Number) row.get("student_count")).intValue());
+  }
+
+  @Transactional(readOnly = true)
+  public List<Classroom> classes(HttpSession session) {
+    return repo.classrooms(teacher(session)).stream().map(this::classroom).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<Grade> grades(HttpSession session) {
+    teacher(session);
+    return repo.grades().stream().map(row -> new Grade(
+        ((Number) row.get("id")).longValue(), String.valueOf(row.get("name")))).toList();
+  }
+
+  @Transactional
+  public Classroom createClass(HttpSession session, CreateClass request) {
+    long teacherId = teacher(session);
+    if (!repo.gradeExists(request.gradeId())) throw new IllegalArgumentException("Khối lớp không tồn tại.");
+    String code = "C-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+    long id = repo.createClass(teacherId, request.name().trim(), request.gradeId(), code,
+        schoolYear(request.schoolYear()));
+    return classroom(ownedClass(teacherId, id, false));
+  }
+
+  @Transactional
+  public Classroom updateClass(HttpSession session, long classId, UpdateClass request) {
+    long teacherId = teacher(session);
+    ownedClass(teacherId, classId, true);
+    repo.updateClass(classId, request.name().trim(), schoolYear(request.schoolYear()));
+    return classroom(ownedClass(teacherId, classId, false));
+  }
+
+  @Transactional(readOnly = true)
+  public List<Student> students(HttpSession session, long classId) {
+    long teacherId = teacher(session);
+    ownedClass(teacherId, classId, false);
+    return repo.students(classId).stream().map(row -> new Student(
+        ((Number) row.get("id")).longValue(), String.valueOf(row.get("username")),
+        String.valueOf(row.get("full_name")), ((Number) row.get("grade_id")).longValue())).toList();
+  }
+
+  @Transactional
+  public Student enroll(HttpSession session, long classId, String username) {
+    long teacherId = teacher(session);
+    var classroom = ownedClass(teacherId, classId, true);
+    var student = repo.activeStudent(username.trim());
+    if (student == null || student.get("grade_id") == null
+        || ((Number) student.get("grade_id")).longValue()
+            != ((Number) classroom.get("grade_id")).longValue())
+      throw new IllegalArgumentException("Không tìm thấy học sinh hợp lệ cùng khối lớp.");
+    long studentId = ((Number) student.get("id")).longValue();
+    repo.enroll(classId, studentId);
+    return new Student(studentId, String.valueOf(student.get("username")),
+        String.valueOf(student.get("full_name")), ((Number) student.get("grade_id")).longValue());
+  }
+
+  @Transactional
+  public void removeStudent(HttpSession session, long classId, long studentId) {
+    long teacherId = teacher(session);
+    ownedClass(teacherId, classId, true);
+    if (!repo.enrolled(classId, studentId)) throw new IllegalArgumentException("Học sinh không thuộc lớp.");
+    // Keep submitted and in-progress learning data. An open assignment remains visible to its recipient.
+    if (repo.hasOpenAssignment(classId, studentId))
+      throw new IllegalArgumentException("Học sinh còn bài đã giao chưa hoàn tất.");
+    repo.removeStudent(classId, studentId);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Content> content(HttpSession session, long classId) {
+    long teacherId = teacher(session);
+    long gradeId = ((Number) ownedClass(teacherId, classId, false).get("grade_id")).longValue();
+    return repo.content(gradeId).stream().filter(row -> {
+      long id = ((Number) row.get("id")).longValue();
+      return switch (String.valueOf(row.get("kind"))) {
+        case "EXERCISE" -> repo.approvedExercise(id, gradeId);
+        case "ASSESSMENT" -> repo.publishedAssessment(id, gradeId, teacherId);
+        default -> true;
+      };
+    }).map(row -> new Content(
+        ((Number) row.get("id")).longValue(), String.valueOf(row.get("kind")),
+        (String) row.get("code"), String.valueOf(row.get("title")),
+        ((Number) row.get("grade_id")).longValue())).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<CurriculumLesson> curriculum(HttpSession session, long classId) {
+    long teacherId = teacher(session);
+    long gradeId = ((Number) ownedClass(teacherId, classId, false).get("grade_id")).longValue();
+    return repo.curriculum(gradeId).stream().map(row -> new CurriculumLesson(
+        ((Number) row.get("id")).longValue(), String.valueOf(row.get("code")),
+        String.valueOf(row.get("title")), String.valueOf(row.get("subject_name")),
+        String.valueOf(row.get("topic_name")))).toList();
+  }
+
+  @Transactional
+  public Assignment createAssignment(HttpSession session, CreateAssignment request) {
+    long teacherId = teacher(session);
+    var classroom = ownedClass(teacherId, request.classroomId(), true);
+    if (!"PRACTICE".equals(request.kind()) && !"ASSESSMENT".equals(request.kind()))
+      throw new IllegalArgumentException("Loại bài giao chưa hợp lệ.");
+    if (new HashSet<>(request.contentIds()).size() != request.contentIds().size()
+        || new HashSet<>(request.studentIds()).size() != request.studentIds().size())
+      throw new IllegalArgumentException("Danh sách nội dung hoặc học sinh bị trùng.");
+    if ("ASSESSMENT".equals(request.kind()) && request.contentIds().size() != 1)
+      throw new IllegalArgumentException("Mỗi bài giao đánh giá cần đúng một bài đánh giá.");
+    Instant start = request.availableFrom();
+    Instant due = request.dueAt();
+    if ("ASSESSMENT".equals(request.kind()) && due == null)
+      throw new IllegalArgumentException("Bài đánh giá cần hạn hoàn thành.");
+    if (due != null && !due.isAfter(Instant.now()))
+      throw new IllegalArgumentException("Hạn hoàn thành phải ở tương lai.");
+    if (due != null && !due.isAfter(start == null ? Instant.now() : start))
+      throw new IllegalArgumentException("Hạn hoàn thành phải sau thời gian bắt đầu.");
+    long gradeId = ((Number) classroom.get("grade_id")).longValue();
+    for (long contentId : request.contentIds()) {
+      boolean available = "PRACTICE".equals(request.kind())
+          ? repo.approvedExercise(contentId, gradeId)
+          : repo.publishedAssessment(contentId, gradeId, teacherId);
+      if (!available) throw new IllegalArgumentException("Nội dung không còn khả dụng cho lớp.");
+    }
+    for (long studentId : request.studentIds()) {
+      if (!repo.enrolled(request.classroomId(), studentId))
+        throw new AccountAccessDeniedException("Student is not in this classroom");
+    }
+    long id = repo.createAssignment(teacherId, request.classroomId(), request.title().trim(),
+        request.description(), request.kind(), start, due);
+    int order = 0;
+    for (long contentId : request.contentIds()) repo.addItem(id, request.kind(), contentId, ++order);
+    for (long studentId : request.studentIds()) repo.assignStudent(id, studentId);
+    return assignment(teacherId, id);
+  }
+
+  @Transactional
+  public Assignment createTeacherAssessment(HttpSession session, CreateAssessmentAssignment request) {
+    long teacherId = teacher(session);
+    long gradeId = ((Number) ownedClass(teacherId, request.classroomId(), true)
+        .get("grade_id")).longValue();
+    if (request.exerciseIds().size() != 5
+        || new HashSet<>(request.exerciseIds()).size() != 5)
+      throw new IllegalArgumentException("Bài đánh giá cần đúng 5 câu hỏi khác nhau.");
+    for (long exerciseId : request.exerciseIds()) {
+      if (!repo.supportedAssessmentExercise(exerciseId, gradeId))
+        throw new IllegalArgumentException("Câu hỏi chưa được duyệt hoặc chưa được hỗ trợ.");
+    }
+    String code = "assessment-teacher-" + UUID.randomUUID().toString().replace("-", "");
+    long assessmentId = repo.createAssessment(teacherId, request.title().trim(),
+        request.description(), code, request.availableFrom(), request.dueAt());
+    int order = 0;
+    for (long exerciseId : request.exerciseIds())
+      repo.addAssessmentExercise(assessmentId, exerciseId, ++order);
+    return createAssignment(session, new CreateAssignment(request.classroomId(), request.title(),
+        request.description(), "ASSESSMENT", List.of(assessmentId), request.studentIds(),
+        request.availableFrom(), request.dueAt()));
+  }
+
+  @Transactional(readOnly = true)
+  public List<Assignment> assignments(HttpSession session, long classId) {
+    long teacherId = teacher(session);
+    ownedClass(teacherId, classId, false);
+    return repo.assignments(teacherId, classId).stream().map(row -> assignment(row)).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<AssignmentStudentStatus> assignmentStatus(HttpSession session, long assignmentId) {
+    long teacherId = teacher(session);
+    assignment(teacherId, assignmentId);
+    return assignmentLearning.teacherStatus(assignmentId).stream().map(row ->
+        new AssignmentStudentStatus(((Number) row.get("student_id")).longValue(),
+            String.valueOf(row.get("full_name")), String.valueOf(row.get("status")),
+            time(row.get("completed_at")), ((Number) row.get("attempt_count")).intValue(),
+            ((Number) row.get("correct_count")).intValue())).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<StudentAssignment> studentAssignments(HttpSession session) {
+    long studentId = studentAccess.student(session);
+    return repo.studentAssignments(studentId).stream().map(row -> {
+      long id = ((Number) row.get("id")).longValue();
+      return new StudentAssignment(id, String.valueOf(row.get("title")),
+          String.valueOf(row.get("assignment_type")), String.valueOf(row.get("classroom_name")),
+          time(row.get("available_from")), time(row.get("due_at")),
+          String.valueOf(row.get("student_status")), time(row.get("completed_at")),
+          repo.publicContentIds(id));
+    }).toList();
+  }
+
+  private Assignment assignment(long teacherId, long id) {
+    var row = repo.assignment(teacherId, id);
+    if (row == null) throw new AccountAccessDeniedException("Assignment is unavailable");
+    return assignment(row);
+  }
+
+  private Assignment assignment(Map<String, Object> row) {
+    long id = ((Number) row.get("id")).longValue();
+    String kind = String.valueOf(row.get("assignment_type"));
+    return new Assignment(id, ((Number) row.get("classroom_id")).longValue(),
+        String.valueOf(row.get("title")), (String) row.get("description"), kind,
+        String.valueOf(row.get("status")), time(row.get("assigned_at")),
+        time(row.get("available_from")), time(row.get("due_at")),
+        repo.itemIds(id, kind), repo.assignedStudentIds(id));
+  }
+
+  private Instant time(Object value) {
+    return value instanceof Date date ? date.toInstant() : null;
+  }
+}

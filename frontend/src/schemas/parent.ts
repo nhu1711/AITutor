@@ -1,0 +1,79 @@
+import { z } from "zod";
+
+const positiveId = z.number().int().positive();
+const nullableText = z.string().nullable();
+const nullableCount = z.number().int().nonnegative().nullable();
+
+export const parentChildSchema = z.object({
+  studentId: positiveId,
+  fullName: z.string(),
+  gradeName: z.string(),
+  linkedAt: z.string(),
+});
+export const parentLinkCodeSchema = z.object({
+  code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  expiresAt: z.string(),
+});
+export const parentSkillProgressSchema = z.object({
+  skillCode: z.string(),
+  skillName: z.string(),
+  masteryLevel: z.string(),
+  masteryScore: z.number(),
+  practiceAttempts: z.number().int().nonnegative(),
+  practiceCorrect: z.number().int().nonnegative(),
+  hintUses: z.number().int().nonnegative(),
+  completedAssessments: z.number().int().nonnegative(),
+  latestAssessmentCorrect: nullableCount,
+  latestAssessmentTotal: nullableCount,
+  latestAssessmentAt: nullableText,
+});
+export const parentActivitySchema = z.object({
+  kind: z.enum(["PRACTICE", "ASSESSMENT"]),
+  activityId: positiveId,
+  title: z.string(),
+  skillCodes: z.string(),
+  correct: z.boolean().nullable(),
+  correctCount: nullableCount,
+  totalCount: nullableCount,
+  hintCount: z.number().int().nonnegative(),
+  occurredAt: z.string(),
+  elapsedMs: z.number().int().nonnegative().nullable(),
+});
+export const parentAssignmentSchema = z.object({
+  assignmentId: positiveId,
+  title: z.string(),
+  kind: z.string(),
+  status: z.string(),
+  assignedAt: z.string(),
+  availableFrom: nullableText,
+  dueAt: nullableText,
+  contentCount: z.number().int().nonnegative(),
+});
+export const parentProgressSchema = z.object({
+  studentId: positiveId,
+  fullName: z.string(),
+  gradeName: z.string(),
+  from: z.string(),
+  to: z.string(),
+  skills: z.array(parentSkillProgressSchema),
+  activities: z.array(parentActivitySchema),
+  assignments: z.array(parentAssignmentSchema),
+});
+export const parentReportSchema = z.object({
+  studentId: positiveId,
+  from: z.string(),
+  to: z.string(),
+  practiceAttempts: z.number().int().nonnegative(),
+  practiceCorrect: z.number().int().nonnegative(),
+  practiceAccuracyPercent: z.number().nullable(),
+  hintUses: z.number().int().nonnegative(),
+  completedAssessments: z.number().int().nonnegative(),
+  assessmentCorrect: z.number().int().nonnegative(),
+  assessmentQuestions: z.number().int().nonnegative(),
+  assessmentAccuracyPercent: z.number().nullable(),
+  assignedWork: z.number().int().nonnegative(),
+  completedWork: z.number().int().nonnegative(),
+  skills: z.array(parentSkillProgressSchema),
+});
+
+export const redeemParentLinkSchema = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });

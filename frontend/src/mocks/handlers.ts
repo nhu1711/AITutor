@@ -44,6 +44,10 @@ export const handlers = [
   http.all("*/api/v1/*", ({ request }) => {
     if (new URL(request.url).searchParams.has("realLearning")) return passthrough();
   }),
+  // Teacher and Parent endpoints are session-authorized database APIs. MSW never
+  // fabricates role permissions, student links, progress, or recommendation state.
+  http.all("*/api/v1/teacher/*", () => passthrough()),
+  http.all("*/api/v1/parent/*", () => passthrough()),
   http.get("*/api/v1/curriculum/grades", () => HttpResponse.json(grades)),
   http.get("*/api/v1/curriculum/grades/:gradeId/subjects", ({ params }) =>
     HttpResponse.json(

@@ -2,7 +2,7 @@ export type Profile = {
   id: number;
   username: string;
   email: string;
-  role: "STUDENT" | "TEACHER";
+  role: "STUDENT" | "TEACHER" | "PARENT";
   status: string;
   emailVerified: boolean;
   teacherApprovalStatus: string;
@@ -79,7 +79,7 @@ export const authApi = {
   oauthStatus: () =>
     request<{ pendingRegistration: boolean }>("/auth/oauth/status"),
   completeOAuthRegistration: (x: unknown) =>
-    request<{ role: "STUDENT" | "TEACHER" }>(
+    request<{ role: "STUDENT" | "TEACHER" | "PARENT" }>(
       "/auth/oauth/complete-registration",
       {
         method: "POST",

@@ -1,0 +1,22 @@
+.teacher-analytics { display: grid; gap: 1rem; color: var(--auth-navy); }
+.teacher-analytics header h1 { margin: 0; font-size: clamp(1.6rem,4vw,2rem); font-weight: 900; }
+.teacher-analytics header p, .teacher-panel > p { color: var(--muted); }
+.teacher-analytics .teacher-panel label { display: grid; gap: .35rem; font-weight: 800; }
+.teacher-analytics select, .teacher-analytics input { min-height: 44px; padding: .55rem .7rem; border: 1px solid #9fd3ec; border-radius: 12px; background: #f2fbff; font: inherit; }
+.teacher-progress-table-wrap { overflow-x: auto; }
+.teacher-progress-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.teacher-progress-table th, .teacher-progress-table td { padding: .65rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.teacher-progress-table summary { min-height: 44px; padding: .55rem .2rem; cursor: pointer; font-weight: 800; }
+.teacher-profile-skills { display: grid; gap: .5rem; min-width: min(560px,80vw); padding: .5rem; }
+.teacher-profile-skill { display: grid; gap: .3rem; padding: .65rem; border-radius: 12px; background: #f2fbff; }
+.teacher-profile-skill span, .teacher-profile-skill small { color: var(--muted); }
+.teacher-analytics-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; }
+.teacher-analytics-heading h2 { margin: 0; }
+.teacher-recommendations { display: grid; gap: .75rem; }
+.teacher-recommendation { display: grid; gap: .5rem; padding: .9rem; border: 1px solid var(--line); border-radius: 14px; }
+.teacher-recommendation > div:first-child { display: grid; gap: .2rem; }
+.teacher-recommendation span, .teacher-recommendation small { color: var(--muted); }
+.teacher-recommendation p { margin: 0; }
+.teacher-recommendation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.teacher-recommendation-actions button:not(.button) { min-height: 44px; padding: .5rem .75rem; border: 1px solid var(--brand); border-radius: 10px; background: #fff; color: var(--auth-navy); font: inherit; cursor: pointer; }
+@media(max-width:620px) { .teacher-progress-table { min-width: 680px; } .teacher-recommendation-actions > * { flex: 1 1 100%; } }

@@ -50,6 +50,17 @@ class AuthControllerTest {
   }
 
   @Test
+  void registerAcceptsParentRoleThroughTheExistingVerificationFlow() throws Exception {
+    mvc.perform(
+            post("/api/v1/auth/register")
+                .with(csrf())
+                .contentType("application/json")
+                .content(
+                    "{\"role\":\"PARENT\",\"username\":\"parent01\",\"email\":\"p@example.test\",\"password\":\"LongPassword123\",\"confirmPassword\":\"LongPassword123\"}"))
+        .andExpect(status().isAccepted());
+  }
+
+  @Test
   void registerRejectsPasswordWithoutRequiredCharacterTypes() throws Exception {
     mvc.perform(
             post("/api/v1/auth/register")

@@ -195,6 +195,13 @@ export function RegisterPage() {
               <small>Đồng hành cùng học sinh.</small>
             </span>
           </label>
+          <label>
+            <input type="radio" value="PARENT" {...register("role")} />
+            <span>
+              <strong>Phụ huynh</strong>
+              <small>Theo dõi tiến độ của con sau khi được liên kết.</small>
+            </span>
+          </label>
         </fieldset>
 
         <label className="auth-field" htmlFor="username">

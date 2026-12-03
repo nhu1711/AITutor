@@ -1,0 +1,170 @@
+package com.aitutor.modules.teacher.service;
+
+import com.aitutor.modules.auth.exception.AccountAccessDeniedException;
+import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
+import com.aitutor.modules.learning.repository.TeacherLearningRepository;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceStudent;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ExerciseChoice;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReview;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReviewResult;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.StudentProgress;
+import com.aitutor.modules.teacher.dto.TeacherRequests.CreateAssignment;
+import com.aitutor.modules.teacher.repository.TeacherInsightsRepository;
+import jakarta.servlet.http.HttpSession;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Profile("database")
+public class TeacherInsightsService {
+  private final TeacherInsightsRepository repo;
+  private final TeacherLearningRepository access;
+  private final TeacherCoreService assignments;
+  private final TeacherRecommendationPolicy policy = new TeacherRecommendationPolicy();
+
+  public TeacherInsightsService(TeacherInsightsRepository repo, TeacherLearningRepository access,
+      TeacherCoreService assignments) {
+    this.repo = repo;
+    this.access = access;
+    this.assignments = assignments;
+  }
+
+  private long authorizedTeacher(HttpSession session, long classroomId) {
+    Object id = session.getAttribute("userId");
+    if (!(id instanceof Number number)) throw new AuthenticationRequiredException();
+    long teacherId = number.longValue();
+    if (!access.activeTeacher(teacherId) || !repo.ownsClass(teacherId, classroomId))
+      throw new AccountAccessDeniedException("Classroom data is unavailable");
+    return teacherId;
+  }
+
+  @Transactional(readOnly = true)
+  public ClassProgress classProgress(HttpSession session, long classroomId) {
+    authorizedTeacher(session, classroomId);
+    var students = repo.classProgress(classroomId).stream().map(row -> new StudentProgress(
+        longValue(row.get("student_id")), text(row.get("username")), text(row.get("full_name")),
+        number(row.get("mastered")), number(row.get("developing")), number(row.get("assessed")),
+        number(row.get("assigned")), number(row.get("completed")), nullableNumber(row.get("accuracy"))))
+        .toList();
+    return new ClassProgress(classroomId, students);
+  }
+
+  @Transactional(readOnly = true)
+  public List<EvidenceGroup> evidenceGroups(HttpSession session, long classroomId) {
+    authorizedTeacher(session, classroomId);
+    return repo.evidenceGroups(classroomId).stream().map(row -> {
+      String skill = text(row.get("skill_code"));
+      String error = text(row.get("error_code"));
+      var students = repo.evidenceStudents(classroomId, skill, error).stream().map(student ->
+          new EvidenceStudent(longValue(student.get("student_id")), text(student.get("full_name")),
+              number(student.get("occurrences")), number(student.get("attempt_count")),
+              instant(student.get("last_observed_at")))).toList();
+      return new EvidenceGroup(skill, error, text(row.get("error_name")), number(row.get("occurrences")),
+          number(row.get("affected_students")), students);
+    }).toList();
+  }
+
+  @Transactional
+  public List<Recommendation> refreshRecommendations(HttpSession session, long classroomId) {
+    long teacherId = authorizedTeacher(session, classroomId);
+    for (var signal : repo.recommendationSignals(classroomId)) {
+      String mastery = text(signal.get("mastery_level"));
+      int evidenceAttemptCount = number(signal.get("evidence_attempt_count"));
+      String type = policy.recommendationType(mastery, evidenceAttemptCount);
+      if (type == null || signal.get("exercise_id") == null || signal.get("last_observed_at") == null) continue;
+      String observedAt = instant(signal.get("last_observed_at"));
+      long studentId = longValue(signal.get("student_id"));
+      long skillId = longValue(signal.get("skill_id"));
+      long exerciseId = longValue(signal.get("exercise_id"));
+      String key = teacherId + ":" + classroomId + ":" + studentId + ":" + skillId + ":" + type + ":" + observedAt;
+      String reason = "Error Evidence được ghi nhận ở " + evidenceAttemptCount + " lượt làm riêng biệt ("
+          + text(signal.get("error_codes"))
+          + ") ở kỹ năng " + text(signal.get("skill_code")) + "; Mastery hiện là " + mastery
+          + ". Đây là gợi ý ôn tập từ các bản ghi, không kết luận nguyên nhân hoặc năng lực học sinh.";
+      repo.insertRecommendation(key, teacherId, classroomId, studentId, skillId, exerciseId, reason,
+          evidenceAttemptCount, mastery, java.time.Instant.parse(observedAt));
+    }
+    return recommendations(teacherId, classroomId);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Recommendation> recommendations(HttpSession session, long classroomId) {
+    long teacherId = authorizedTeacher(session, classroomId);
+    return recommendations(teacherId, classroomId);
+  }
+
+  @Transactional
+  public RecommendationReviewResult review(HttpSession session, long recommendationId,
+      RecommendationReview request) {
+    Object rawId = session.getAttribute("userId");
+    if (!(rawId instanceof Number number)) throw new AuthenticationRequiredException();
+    long teacherId = number.longValue();
+    if (!access.activeTeacher(teacherId)) throw new AccountAccessDeniedException("Teacher access is unavailable");
+    Map<String, Object> recommendation = repo.recommendationForUpdate(teacherId, recommendationId);
+    if (recommendation == null) throw new AccountAccessDeniedException("Recommendation is unavailable");
+    long classroomId = longValue(recommendation.get("classroom_id"));
+    authorizedTeacher(session, classroomId);
+    if (!"PENDING".equals(recommendation.get("status")))
+      throw new IllegalArgumentException("Đề xuất này đã được xử lý.");
+    String decision = request.decision();
+    if ("REJECTED".equals(decision)) {
+      repo.review(recommendationId, "REJECTED", null);
+      return new RecommendationReviewResult(recommendationId, "REJECTED", null);
+    }
+    if (!"ACCEPTED".equals(decision) && !"MODIFIED".equals(decision))
+      throw new IllegalArgumentException("Trạng thái xử lý đề xuất không hợp lệ.");
+    long skillId = longValue(recommendation.get("skill_id"));
+    Long chosen = "MODIFIED".equals(decision) ? request.exerciseId()
+        : (request.exerciseId() == null ? longValue(recommendation.get("exercise_id")) : request.exerciseId());
+    if (chosen == null || repo.exerciseChoices(skillId).stream()
+        .noneMatch(row -> longValue(row.get("id")) == chosen))
+      throw new IllegalArgumentException("Bài luyện tập phải là nội dung đã duyệt của đúng kỹ năng.");
+    String title = request.title() == null || request.title().isBlank()
+        ? "Ôn tập " + repo.recommendations(teacherId, classroomId).stream()
+            .filter(row -> longValue(row.get("id")) == recommendationId)
+            .map(row -> text(row.get("skill_name"))).findFirst().orElse("kỹ năng")
+        : request.title().trim();
+    var created = assignments.createAssignment(session, new CreateAssignment(classroomId, title,
+        "Gợi ý được giáo viên duyệt: " + recommendation.get("id"), "PRACTICE",
+        List.of(chosen), List.of(longValue(recommendation.get("student_id"))), Instant.now(), null));
+    String status = "MODIFIED".equals(decision) ? "MODIFIED" : "ACCEPTED";
+    repo.review(recommendationId, status, created.id());
+    return new RecommendationReviewResult(recommendationId, status, created.id());
+  }
+
+  private List<Recommendation> recommendations(long teacherId, long classroomId) {
+    var output = new ArrayList<Recommendation>();
+    for (var row : repo.recommendations(teacherId, classroomId)) {
+      long skillId = longValue(row.get("skill_id"));
+      List<ExerciseChoice> choices = repo.exerciseChoices(skillId).stream()
+          .map(choice -> new ExerciseChoice(longValue(choice.get("id")), text(choice.get("title")))).toList();
+      long exerciseId = longValue(row.get("exercise_id"));
+      output.add(new Recommendation(longValue(row.get("id")), longValue(row.get("student_id")),
+          text(row.get("student_name")), text(row.get("skill_code")), text(row.get("skill_name")),
+          text(row.get("recommendation_type")), text(row.get("reason")), number(row.get("source_evidence_count")),
+          text(row.get("source_mastery_level")), instant(row.get("evidence_observed_at")),
+          exerciseId, text(row.get("exercise_title")), choices,
+          text(row.get("status")), row.get("assignment_id") == null ? null : nullableLong(row.get("assignment_id"))));
+    }
+    return List.copyOf(output);
+  }
+
+  private int number(Object value) { return value == null ? 0 : ((Number) value).intValue(); }
+  private long longValue(Object value) { return value == null ? 0L : ((Number) value).longValue(); }
+  private Long nullableLong(Object value) { return value == null ? null : ((Number) value).longValue(); }
+  private Integer nullableNumber(Object value) { return value == null ? null : ((Number) value).intValue(); }
+  private String text(Object value) { return value == null ? "" : value.toString(); }
+  private String instant(Object value) {
+    if (value instanceof java.util.Date date) return date.toInstant().toString();
+    if (value instanceof java.time.OffsetDateTime date) return date.toInstant().toString();
+    return value == null ? null : value.toString();
+  }
+}

@@ -13,6 +13,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { authApi } from "../../features/auth/api/authApi";
 function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
+  const teacher = kind === "Không gian giáo viên";
+  const parent = kind === "Không gian phụ huynh";
   const { setRole } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -30,7 +32,7 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
   return (
     <main className="learning-shell">
       <nav className="learning-headbar" aria-label="Điều hướng chính">
-        <Link className="app-logo-link" to="/student">
+        <Link className="app-logo-link" to={teacher ? "/teacher" : parent ? "/parent" : "/student"}>
           <img
             className="app-logo"
             src="/images/catemy-logov2.png"
@@ -50,6 +52,16 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
           {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
         </button>
         <div className={`headbar-links ${menuOpen ? "is-open" : ""}`}>
+          {teacher ? <>
+            <Link to="/teacher" onClick={() => setMenuOpen(false)}><Home aria-hidden="true" size={18} />Lớp học</Link>
+            <Link to="/teacher/analytics" onClick={() => setMenuOpen(false)}><BookOpen aria-hidden="true" size={18} />Tiến độ</Link>
+            <Link to="/change-password" onClick={() => setMenuOpen(false)}><KeyRound aria-hidden="true" size={18} />Đổi mật khẩu</Link>
+            <button className="headbar-logout" type="button" onClick={logout}><LogOut aria-hidden="true" size={18} />Đăng xuất</button>
+          </> : parent ? <>
+            <Link to="/parent" onClick={() => setMenuOpen(false)}><Home aria-hidden="true" size={18} />Hồ sơ của con</Link>
+            <Link to="/change-password" onClick={() => setMenuOpen(false)}><KeyRound aria-hidden="true" size={18} />Đổi mật khẩu</Link>
+            <button className="headbar-logout" type="button" onClick={logout}><LogOut aria-hidden="true" size={18} />Đăng xuất</button>
+          </> : <>
           <Link to="/student" onClick={() => setMenuOpen(false)}>
             <Home aria-hidden="true" size={18} />
             Trang chủ
@@ -115,6 +127,10 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
             <BookOpen aria-hidden="true" size={18} />
             Học bài
           </Link>
+          <Link to="/student/parent-link" onClick={() => setMenuOpen(false)}>
+            <BookOpen aria-hidden="true" size={18} />
+            Liên kết phụ huynh
+          </Link>
           <Link to="/change-password" onClick={() => setMenuOpen(false)}>
             <KeyRound aria-hidden="true" size={18} />
             Đổi mật khẩu
@@ -123,6 +139,7 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
             <LogOut aria-hidden="true" size={18} />
             Đăng xuất
           </button>
+          </>}
         </div>
       </nav>
       <p className="learning-space-label">{kind}</p>
@@ -135,6 +152,9 @@ export const StudentLayout = ({ children }: PropsWithChildren) => (
 );
 export const TeacherLayout = ({ children }: PropsWithChildren) => (
   <Shell kind="Không gian giáo viên">{children}</Shell>
+);
+export const ParentLayout = ({ children }: PropsWithChildren) => (
+  <Shell kind="Không gian phụ huynh">{children}</Shell>
 );
 export const AuthLayout = ({ children }: PropsWithChildren) => (
   <main className="shell login">{children}</main>

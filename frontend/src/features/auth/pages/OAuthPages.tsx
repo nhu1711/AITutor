@@ -8,7 +8,7 @@ import { AuthPageLayout } from "../components/AuthPageLayout";
 export function OAuthCompleteRegistrationPage() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
-  const [role, setRole] = useState<"STUDENT" | "TEACHER">("STUDENT");
+  const [role, setRole] = useState<"STUDENT" | "TEACHER" | "PARENT">("STUDENT");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
 
@@ -29,7 +29,8 @@ export function OAuthCompleteRegistrationPage() {
         username,
         role,
       });
-      navigate(result.role === "STUDENT" ? "/student" : "/teacher");
+      navigate(result.role === "STUDENT" ? "/student"
+        : result.role === "PARENT" ? "/parent" : "/teacher");
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -63,6 +64,11 @@ export function OAuthCompleteRegistrationPage() {
             <span>
               <strong>Học sinh</strong>
             </span>
+          </label>
+          <label>
+            <input type="radio" checked={role === "PARENT"}
+              onChange={() => setRole("PARENT")} />
+            <span><strong>Phụ huynh</strong></span>
           </label>
           <label>
             <input

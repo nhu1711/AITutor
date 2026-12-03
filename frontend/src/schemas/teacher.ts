@@ -1,0 +1,188 @@
+import { z } from "zod";
+
+const nullableText = z.string().nullable();
+const positiveId = z.number().int().positive();
+
+export const teacherGradeSchema = z.object({ id: positiveId, name: z.string() });
+export const teacherClassSchema = z.object({
+  id: positiveId,
+  name: z.string(),
+  classCode: z.string(),
+  gradeId: positiveId,
+  schoolYear: nullableText,
+  studentCount: z.number().int().nonnegative(),
+});
+export const teacherStudentSchema = z.object({
+  id: positiveId,
+  username: z.string(),
+  fullName: z.string(),
+  gradeId: positiveId,
+});
+export const teacherContentSchema = z.object({
+  id: positiveId,
+  kind: z.enum(["LESSON", "MATERIAL", "EXERCISE", "ASSESSMENT"]),
+  code: z.string(),
+  title: z.string(),
+  gradeId: positiveId,
+});
+export const teacherCurriculumLessonSchema = z.object({
+  id: positiveId,
+  code: z.string(),
+  title: z.string(),
+  subjectName: z.string(),
+  topicName: z.string(),
+});
+export const teacherAssignmentSchema = z.object({
+  id: positiveId,
+  classroomId: positiveId,
+  title: z.string(),
+  description: nullableText,
+  kind: z.enum(["PRACTICE", "ASSESSMENT"]),
+  status: z.string(),
+  assignedAt: z.string(),
+  availableFrom: nullableText,
+  dueAt: nullableText,
+  contentIds: z.array(positiveId),
+  studentIds: z.array(positiveId),
+});
+export const assignmentStudentStatusSchema = z.object({
+  studentId: positiveId,
+  fullName: z.string(),
+  status: z.enum(["ASSIGNED", "IN_PROGRESS", "COMPLETED"]),
+  completedAt: nullableText,
+  attemptCount: z.number().int().nonnegative(),
+  correctCount: z.number().int().nonnegative(),
+});
+export const teacherStudentProgressSchema = z.object({
+  studentId: positiveId,
+  username: z.string(),
+  fullName: z.string(),
+  masteredSkills: z.number().int().nonnegative(),
+  developingSkills: z.number().int().nonnegative(),
+  assessedSkills: z.number().int().nonnegative(),
+  assignedWork: z.number().int().nonnegative(),
+  completedWork: z.number().int().nonnegative(),
+  assessmentAccuracyPercent: z.number().nullable(),
+});
+export const teacherClassProgressSchema = z.object({
+  classroomId: positiveId,
+  students: z.array(teacherStudentProgressSchema),
+});
+export const teacherEvidenceGroupSchema = z.object({
+  skillCode: z.string(),
+  errorCode: z.string(),
+  errorName: z.string(),
+  occurrences: z.number().int().nonnegative(),
+  affectedStudents: z.number().int().nonnegative(),
+  students: z.array(z.object({
+    studentId: positiveId,
+    fullName: z.string(),
+    occurrences: z.number().int().nonnegative(),
+    attemptCount: z.number().int().nonnegative(),
+    lastObservedAt: nullableText,
+  })),
+});
+export const teacherRecommendationSchema = z.object({
+  id: positiveId,
+  studentId: positiveId,
+  studentName: z.string(),
+  skillCode: z.string(),
+  skillName: z.string(),
+  type: z.string(),
+  reason: z.string(),
+  evidenceAttemptCount: z.number().int().nonnegative(),
+  masteryLevel: z.string(),
+  evidenceObservedAt: nullableText,
+  suggestedExerciseId: positiveId,
+  suggestedExerciseTitle: z.string(),
+  exerciseChoices: z.array(z.object({ id: positiveId, title: z.string() })),
+  status: z.string(),
+  assignmentId: positiveId.nullable(),
+});
+export const teacherLearningSnapshotSchema = z.object({
+  studentId: positiveId,
+  skills: z.array(z.object({
+    skillCode: z.string(),
+    skillName: z.string(),
+    masteryLevel: z.string(),
+    practiceAttempts: z.number().int().nonnegative(),
+    practiceCorrect: z.number().int().nonnegative(),
+    practiceHintUses: z.number().int().nonnegative(),
+    completedAssessments: z.number().int().nonnegative(),
+    latestAssessmentCorrect: z.number().int().nonnegative().nullable(),
+    latestAssessmentTotal: z.number().int().nonnegative().nullable(),
+    latestAssessedAt: nullableText,
+    evidenceStatus: z.string(),
+    suggestedAction: z.string(),
+    explanation: z.string(),
+  })),
+});
+export const teacherSkillHistorySchema = z.object({
+  studentId: positiveId,
+  skillCode: z.string(),
+  practice: z.array(z.object({
+    attemptId: positiveId,
+    exerciseCode: z.string(),
+    exerciseVersion: positiveId,
+    context: z.string(),
+    attemptNumber: positiveId,
+    correct: z.boolean(),
+    hintCount: z.number().int().nonnegative(),
+    startedAt: nullableText,
+    submittedAt: nullableText,
+    elapsedMs: z.number().int().nonnegative().nullable(),
+  })),
+  assessments: z.array(z.object({
+    sessionId: positiveId,
+    attemptNumber: positiveId,
+    correctCount: z.number().int().nonnegative(),
+    totalCount: z.number().int().nonnegative(),
+    startedAt: nullableText,
+    completedAt: nullableText,
+    elapsedMs: z.number().int().nonnegative().nullable(),
+  })),
+  evidencedErrors: z.array(z.object({
+    code: z.string(),
+    name: z.string(),
+    count: z.number().int().nonnegative(),
+    lastObservedAt: nullableText,
+  })),
+});
+export const teacherRecommendationReviewResultSchema = z.object({
+  recommendationId: positiveId,
+  status: z.string(),
+  assignmentId: positiveId.nullable(),
+});
+
+export const createTeacherClassSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  gradeId: positiveId,
+  schoolYear: z.string().max(15).optional(),
+});
+export const updateTeacherClassSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  schoolYear: z.string().max(15).optional(),
+});
+export const enrollTeacherStudentSchema = z.object({ username: z.string().trim().min(1).max(80) });
+export const createTeacherAssignmentSchema = z.object({
+  classroomId: positiveId,
+  title: z.string().trim().min(1).max(150),
+  kind: z.enum(["PRACTICE", "ASSESSMENT"]),
+  contentIds: z.array(positiveId).min(1),
+  studentIds: z.array(positiveId).min(1),
+  availableFrom: z.string().optional(),
+  dueAt: z.string().optional(),
+});
+export const createTeacherAssessmentSchema = z.object({
+  classroomId: positiveId,
+  title: z.string().trim().min(1).max(150),
+  exerciseIds: z.array(positiveId).min(1),
+  studentIds: z.array(positiveId).min(1),
+  availableFrom: z.string().optional(),
+  dueAt: z.string().min(1),
+});
+export const reviewTeacherRecommendationSchema = z.object({
+  decision: z.enum(["ACCEPTED", "MODIFIED", "REJECTED"]),
+  exerciseId: positiveId.optional(),
+  title: z.string().max(150).optional(),
+});

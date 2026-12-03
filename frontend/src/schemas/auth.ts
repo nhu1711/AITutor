@@ -17,7 +17,7 @@ export const loginSchema = z.object({
 
 export const registerSchema = z
   .object({
-    role: z.enum(["STUDENT", "TEACHER"]),
+    role: z.enum(["STUDENT", "TEACHER", "PARENT"]),
     username: z
       .string()
       .regex(/^[A-Za-z0-9_.-]{3,80}$/, "Tên đăng nhập không hợp lệ."),

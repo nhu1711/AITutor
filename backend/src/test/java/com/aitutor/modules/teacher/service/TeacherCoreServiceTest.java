@@ -1,0 +1,104 @@
+package com.aitutor.modules.teacher.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.aitutor.modules.auth.exception.AccountAccessDeniedException;
+import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
+import com.aitutor.modules.learning.repository.TeacherLearningRepository;
+import com.aitutor.modules.learning.service.CurriculumLearningService;
+import com.aitutor.modules.teacher.dto.TeacherRequests.CreateAssignment;
+import com.aitutor.modules.teacher.dto.TeacherRequests.CreateClass;
+import com.aitutor.modules.teacher.repository.TeacherCoreRepository;
+import com.aitutor.modules.teacher.repository.AssignmentLearningRepository;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.mock.web.MockHttpSession;
+
+class TeacherCoreServiceTest {
+  private final TeacherCoreRepository repo = Mockito.mock(TeacherCoreRepository.class);
+  private final TeacherLearningRepository access = Mockito.mock(TeacherLearningRepository.class);
+  private final CurriculumLearningService student = Mockito.mock(CurriculumLearningService.class);
+  private final TeacherCoreService service = new TeacherCoreService(repo, access, student,
+      Mockito.mock(AssignmentLearningRepository.class));
+
+  private MockHttpSession teacher() {
+    var session = new MockHttpSession();
+    session.setAttribute("userId", 7L);
+    when(access.activeTeacher(7L)).thenReturn(true);
+    return session;
+  }
+
+  @Test
+  void rejectsAnonymousAndUnapprovedTeacher() {
+    assertThrows(AuthenticationRequiredException.class, () -> service.classes(new MockHttpSession()));
+    var session = new MockHttpSession();
+    session.setAttribute("userId", 7L);
+    assertThrows(AccountAccessDeniedException.class, () -> service.classes(session));
+  }
+
+  @Test
+  void createsOwnedClassAndRejectsUnknownGrade() {
+    var session = teacher();
+    assertThrows(IllegalArgumentException.class,
+        () -> service.createClass(session, new CreateClass("1A", 99L, "2026-2027")));
+    when(repo.gradeExists(1L)).thenReturn(true);
+    when(repo.createClass(eq(7L), eq("1A"), eq(1L), any(), eq("2026-2027")))
+        .thenReturn(12L);
+    when(repo.classroom(7L, 12L, false)).thenReturn(Map.of("id", 12L,
+        "name", "1A", "class_code", "C-TEST", "grade_id", 1L, "student_count", 0L));
+    assertEquals(12L, service.createClass(session,
+        new CreateClass(" 1A ", 1L, "2026-2027")).id());
+  }
+
+  @Test
+  void rejectsForeignClassAndStudent() {
+    var session = teacher();
+    when(repo.classroom(7L, 66L, false)).thenReturn(null);
+    when(repo.classroom(7L, 66L, true)).thenReturn(null);
+    assertThrows(AccountAccessDeniedException.class, () -> service.students(session, 66L));
+    assertThrows(AccountAccessDeniedException.class, () -> service.createAssignment(session,
+        new CreateAssignment(66L, "Bài tập", null, "PRACTICE", List.of(1L),
+            List.of(42L), null, null)));
+    when(repo.classroom(7L, 11L, true)).thenReturn(Map.of("id", 11L, "grade_id", 1L));
+    when(repo.approvedExercise(2L, 1L)).thenReturn(true);
+    assertThrows(AccountAccessDeniedException.class, () -> service.createAssignment(session,
+        new CreateAssignment(11L, "Bài tập", null, "PRACTICE", List.of(2L),
+            List.of(42L), null, null)));
+    verify(repo, never()).createAssignment(any(Long.class), any(Long.class), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void requiresValidAssessmentWindowAndPublishedContent() {
+    var session = teacher();
+    when(repo.classroom(7L, 11L, true)).thenReturn(Map.of("id", 11L, "grade_id", 1L));
+    var start = Instant.now().plusSeconds(3600);
+    assertThrows(IllegalArgumentException.class, () -> service.createAssignment(session,
+        new CreateAssignment(11L, "Kiểm tra", null, "ASSESSMENT", List.of(3L),
+            List.of(42L), start, start)));
+    assertThrows(IllegalArgumentException.class, () -> service.createAssignment(session,
+        new CreateAssignment(11L, "Kiểm tra", null, "ASSESSMENT", List.of(3L),
+            List.of(42L), start, start.plusSeconds(3600))));
+    assertThrows(IllegalArgumentException.class, () -> service.createAssignment(session,
+        new CreateAssignment(11L, "Kiểm tra", null, "ASSESSMENT", List.of(3L),
+            List.of(42L), null, Instant.parse("2020-01-01T00:00:00Z"))));
+  }
+
+  @Test
+  void preservesRosterWhenOpenAssignmentExists() {
+    var session = teacher();
+    when(repo.classroom(7L, 11L, true)).thenReturn(Map.of("id", 11L, "grade_id", 1L));
+    when(repo.enrolled(11L, 42L)).thenReturn(true);
+    when(repo.hasOpenAssignment(11L, 42L)).thenReturn(true);
+    assertThrows(IllegalArgumentException.class, () -> service.removeStudent(session, 11L, 42L));
+    verify(repo, never()).removeStudent(11L, 42L);
+  }
+}

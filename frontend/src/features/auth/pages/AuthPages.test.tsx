@@ -6,7 +6,7 @@ import { RegisterPage } from "./AuthPages";
 afterEach(cleanup);
 
 describe("RegisterPage", () => {
-  it("renders Student and Teacher registration options", () => {
+  it("renders Student, Teacher, and Parent registration options", () => {
     render(
       <MemoryRouter>
         <RegisterPage />
@@ -20,6 +20,7 @@ describe("RegisterPage", () => {
     expect(
       screen.getByRole("radio", { name: /Giáo viên/ }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Phụ huynh/ })).toBeInTheDocument();
   });
 
   it("shows password requirements when the password field receives focus", () => {

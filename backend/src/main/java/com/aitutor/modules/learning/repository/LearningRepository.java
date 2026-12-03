@@ -48,6 +48,19 @@ public class LearningRepository {
     LOCK_PRACTICE_SUBMIT("select id from aitutor.attempts where id=? and student_id=? for update"),
     SUBMIT_PRACTICE("update aitutor.attempts set answer_data=?::jsonb,is_correct=?,score=?,status='SUBMITTED',submitted_at=now(),"
         + "counted_evidence=?,interaction_evidence=?::jsonb where id=?"),
+    ASSIGNMENT_GATE("select status,due_at from aitutor.assignments where id=?"),
+    UPDATE_ASSIGNMENT_PRACTICE_PROGRESS("update aitutor.assignment_students x set "
+        + "status=case when not exists (select 1 from aitutor.assignment_items i "
+        + "where i.assignment_id=x.assignment_id and i.exercise_id is not null "
+        + "and not exists (select 1 from aitutor.attempts a where a.assignment_id=x.assignment_id "
+        + "and a.student_id=x.student_id and a.exercise_id=i.exercise_id "
+        + "and a.context='PRACTICE' and a.status='SUBMITTED')) then 'COMPLETED' else 'IN_PROGRESS' end,"
+        + "completed_at=case when not exists (select 1 from aitutor.assignment_items i "
+        + "where i.assignment_id=x.assignment_id and i.exercise_id is not null "
+        + "and not exists (select 1 from aitutor.attempts a where a.assignment_id=x.assignment_id "
+        + "and a.student_id=x.student_id and a.exercise_id=i.exercise_id "
+        + "and a.context='PRACTICE' and a.status='SUBMITTED')) then now() else null end "
+        + "where x.assignment_id=? and x.student_id=?"),
     INSERT_ERROR_EVIDENCE("insert into aitutor.error_evidences(attempt_id,error_type_id,confidence) "
         + "select ?,et.id,1.0 from aitutor.error_types et where et.code=? and not exists "
         + "(select 1 from aitutor.error_evidences ee where ee.attempt_id=? and ee.error_type_id=et.id)"),
@@ -82,8 +95,8 @@ public class LearningRepository {
         + "join aitutor.exercise_versions v on v.id=q.exercise_version_id "
         + "where q.session_id=? and v.question_data->>'id'=?"),
     EXISTING_SESSION_ATTEMPT("select id,answer_data::text answer_data,status from aitutor.attempts where assessment_session_id=? and exercise_id=?"),
-    INSERT_ASSESS_ATTEMPT("insert into aitutor.attempts(student_id,exercise_id,exercise_version_id,lesson_id,assessment_id,assessment_session_id,context,attempt_number,representation_id) "
-          + "values (?,?,?,?,?,?,'ASSESSMENT',1,?) returning id"),
+    INSERT_ASSESS_ATTEMPT("insert into aitutor.attempts(student_id,exercise_id,exercise_version_id,lesson_id,assessment_id,assessment_session_id,assignment_id,context,attempt_number,representation_id) "
+          + "values (?,?,?,?,?,?,?,'ASSESSMENT',1,?) returning id"),
     LOCK_SESSION_DRAFT("select id from aitutor.assessment_sessions where id=? and student_id=? for update"),
     SAVE_DRAFT("update aitutor.attempts set answer_data=?::jsonb where id=?"),
     LOCK_SESSION_COMPLETE("select id from aitutor.assessment_sessions where id=? and student_id=? for update"),
@@ -93,6 +106,10 @@ public class LearningRepository {
     GRADE_SESSION_ATTEMPT("update aitutor.attempts set is_correct=?,score=?,counted_evidence=?,"
         + "interaction_evidence=?::jsonb,status='SUBMITTED',submitted_at=now() where id=?"),
     COMPLETE_SESSION("update aitutor.assessment_sessions set status='COMPLETED',completed_at=now(),correct_count=? where id=?"),
+    UPDATE_ASSIGNMENT_ASSESSMENT_PROGRESS("update aitutor.assignment_students set status='COMPLETED',"
+        + "completed_at=now() where assignment_id=? and student_id=?"),
+    ASSESSMENT_CODE("select code from aitutor.assessments where id=?"),
+    SKILL_CODE("select code from aitutor.skills where id=?"),
     UPSERT_MASTERY("insert into aitutor.mastery(student_id,skill_id,mastery_level,mastery_score,attempt_count,independent_correct_count,last_assessed_at) "
         + "values (?,?,?,?,?,?,now()) on conflict (student_id,skill_id) do update set "
         + "mastery_level=excluded.mastery_level,"
@@ -159,7 +176,8 @@ public class LearningRepository {
   public List<Map<String, Object>> exercises(String clause, Object... args) {
     return rows("select e.id numeric_id,e.code,v.id version_numeric_id,v.question_data::text question,v.answer_key::text answer "
         + "from aitutor.exercises e join aitutor.exercise_versions v on v.exercise_id=e.id "
-        + "where v.version_number=1 and e.status='APPROVED' and " + clause + " order by e.code", args);
+        + "where v.version_number=(select max(version_number) from aitutor.exercise_versions "
+        + "where exercise_id=e.id) and e.status='APPROVED' and " + clause + " order by e.code", args);
   }
 
   public Map<String, Object> exercise(String publicId) {
