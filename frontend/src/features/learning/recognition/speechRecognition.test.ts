@@ -125,5 +125,5 @@ it.each(["network", "audio-capture", "no-speech"])("reports %s as a recognition 
   startVietnameseNumberRecognition((result) => updates.push(result));
   if (!notify) throw new Error("Missing error listener");
   (notify as (event: { error: string }) => void)({ error: errorCode });
-  expect(updates.at(-1)).toMatchObject({ status: "ERROR", errorCode });
+  expect(updates.at(-1)).toMatchObject({ status: errorCode === "no-speech" ? "NO_RESULT" : "ERROR", errorCode });
 });

@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { setupServer } from "msw/node";
+import { http, HttpResponse } from "msw";
 import {
   GradesPage,
   LearnPage,
@@ -12,19 +13,22 @@ import {
 } from "./LearningPages";
 import { handlers } from "../../../mocks/handlers";
 import { learningApi } from "../api/learningApi";
+import { rememberSource } from "../api/learningSource";
 import {
   openPracticeExercise,
   resetLearningStore,
+  submitPracticeRun,
 } from "../../../mocks/learningStore";
 
 const server = setupServer(...handlers);
 
-beforeAll(() => server.listen());
+beforeAll(() => { vi.stubEnv("VITE_API_MODE", "mock"); server.listen(); });
 afterEach(() => {
+  cleanup();
   server.resetHandlers();
   resetLearningStore();
 });
-afterAll(() => server.close());
+afterAll(() => { server.close(); vi.unstubAllEnvs(); });
 
 function renderPage(
   page: React.ReactNode,
@@ -136,6 +140,7 @@ it("does not submit a practice answer until the learner presses check", async ()
     "lesson-num-count",
   );
   if (!state.run) throw new Error("Expected an active practice run.");
+  rememberSource("practice-run", state.run.id, "mock");
   renderPage(
     <ExerciseRenderer
       exercise={practiceExercises[0]}
@@ -150,4 +155,65 @@ it("does not submit a practice answer until the learner presses check", async ()
   fireEvent.click(screen.getByRole("button", { name: "Kiểm tra" }));
   expect(await screen.findByText("Con làm tốt lắm!")).toBeInTheDocument();
   expect(graded).toHaveBeenCalledTimes(1);
+});
+
+it("shows previously completed practice after reopening the lesson", async () => {
+  const opened = openPracticeExercise("mock-student", "exercise-n01-01", "lesson-num-count");
+  if (!opened.run) throw new Error("Expected a practice run");
+  submitPracticeRun("mock-student", opened.run.id, { type: "MULTIPLE_CHOICE", optionId: "count-3" });
+  const view = renderPage(<PracticePage />, "/student/lessons/lesson-num-count/practice", "/student/lessons/:lessonId/practice");
+  expect(await screen.findByRole("button", { name: "Câu 1, đã làm" })).toBeInTheDocument();
+  expect(screen.getByText("Đã làm 1/7 câu")).toBeInTheDocument();
+  view.unmount();
+  renderPage(<PracticePage />, "/student/lessons/lesson-num-count/practice", "/student/lessons/:lessonId/practice");
+  expect(await screen.findByRole("button", { name: "Câu 1, đã làm" })).toBeInTheDocument();
+});
+
+it.each([
+  { lesson: "lesson-num-read", exercise: "exercise-n02-speak-8", answer: { type: "SPEAK_NUMBER" as const, transcript: "tám" } },
+  { lesson: "lesson-num-write", exercise: "exercise-n03-write-5", answer: { type: "WRITE_NUMBER" as const, recognizedValue: "5" } },
+])("shows completed $lesson practice after reopening", async ({ lesson, exercise, answer }) => {
+  const opened = openPracticeExercise("mock-student", exercise, lesson);
+  if (!opened.run) throw new Error("Expected a practice run");
+  submitPracticeRun("mock-student", opened.run.id, answer);
+  const path = `/student/lessons/${lesson}/practice`;
+  const view = renderPage(<PracticePage />, path, "/student/lessons/:lessonId/practice");
+  expect(await screen.findByRole("button", { name: /Câu \d+, đã làm/ })).toBeInTheDocument();
+  view.unmount();
+  renderPage(<PracticePage />, path, "/student/lessons/:lessonId/practice");
+  expect(await screen.findByRole("button", { name: /Câu \d+, đã làm/ })).toBeInTheDocument();
+});
+
+it("marks a practice question as done immediately after submission", async () => {
+  renderPage(<PracticePage />, "/student/lessons/lesson-num-count/practice", "/student/lessons/:lessonId/practice");
+  fireEvent.click(await screen.findByRole("button", { name: "3" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Kiểm tra" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Kiểm tra" }));
+  expect(await screen.findByRole("button", { name: "Câu 1, đã làm" })).toBeInTheDocument();
+  expect(screen.getByText("Đã làm 1/7 câu")).toBeInTheDocument();
+});
+
+it("allows a learner to retry and submit a completed NUM-01 question", async () => {
+  const opened = openPracticeExercise("mock-student", "exercise-n01-01", "lesson-num-count");
+  if (!opened.run) throw new Error("Expected a practice run");
+  submitPracticeRun("mock-student", opened.run.id, { type: "MULTIPLE_CHOICE", optionId: "count-3" });
+  renderPage(<PracticePage />, "/student/lessons/lesson-num-count/practice", "/student/lessons/:lessonId/practice");
+  await screen.findByText(/Lần gần nhất em đã làm đúng câu này|Đây là kết quả lần luyện gần nhất/);
+  fireEvent.click(await screen.findByRole("button", { name: "Làm lại" }));
+  fireEvent.click(await screen.findByRole("button", { name: "3" }));
+  const check = screen.getByRole("button", { name: "Kiểm tra" });
+  await waitFor(() => expect(check).toBeEnabled());
+  fireEvent.click(check);
+  expect(await screen.findByText("Con làm tốt lắm!")).toBeInTheDocument();
+});
+
+it("shows an error when reopening a completed question fails", async () => {
+  const opened = openPracticeExercise("mock-student", "exercise-n01-01", "lesson-num-count");
+  if (!opened.run) throw new Error("Expected a practice run");
+  submitPracticeRun("mock-student", opened.run.id, { type: "MULTIPLE_CHOICE", optionId: "count-3" });
+  server.use(http.post("*/api/v1/learning/practice/exercises/:exerciseId/runs/restart", () => HttpResponse.json({ message: "Không mở được lượt mới." }, { status: 500 })));
+  renderPage(<PracticePage />, "/student/lessons/lesson-num-count/practice", "/student/lessons/:lessonId/practice");
+  await screen.findByText(/Lần gần nhất em đã làm đúng câu này|Đây là kết quả lần luyện gần nhất/);
+  fireEvent.click(screen.getByRole("button", { name: "Làm lại" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Không mở được lượt mới.");
 });

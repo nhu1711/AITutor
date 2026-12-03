@@ -17,6 +17,6 @@ Các thao tác đồ vật và khung mười được chấm theo trạng thái 
 
 ## Giới hạn
 
-Dữ liệu học, chấm điểm và mastery chạy trong MSW trên trình duyệt, mất khi tải lại; answer key không được bảo mật như backend. Chưa có video, chưa kết nối PostgreSQL cho học tập, chưa sửa authentication hoặc migration. Cần kiểm tra trực quan trên điện thoại, tablet và thiết bị cảm ứng thật, cũng như xác thực sư phạm trước khi dùng với trẻ.
+Khi `VITE_API_MODE=real`, OPS-01–09 dùng backend và PostgreSQL sau khi áp dụng V18; xem [tài liệu tích hợp](phase-ops01-ops09-database-integration.md). Chế độ mock vẫn giữ dữ liệu trong bộ nhớ trình duyệt và không bảo mật answer key. Chưa có video. Cần kiểm tra trực quan trên điện thoại, tablet và thiết bị cảm ứng thật, cũng như xác thực sư phạm trước khi dùng với trẻ.
 
 Tệp chính: `frontend/src/features/learning/data/operationsData.ts`, `components/OperationsExercise.tsx`, `components/ExerciseRenderer.tsx`, `mocks/handlers.ts`, `mocks/learningStore.ts` và `domain/mastery.ts`.

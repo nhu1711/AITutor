@@ -4,10 +4,18 @@ Tài liệu này giúp bắt đầu cuộc trò chuyện mới mà không cần 
 
 ## Các tài liệu nên đọc
 
+- [Bàn giao cho Antigravity](antigravity-handoff.md): trạng thái Git, Phase 0A–0E, NUM-02, an toàn database và kiểm thử gần nhất.
+- [Bàn giao hồ sơ học sinh cho Antigravity](antigravity-student-profile-handoff.md): UC-08/UC-09, avatar, giới hạn policy và các bước kiểm thử tiếp theo.
 - [Kiến trúc và cách chạy](../README.md): cấu trúc, lệnh chạy và kiểm thử, authentication.
 - [Quy tắc dự án](../AGENTS.md) và `.agent/rules/`: kiến trúc, frontend, bảo mật và kiểm thử.
 - [Luồng luyện tập và mastery](learning-attempt-mastery-flow.md): hợp đồng Attempt, PracticeProgress, AssessmentSession và dữ liệu liên quan. Đối chiếu source trước khi thay đổi quy tắc đánh giá.
 - [Phase 0D mastery snapshots](phase-0d-mastery-infrastructure.md): versioned NUM-01 outcomes, historical limitations, migration safety, and readiness of NUM-02–16.
+- [Phase 0E frontend integration](phase-0e-frontend-integration.md): source routing, mock payload boundaries, recognition status and remaining activation blockers.
+- [NUM-02 database integration](phase-num02-database-integration.md): seed V13, transcript-based grading and experimental mastery.
+- [NUM-03 database integration](phase-num03-database-integration.md): seed V14, handwriting recognition and experimental mastery.
+- [NUM-04–08 database integration](phase-num04-num08-database-integration.md): V16, routing, assessment and provisional mastery.
+- [NUM-09–16 database integration](phase-num09-num16-database-integration.md): V17 rollout and provisional mastery.
+- [Quản lý bộ đề admin](admin-assessment-set-design.md): V15, lựa chọn bộ cho lượt mới, bản nháp và các giới hạn còn lại của editor.
 - [Thiết kế giao diện học](learning-ui-design.md) và `.agent/rules/frontend.md`: nhận diện Catemy, responsive và component có thể tái sử dụng.
 - [NUM-02/03](phase-3b-recognition.md): nhận diện giọng nói/chữ viết, cấu hình, ngưỡng và giới hạn.
 - [NUM-04](phase-3c-num04.md): học liệu, hai loại bài tập, gợi ý, kiểm tra và mastery.
@@ -15,12 +23,13 @@ Tài liệu này giúp bắt đầu cuộc trò chuyện mới mà không cần 
 - [NUM-08–10](phase-3e-tens-units.md): topic chục và đơn vị, số tròn chục và tạo số hai chữ số.
 - [NUM-11–16](phase-3f-num11-num16.md): đếm/đọc/viết số đến 100, so sánh và sắp xếp; NUM-14 thuộc topic số 0–10.
 - [OPS-01–09](phase-ops01-ops09.md): gộp, tách, phép cộng/trừ và tính trong phạm vi 10.
+- [OPS-01–09 database integration](phase-ops01-ops09-database-integration.md): V18 rollout, operations grading and provisional mastery.
 - [Từ mock sang backend](phase-2-mock-to-real.md) và [kết nối database](database-connection.md): ranh giới tích hợp.
 
 ## Trạng thái kỹ thuật
 
-- Frontend dùng React, TypeScript, Vite và MSW. Module học hiện **mock-first**, chấm điểm ở mock store; dữ liệu học trong bộ nhớ, bị đặt lại khi tải lại trang. Không coi mock trong trình duyệt là bảo mật answer key.
-- Backend Java 17/Spring Boot và PostgreSQL được dùng cho authentication; không suy ra dữ liệu học đã được lưu PostgreSQL. Không sửa migration đã áp dụng hoặc xóa dữ liệu khi chưa có yêu cầu.
+- Frontend dùng React, TypeScript, Vite và MSW. Với `VITE_API_MODE=real`, source chọn backend cho NUM-01–16 và OPS-01–09. V16–V18 đã được áp dụng vào database phát triển sau khi sao lưu và được người dùng cho phép. Không coi mock trong trình duyệt là bảo mật answer key.
+- Backend Java 17/Spring Boot và PostgreSQL phục vụ authentication và các luồng learning đã tích hợp. Không suy ra trạng thái database đích từ code hoặc test cách ly. Không sửa migration đã áp dụng hoặc xóa dữ liệu khi chưa có yêu cầu; database profile tự chạy Flyway khi khởi động.
 - NUM-01 là đếm; NUM-02 là đọc số bằng micro; NUM-03 là viết số; NUM-04 là sắp thứ tự số. Các kỹ năng nằm trong chủ đề Toán lớp 1, số 0–10. Các quy tắc mastery và giới hạn hiện tại nằm trong tài liệu từng phase và source `features/learning/domain/mastery.ts`.
 - Chủ đề số 11–20 có NUM-05 đếm, NUM-06 đọc bằng micro và NUM-07 viết/chọn; NUM-08–10 thuộc chủ đề chục và đơn vị. Các biến thể kiểm tra NUM-05–08 hiện tái dùng nội dung luyện tập và mastery chưa áp dụng đầy đủ quy tắc riêng của Phase 3D; xem tài liệu phase trước khi phát triển tiếp.
 - Session kiểm tra hỗ trợ lưu nháp, sửa đáp án trước khi nộp và giữ kết quả sau khi hoàn tất. Practice không xác nhận mastery.

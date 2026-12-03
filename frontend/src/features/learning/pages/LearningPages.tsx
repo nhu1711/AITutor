@@ -14,6 +14,7 @@ import {
   Target,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "../../../app/auth";
 import { Button } from "../../../components/ui/Button";
 import {
   EmptyState,
@@ -35,6 +36,7 @@ import {
   useMaterial,
   useMastery,
   usePracticeExercises,
+  useCompletedPractice,
   useSubjects,
   useSubjectOutline,
 } from "../hooks/useLearning";
@@ -391,8 +393,8 @@ export function LessonDetailPage() {
             items={[
               { label: "Trang chủ", to: "/student" },
               {
-                label: "Các số từ 0 đến 10",
-                to: "/student/topics/topic-num10/lessons",
+                label: "Chủ đề Toán",
+                to: "/student/subjects/subject-math-1/topics",
               },
               { label: query.data.title },
             ]}
@@ -525,8 +527,10 @@ export function LearnPage() {
 
 export function PracticePage() {
   const { lessonId = "" } = useParams();
+  const { profile } = useAuth();
   const query = usePracticeExercises(lessonId);
   const lessonQuery = useLesson(lessonId);
+  const completedQuery = useCompletedPractice(lessonId);
   const [index, setIndex] = useState(0);
   const [practiceCompleteKey, setPracticeCompleteKey] = useState<string>();
   const [practiceRunId, setPracticeRunId] = useState<string>();
@@ -535,6 +539,19 @@ export function PracticePage() {
     Set<number>
   >(() => new Set());
   const completedExerciseIdsRef = useRef(new Set<string>());
+  const [completedExerciseIds, setCompletedExerciseIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    completedExerciseIdsRef.current = new Set();
+    setCompletedExerciseIds(new Set());
+    setIndex(0);
+  }, [lessonId, profile?.id]);
+
+  useEffect(() => {
+    if (!completedQuery.data) return;
+    for (const id of completedQuery.data.exerciseIds) completedExerciseIdsRef.current.add(id);
+    setCompletedExerciseIds(new Set(completedExerciseIdsRef.current));
+  }, [completedQuery.data]);
 
   useEffect(() => {
     const exercise = query.data?.[index];
@@ -564,6 +581,7 @@ export function PracticePage() {
   function recordPracticeCompletion(exerciseId: string, attemptId: string) {
     if (completedExerciseIdsRef.current.has(exerciseId)) return;
     completedExerciseIdsRef.current.add(exerciseId);
+    setCompletedExerciseIds(new Set(completedExerciseIdsRef.current));
     const nextExerciseIds = [...completedExerciseIdsRef.current];
     if (nextExerciseIds.length === query.data?.length) {
       setPracticeCompleteKey(attemptId);
@@ -585,6 +603,9 @@ export function PracticePage() {
             title={lessonQuery.data?.title}
             current={index + 1}
             total={query.data.length}
+            completedQuestionIndexes={completedQuery.isSuccess || completedExerciseIds.size > 0
+              ? new Set(query.data.flatMap((exercise, exerciseIndex) => completedExerciseIds.has(exercise.id) ? [exerciseIndex] : []))
+              : undefined}
             flaggedQuestionIndexes={flaggedQuestionIndexes}
             onGoToQuestion={setIndex}
             onToggleCurrentFlag={() => {
@@ -617,6 +638,7 @@ export function PracticePage() {
               </div>
             }
           >
+            {completedQuery.isError ? <p role="status">Chưa tải được tiến độ các câu đã làm. Em vẫn có thể tiếp tục luyện tập.</p> : null}
             <ExerciseRenderer
               exercise={query.data[index]}
               current={index + 1}

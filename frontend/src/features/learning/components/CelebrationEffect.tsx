@@ -17,7 +17,7 @@ type CelebrationCopy = {
 const celebrationCopy: Record<CelebrationEvent, CelebrationCopy> = {
   CORRECT: {
     title: "Chính xác!",
-    description: "Em đã đếm rất cẩn thận.",
+    description: "Em đã làm rất cẩn thận.",
     Icon: CheckCircle2,
     className: "celebration-feedback--correct",
     particles: 55,

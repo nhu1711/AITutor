@@ -13,7 +13,7 @@ it("routes NUM-01 through the real API with session CSRF and no mock identity", 
     .mockResolvedValueOnce(new Response(JSON.stringify({ run: { id: "attempt-1" } }), { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
 
-  await api("/learning/practice/exercises/exercise-n01-01/runs", { method: "POST" });
+  await api("/learning/practice/exercises/exercise-n01-01/runs", { method: "POST", source: "real" });
 
   expect(fetchMock).toHaveBeenCalledTimes(2);
   expect(String(fetchMock.mock.calls[1][0])).toContain("realLearning=1");
@@ -28,7 +28,7 @@ it("keeps another skill on the mock boundary", async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response("[]", { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
 
-  await api("/learning/lessons/lesson-num-write/exercises");
+  await api("/learning/lessons/lesson-num-write/exercises", { source: "mock" });
 
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(String(fetchMock.mock.calls[0][0])).not.toContain("realLearning=1");
@@ -42,7 +42,7 @@ it("keeps a numeric-prefixed mock assessment UUID on the mock boundary", async (
   vi.stubGlobal("fetch", fetchMock);
 
   await api("/learning/assessment-attempts/attempt-123e4567-e89b-12d3-a456-426614174000/submit", {
-    method: "POST",
+    method: "POST", source: "mock",
     body: { type: "MULTIPLE_CHOICE", optionId: "count-1" },
   });
 

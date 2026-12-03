@@ -12,6 +12,14 @@ class GradingDispatcherTest {
   private GradingDispatcher.Result grade(Map<String,Object> q, Map<String,Object> k, String a) throws Exception { return grader.grade(q, k, json.readTree(a)); }
   private void invalid(Map<String,Object> q, Map<String,Object> k, String a) { assertThrows(IllegalArgumentException.class, () -> grade(q,k,a)); }
 
+  @Test void num03RejectsOutOfRangeRecognitionWithoutGradingItWrong() throws Exception {
+    var question = Map.<String,Object>of("type", "WRITE_NUMBER", "skillId", "skill-num-03");
+    var key = Map.<String,Object>of("value", 10);
+    assertTrue(grade(question, key, "{\"type\":\"WRITE_NUMBER\",\"recognizedValue\":\"10\"}").correct());
+    assertFalse(grade(question, key, "{\"type\":\"WRITE_NUMBER\",\"recognizedValue\":\"9\"}").correct());
+    invalid(question, key, "{\"type\":\"WRITE_NUMBER\",\"recognizedValue\":\"11\"}");
+  }
+
   @Test void legacyTypesPreserveGradingAndEvidence() throws Exception {
     var choice = Map.<String,Object>of("type","MULTIPLE_CHOICE","options",List.of(Map.of("id","a"),Map.of("id","b")));
     assertTrue(grade(choice,Map.of("optionId","a"),"{\"type\":\"MULTIPLE_CHOICE\",\"optionId\":\"a\"}").correct());
@@ -48,6 +56,15 @@ class GradingDispatcherTest {
     invalid(q,k,"{\"type\":\"MATCHING\",\"pairs\":[{\"leftId\":\"l1\",\"rightId\":\"r1\"},{\"leftId\":\"l2\",\"rightId\":\"r1\"}]}");
     invalid(q,k,"{\"type\":\"MATCHING\",\"pairs\":[{\"leftId\":\"l1\",\"rightId\":\"x\"}]}");
     invalid(q,Map.of(),"{\"type\":\"MATCHING\",\"pairs\":[{\"leftId\":\"l1\",\"rightId\":\"r1\"},{\"leftId\":\"l2\",\"rightId\":\"r2\"}]}");
+  }
+
+  @Test void matchingGradesPublicCardFieldsWithoutExposingPairs() throws Exception {
+    var question=Map.<String,Object>of("type","MATCHING", "matchingLeftCards",List.of(Map.of("id","left-a"),Map.of("id","left-b")),
+        "matchingRightCards",List.of(Map.of("id","right-a"),Map.of("id","right-b")));
+    var key=Map.<String,Object>of("pairs",List.of(Map.of("leftId","left-a","rightId","right-b"),Map.of("leftId","left-b","rightId","right-a")));
+    assertTrue(grade(question,key,"{\"type\":\"MATCHING\",\"pairs\":[{\"leftId\":\"left-a\",\"rightId\":\"right-b\"},{\"leftId\":\"left-b\",\"rightId\":\"right-a\"}]}").correct());
+    assertFalse(grade(question,key,"{\"type\":\"MATCHING\",\"pairs\":[{\"leftId\":\"left-a\",\"rightId\":\"right-a\"},{\"leftId\":\"left-b\",\"rightId\":\"right-b\"}]}").correct());
+    invalid(question,key,"{\"type\":\"MATCHING\",\"pairs\":[{\"leftId\":\"left-a\",\"rightId\":\"invalid\"},{\"leftId\":\"left-b\",\"rightId\":\"right-a\"}]}");
   }
 
   @Test void sortingAndOrderingValidateFinalState() throws Exception {
@@ -89,5 +106,29 @@ class GradingDispatcherTest {
     invalid(Map.of("type","FILL_BLANK"),Map.of("value",1),"{\"type\":\"ORDERING\",\"value\":1}");
     var e=assertThrows(GradingDispatcher.GradingException.class, () -> grade(Map.of("type","FILL_BLANK"),Map.of(),"{\"type\":\"FILL_BLANK\",\"value\":1}"));
     assertEquals(GradingDispatcher.Failure.UNSUPPORTED_CONFIGURATION,e.failure());
+  }
+
+  @Test void operationsGradeFinalStateAndRejectInvalidIds() throws Exception {
+    var cells="[null,null,null,null,null,null,null,null,null,null]";
+    var q=Map.<String,Object>of("type","OPS_ACTIVITY","operations",Map.of("mode","ADD_OBJECTS","left",3,"right",2,"operator","+"));
+    var key=Map.<String,Object>of("value",5);
+    assertTrue(grade(q,key,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-1\",\"item-2\"],\"cells\":"+cells+",\"position\":3,\"jumps\":0,\"value\":5}").correct());
+    assertFalse(grade(q,key,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-1\"],\"cells\":"+cells+",\"position\":3,\"jumps\":0,\"value\":5}").correct());
+    invalid(q,key,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-1\",\"item-1\"],\"cells\":"+cells+",\"position\":3,\"jumps\":0,\"value\":5}");
+    invalid(q,key,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-3\"],\"cells\":"+cells+",\"position\":3,\"jumps\":0,\"value\":5}");
+    var frame=Map.<String,Object>of("type","OPS_ACTIVITY","operations",Map.of("mode","TEN_FRAME","left",3,"right",2,"operator","+"));
+    assertTrue(grade(frame,key,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[],\"cells\":[\"A\",\"A\",\"A\",\"B\",\"B\",null,null,null,null,null],\"position\":3,\"jumps\":0,\"value\":5}").correct());
+    assertFalse(grade(frame,key,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[],\"cells\":[\"A\",\"A\",\"B\",\"B\",\"B\",null,null,null,null,null],\"position\":3,\"jumps\":0,\"value\":5}").correct());
+    var choice=Map.<String,Object>of("type","OPS_ACTIVITY","operations",Map.of("mode","CHOICE","left",3,"right",2,"operator","+"),"options",List.of(Map.of("id","opaque-a"),Map.of("id","opaque-b")));
+    var choiceKey=Map.<String,Object>of("value",5,"optionId","opaque-b");
+    assertTrue(grade(choice,choiceKey,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[],\"cells\":"+cells+",\"position\":3,\"jumps\":0,\"value\":1}").correct());
+    assertFalse(grade(choice,choiceKey,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[],\"cells\":"+cells+",\"position\":3,\"jumps\":0,\"value\":0}").correct());
+    var line=Map.<String,Object>of("type","OPS_ACTIVITY","operations",Map.of("mode","NUMBER_LINE","left",6,"right",2,"operator","-"));
+    var lineKey=Map.<String,Object>of("value",4);
+    assertTrue(grade(line,lineKey,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[],\"cells\":"+cells+",\"position\":4,\"jumps\":2,\"value\":4}").correct());
+    assertFalse(grade(line,lineKey,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[],\"cells\":"+cells+",\"position\":4,\"jumps\":1,\"value\":4}").correct());
+    var remove=Map.<String,Object>of("type","OPS_ACTIVITY","operations",Map.of("mode","REMOVE_OBJECTS","left",6,"right",2,"operator","-"));
+    assertTrue(grade(remove,lineKey,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-5\",\"item-6\"],\"cells\":"+cells+",\"position\":6,\"jumps\":0,\"value\":4}").correct());
+    invalid(remove,lineKey,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-7\"],\"cells\":"+cells+",\"position\":6,\"jumps\":0,\"value\":4}");
   }
 }

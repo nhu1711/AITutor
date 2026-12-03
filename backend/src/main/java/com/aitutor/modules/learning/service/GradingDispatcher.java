@@ -51,6 +51,7 @@ public class GradingDispatcher {
       case "ORDERING" -> numbers(k.path("numbers"), true).equals(numbers(answer.path("numbers"), false));
       case "PLACE_VALUE" -> integer(k, "tens", 0, 10, true) == answer.path("tens").intValue()
           && integer(k, "units", 0, 9, true) == answer.path("units").intValue();
+      case "OPS_ACTIVITY" -> gradeOperations(q, k, answer);
       case "SPEAK_NUMBER" -> integer(k, "value", 0, 20, true) == spoken(answer.path("transcript").textValue());
       case "WRITE_NUMBER" -> integer(k, "value", 0, 100, true) == Integer.parseInt(answer.path("recognizedValue").textValue());
       default -> throw failure(Failure.UNSUPPORTED_CONFIGURATION);
@@ -94,11 +95,15 @@ public class GradingDispatcher {
         int tens = integer(answer, "tens", 0, 10, false), units = integer(answer, "units", 0, 9, false);
         if (tens == 10 && units != 0) throw failure(Failure.INVALID_SUBMISSION);
       }
+      case "OPS_ACTIVITY" -> {
+        allowed.addAll(List.of("selectedIds", "cells", "position", "jumps", "value"));
+        validateOperations(q, answer);
+      }
       case "MATCHING" -> {
         allowed.add("pairs");
         var submitted = pairs(answer.path("pairs"), false);
-        var left = ids(q, "leftCards", "matchingPairs", "leftId");
-        var right = ids(q, "rightCards", "matchingPairs", "rightId");
+        var left = matchingIds(q, true);
+        var right = matchingIds(q, false);
         if (left.size() != right.size()) throw failure(Failure.UNSUPPORTED_CONFIGURATION);
         if (submitted.size() != left.size() || !submitted.keySet().equals(left) || !new HashSet<>(submitted.values()).equals(right))
           throw failure(Failure.INVALID_SUBMISSION);
@@ -113,6 +118,8 @@ public class GradingDispatcher {
       case "WRITE_NUMBER" -> {
         allowed.addAll(List.of("recognizedValue", "recognitionStatus")); recognitionStatus(answer);
         if (!answer.path("recognizedValue").isTextual() || !answer.path("recognizedValue").textValue().matches("(?:0|[1-9][0-9]?|100)")) throw failure(Failure.UNGRADABLE_RECOGNITION);
+        if ("skill-num-03".equals(q.path("skillId").asText()) && Integer.parseInt(answer.path("recognizedValue").textValue()) > 10)
+          throw failure(Failure.UNGRADABLE_RECOGNITION);
       }
       default -> throw failure(Failure.UNSUPPORTED_CONFIGURATION);
     }
@@ -132,10 +139,19 @@ public class GradingDispatcher {
   }
 
   private void validateKey(String type, JsonNode q, JsonNode key) {
-    if ("MATCHING".equals(type)) {
+    if ("OPS_ACTIVITY".equals(type)) {
+      JsonNode config=q.path("operations");
+      int left=integer(config,"left",0,10,true), right=integer(config,"right",0,10,true);
+      String operator=config.path("operator").asText();
+      int result="+".equals(operator) ? left+right : "-".equals(operator) ? left-right : -1;
+      if(result<0 || result>10 || integer(key,"value",0,10,true)!=result) throw failure(Failure.UNSUPPORTED_CONFIGURATION);
+      if("CHOICE".equals(config.path("mode").asText()) &&
+          (!key.path("optionId").isTextual() || !ids(q,"options",null,null).contains(key.path("optionId").asText())))
+        throw failure(Failure.UNSUPPORTED_CONFIGURATION);
+    } else if ("MATCHING".equals(type)) {
       var correct = pairs(key.path("pairs"), true);
-      var left = ids(q, "leftCards", "matchingPairs", "leftId");
-      var right = ids(q, "rightCards", "matchingPairs", "rightId");
+      var left = matchingIds(q, true);
+      var right = matchingIds(q, false);
       if (!correct.keySet().equals(left) || !new HashSet<>(correct.values()).equals(right))
         throw failure(Failure.UNSUPPORTED_CONFIGURATION);
     } else if ("SORTING".equals(type)) {
@@ -160,6 +176,40 @@ public class GradingDispatcher {
       int units = integer(key, "units", 0, 9, true);
       if (tens == 10 && units != 0) throw failure(Failure.UNSUPPORTED_CONFIGURATION);
     }
+  }
+
+  private void validateOperations(JsonNode q, JsonNode answer) {
+    JsonNode config=q.path("operations"); String mode=config.path("mode").asText();
+    if(!List.of("ADD_OBJECTS","REMOVE_OBJECTS","GROUP_SPLIT","TEN_FRAME","NUMBER_LINE","CALCULATE","CHOICE").contains(mode))
+      throw failure(Failure.UNSUPPORTED_CONFIGURATION);
+    int left=integer(config,"left",0,10,true), right=integer(config,"right",0,10,true);
+    int value=integer(answer,"value",0,"CHOICE".equals(mode) ? Math.max(0,q.path("options").size()-1) : 10,false);
+    if("CHOICE".equals(mode) && (!q.path("options").isArray() || q.path("options").isEmpty() || value>=q.path("options").size()))
+      throw failure(Failure.UNSUPPORTED_CONFIGURATION);
+    integer(answer,"position",0,10,false); integer(answer,"jumps",0,10,false);
+    JsonNode cells=answer.path("cells"), selected=answer.path("selectedIds");
+    if(!cells.isArray() || cells.size()!=10 || !selected.isArray()) throw failure(Failure.INVALID_SUBMISSION);
+    for(JsonNode cell:cells) if(!cell.isNull() && !(cell.isTextual() && List.of("A","B").contains(cell.textValue()))) throw failure(Failure.INVALID_SUBMISSION);
+    int available="ADD_OBJECTS".equals(mode) ? right : left;
+    Set<String> ids=new HashSet<>();
+    for(JsonNode item:selected) {
+      if(!item.isTextual() || !item.textValue().matches("item-(?:[1-9]|10)") ||
+          Integer.parseInt(item.textValue().substring(5))>available || !ids.add(item.textValue()))
+        throw failure(Failure.INVALID_SUBMISSION);
+    }
+  }
+
+  private boolean gradeOperations(JsonNode q, JsonNode key, JsonNode answer) {
+    JsonNode config=q.path("operations"); String mode=config.path("mode").asText();
+    if("CHOICE".equals(mode)) return key.path("optionId").asText().equals(q.path("options").get(answer.path("value").intValue()).path("id").asText());
+    if(answer.path("value").intValue()!=key.path("value").intValue()) return false;
+    if(List.of("ADD_OBJECTS","REMOVE_OBJECTS","GROUP_SPLIT").contains(mode)) return answer.path("selectedIds").size()==config.path("right").intValue();
+    if("NUMBER_LINE".equals(mode)) return answer.path("jumps").intValue()==config.path("right").intValue() && answer.path("position").intValue()==key.path("value").intValue();
+    if("TEN_FRAME".equals(mode)) {
+      int a=0,b=0; for(JsonNode cell:answer.path("cells")) { if("A".equals(cell.asText())) a++; if("B".equals(cell.asText())) b++; }
+      return a==config.path("left").intValue() && b==config.path("right").intValue();
+    }
+    return true;
   }
 
   private int spoken(String value) {
@@ -189,6 +239,12 @@ public class GradingDispatcher {
     }
     return result;
   }
+  private Set<String> matchingIds(JsonNode question, boolean left) {
+    String publicField = left ? "matchingLeftCards" : "matchingRightCards";
+    String legacyField = left ? "leftCards" : "rightCards";
+    return ids(question, question.has(publicField) ? publicField : legacyField, "matchingPairs", left ? "leftId" : "rightId");
+  }
+
   private Set<String> ids(JsonNode q, String field, String fallback, String fallbackId) {
     JsonNode entries = q.path(field); String idField = "id";
     if (!entries.isArray() && fallback != null) { entries = q.path(fallback); idField = fallbackId; }

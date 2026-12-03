@@ -4,7 +4,7 @@ const base =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1";
 let csrf = "";
 
-async function request<T>(path: string, init: RequestInit = {}) {
+export async function adminRequest<T>(path: string, init: RequestInit = {}) {
   if (!csrf) {
     const response = await fetch(`${base}/auth/csrf`, {
       credentials: "include",
@@ -29,6 +29,8 @@ async function request<T>(path: string, init: RequestInit = {}) {
   const body = await response.text();
   return body ? (JSON.parse(body) as T) : (undefined as T);
 }
+
+const request = adminRequest;
 
 export const adminAuthApi = {
   login: (value: AdminLogin) =>

@@ -176,3 +176,13 @@ After an existing `MASTERED` result, a lower later Assessment result does not au
 - Preserve the API contract/types, but persist the documented fields through reviewed DTOs, services, repositories, and migrations.
 - Do not change existing applied Flyway V1/V2 migrations or development data for this feature.
 - Run migrations against an isolated test database first and add backend integration tests for ownership, idempotent submit, session immutability, and mastery thresholds.
+
+## Dấu hiệu bài luyện tập đã làm
+
+`GET /api/v1/learning/lessons/{lessonId}/completed-practice` trả `{ "exerciseIds": [...] }` theo học sinh được xác thực và lesson, chỉ gồm practice attempt đã nộp/chấm. Một câu được đánh dấu “đã làm” dù kết quả đúng hay sai; assessment và attempt còn dang dở không được tính. Trang luyện tập dùng dấu tích và số câu đã làm, cập nhật ngay sau khi nộp thành công và lấy lại khi mở bài. Đây không phải mastery hay kết quả đánh giá. Mock thực hiện hợp đồng tương tự nhưng dữ liệu mock trong bộ nhớ không tồn tại sau reload; backend thật đọc từ database. Backend cần được khởi động lại để nhận endpoint mới. Không có thay đổi migration.
+
+## Bộ đề mặc định
+
+Mỗi assessment dùng một phiên bản bộ do admin chọn cho lượt mới; nếu chưa cấu hình thì mặc định bộ A. Mock vẫn chọn bộ đầu tiên. Lượt đang làm tiếp tục bộ/version đã lưu. Bộ được chọn phải đã công bố và được backend xác thực theo policy của skill; nếu không hợp lệ, backend từ chối mở lượt mới thay vì tự chuyển bộ. V15 lưu lựa chọn, không thay migration cũ hoặc dữ liệu lịch sử. Xem [quản lý bộ đề](admin-assessment-set-design.md) về khả năng và giới hạn. Việc lặp cùng nội dung có thể ảnh hưởng ý nghĩa đánh giá độc lập và cần được xem xét trước khi dùng kết quả cho quyết định sư phạm.
+
+Khi mở lại câu luyện tập đã nộp, học sinh chọn **Làm lại** để bắt đầu lượt mới; nút kiểm tra xuất hiện sau khi lượt mới được tạo. Nếu không tạo được lượt mới, giao diện hiện lỗi và cho thử lại.

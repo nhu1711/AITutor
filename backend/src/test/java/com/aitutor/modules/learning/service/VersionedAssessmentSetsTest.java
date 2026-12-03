@@ -25,5 +25,7 @@ class VersionedAssessmentSetsTest {
     assertEquals(3, VersionedAssessmentSets.choose(sets, 0).questions().size());
     assertEquals("C", VersionedAssessmentSets.choose(sets, 1).set().get("set_code"));
     assertEquals("A", VersionedAssessmentSets.choose(sets, 2).set().get("set_code"));
+    assertEquals("A", VersionedAssessmentSets.defaultSet(sets).set().get("set_code"));
+    assertThrows(IllegalStateException.class, () -> VersionedAssessmentSets.defaultSet(List.of(sets.get(1))));
   }
 }

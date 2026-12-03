@@ -11,6 +11,7 @@ it("offers numbered question navigation and a flag control", () => {
       current={2}
       total={4}
       flaggedQuestionIndexes={new Set([1])}
+      completedQuestionIndexes={new Set([0, 1])}
       onGoToQuestion={goToQuestion}
       onToggleCurrentFlag={toggleFlag}
       navigation={<div>Navigation</div>}
@@ -20,6 +21,9 @@ it("offers numbered question navigation and a flag control", () => {
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Câu 4" }));
+  expect(screen.getByRole("button", { name: "Câu 1, đã làm" })).toHaveClass("is-completed");
+  expect(screen.getByRole("button", { name: "Câu 2, đã làm, đã đánh dấu" })).toHaveAttribute("aria-current", "step");
+  expect(screen.getByText("Đã làm 2/4 câu")).toBeInTheDocument();
   expect(goToQuestion).toHaveBeenCalledWith(3);
   expect(
     screen.getByRole("button", { name: /bỏ cờ câu này/i }),

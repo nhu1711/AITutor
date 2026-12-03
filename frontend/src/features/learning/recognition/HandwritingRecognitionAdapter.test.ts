@@ -20,7 +20,7 @@ it("treats an empty canvas as uncertain rather than a wrong answer", async () =>
   expect(
     await new HandwritingRecognitionAdapter().recognize(canvas),
   ).toMatchObject({
-    status: "UNCERTAIN",
+    status: "NO_RESULT",
     errorCode: "empty-canvas",
   });
 });

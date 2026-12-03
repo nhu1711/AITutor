@@ -40,7 +40,7 @@ export class HandwritingRecognitionAdapter {
     }
     if (visiblePixels < 10) {
       return {
-        status: "UNCERTAIN",
+        status: "NO_RESULT",
         provider: "local",
         errorCode: "empty-canvas",
       };

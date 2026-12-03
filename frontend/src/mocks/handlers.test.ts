@@ -2,7 +2,7 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { recognitionAssessments } from "../features/learning/data/mockLearningData";
 import { handlers } from "./handlers";
-import { resetLearningStore, startAssessmentAttempt, startAssessmentSession } from "./learningStore";
+import { openPracticeExercise, resetLearningStore, startAssessmentAttempt, startAssessmentSession, submitPracticeRun } from "./learningStore";
 
 const server = setupServer(...handlers);
 
@@ -44,6 +44,25 @@ it("keeps practice exercises isolated to their lesson", async () => {
     expect(exercises).toHaveLength(count);
     expect(exercises.every((exercise) => exercise.skillId === skillId)).toBe(true);
   }
+});
+
+it("does not return matching or sorting grading mappings in mock exercise responses", async () => {
+  for (const lessonId of ["lesson-num-07", "lesson-num-08", "lesson-num-09"]) {
+    const response = await fetch(`http://localhost/api/v1/learning/lessons/${lessonId}/exercises`);
+    const text = await response.text();
+    expect(text).not.toContain("matchingPairs");
+    expect(text).not.toContain("sortingCorrectCategoryByObjectId");
+  }
+});
+
+it("reports completed practice only for the requesting student and lesson", async () => {
+  const opened = openPracticeExercise("student-a", "exercise-n01-01", "lesson-num-count");
+  if (!opened.run) throw new Error("Missing practice run");
+  submitPracticeRun("student-a", opened.run.id, { type: "MULTIPLE_CHOICE", optionId: "count-2" });
+  const get = (student: string, lesson: string) => fetch(`http://localhost/api/v1/learning/lessons/${lesson}/completed-practice`, { headers: { "x-mock-student-id": student } }).then((response) => response.json());
+  expect(await get("student-a", "lesson-num-count")).toEqual({ exerciseIds: ["exercise-n01-01"] });
+  expect(await get("student-b", "lesson-num-count")).toEqual({ exerciseIds: [] });
+  expect(await get("student-a", "lesson-num-read")).toEqual({ exerciseIds: [] });
 });
 
 it("exposes each OPS lesson with its own exercise set", async () => {

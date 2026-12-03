@@ -97,6 +97,8 @@ export function SpeakNumberExercise({
             ? `Mình nghe được: ${result.recognizedValue}`
             : result.status === "UNCERTAIN"
               ? "Mình chưa nghe rõ, em hãy thử lại nhé."
+              : result.status === "NO_RESULT"
+                ? "Mình chưa nghe thấy tiếng. Em hãy thử nói lại nhé."
               : result.status === "UNSUPPORTED"
                 ? "Trình duyệt này chưa hỗ trợ nhận giọng nói."
                 : result.status === "PERMISSION_DENIED"

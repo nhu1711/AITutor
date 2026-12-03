@@ -367,6 +367,34 @@ input:focus-visible {
   color: #a13e3e;
 }
 
+.student-avatar-menu { position: relative; }
+.student-headbar-actions { display: flex; align-items: center; justify-self: end; gap: 4px; }
+.student-avatar-trigger { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #b8dfe8; background: #f2fbff; color: var(--auth-navy); cursor: pointer; display: grid; place-items: center; }
+.student-avatar-options { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: min(250px, calc(100vw - 32px)); padding: 8px; border: 1px solid #c7e1eb; border-radius: 16px; background: white; box-shadow: 0 14px 32px rgba(36,67,107,.18); }
+.student-avatar-options a, .student-avatar-options button { display: flex; align-items: center; justify-content: flex-start; width: 100%; gap: 10px; min-height: 44px; padding: 9px 12px; border: 0; border-radius: 9px; background: white; color: var(--auth-navy); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.student-avatar-options a:hover { background: #e5f7fa; }
+.student-avatar-options button:hover { background: #e5f7fa; }
+.student-avatar-options .student-avatar-logout { margin-top: 5px; border-top: 1px solid #d7e6ee; border-radius: 0; color: #a13e3e; }
+.profile-shell { display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.profile-nav, .profile-content { min-width: 0; padding: 24px; border: 1px solid #d7e6ee; border-radius: 22px; background: white; }
+.profile-nav { display: grid; gap: 8px; }
+.profile-nav h1 { font-size: 22px; margin: 0 0 12px; }
+.profile-nav a { padding: 12px; border-radius: 12px; color: var(--auth-navy); font-weight: 800; }
+.profile-nav a.active { background: #e5f7fa; color: #087a91; }
+.profile-person { display: flex; align-items: center; gap: 16px; }
+.profile-person-icon { width: 68px; height: 68px; display: grid; place-items: center; border-radius: 50%; background: #e5f7fa; }
+.profile-list { display: grid; gap: 10px; list-style: none; padding: 0; }
+.profile-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+.profile-stats div { display: grid; gap: 4px; padding: 12px; border-radius: 12px; background: #f2fbff; }
+.profile-stats strong { font-size: 1.3rem; }
+.profile-list button, .profile-list a { width: 100%; display: grid; gap: 5px; padding: 14px; border: 1px solid #c7e1eb; border-radius: 14px; background: #f6fcff; color: var(--auth-navy); font: inherit; text-align: left; cursor: pointer; }
+.profile-list span { font-size: .9rem; }
+.profile-detail { margin-top: 20px; padding: 18px; border-radius: 14px; background: #f2fbff; }
+.profile-detail pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.profile-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.profile-pagination button { min-height: 44px; }
+@media (max-width: 700px) { .profile-shell { grid-template-columns: 1fr; } .profile-nav { padding: 16px; } .profile-content { padding: 18px; } .student-avatar-options { position: fixed; top: 62px; left: 12px; right: 12px; width: auto; } }
+
 .headbar-menu-button {
   display: none;
   margin-left: auto;
@@ -1150,15 +1178,15 @@ input:focus-visible {
 .exercise-session-question-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 8px;
   margin-top: 4px;
 }
 
 .exercise-session-question {
   position: relative;
   display: inline-grid;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 1px solid #cce4ed;
   border-radius: 10px;
@@ -1182,6 +1210,17 @@ input:focus-visible {
   color: #755700;
 }
 
+.exercise-session-question.is-completed:not(.is-current):not(.is-flagged) {
+  border-color: #168a9c;
+  background: #e2f6f3;
+  color: #155c62;
+}
+
+.exercise-session-completed-count {
+  font-weight: 800;
+  color: #176b73;
+}
+
 .exercise-session-question svg {
   position: absolute;
   top: -5px;
@@ -1190,6 +1229,13 @@ input:focus-visible {
   border-radius: 50%;
   background: #fff;
   color: #d07920;
+}
+
+.exercise-session-question .exercise-session-completed-icon {
+  left: -5px;
+  right: auto;
+  background: #168a9c;
+  color: #fff;
 }
 
 .exercise-session-flag-button {
@@ -2474,3 +2520,9 @@ input:focus-visible {
     font-size: 2rem;
   }
 }
+.admin-sets { margin-block: 2rem; }
+.admin-set-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.admin-set-card { background: white; border: 1px solid #c9e4ee; border-radius: 1rem; padding: 1rem; }
+.admin-set-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .5rem; }
+.admin-sets button { min-height: 44px; border: 1px solid #168a9c; border-radius: .6rem; padding: .5rem .8rem; background: #f2fbff; color: #24436b; cursor: pointer; }
+.admin-sets button:disabled { opacity: .55; cursor: not-allowed; }

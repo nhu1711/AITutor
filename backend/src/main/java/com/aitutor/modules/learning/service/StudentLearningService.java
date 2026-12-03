@@ -54,6 +54,28 @@ public class StudentLearningService {
   }
   private String timestamp(Object value) { return String.valueOf(value); }
 
+  private String practiceLesson(Map<String, Object> question) {
+    var added=CurriculumLearningService.ADDED_SKILLS.stream().filter(s -> s.publicSkill().equals(practiceSkill(question))).findFirst();
+    if(added.isPresent()) return added.get().publicLesson();
+    return switch (practiceSkill(question)) {
+      case "skill-num-02" -> CurriculumLearningService.NUM02_LESSON_ID;
+      case "skill-num-03" -> CurriculumLearningService.NUM03_LESSON_ID;
+      case "skill-num-04" -> "lesson-num-order";
+      case "skill-num-05", "skill-num-06", "skill-num-07", "skill-num-08", "skill-num-09", "skill-num-10",
+           "skill-num-11", "skill-num-12", "skill-num-13", "skill-num-14", "skill-num-15", "skill-num-16" ->
+          "lesson-num-" + practiceSkill(question).substring("skill-num-".length());
+      default -> "lesson-num-count";
+    };
+  }
+  private String practiceSkill(Map<String, Object> question) {
+    var skill = question.get("skillId");
+    if (skill == null || "skill-num-01".equals(skill)) return "skill-num-01"; // Legacy NUM-01 mocks.
+    if (CurriculumLearningService.ADDED_SKILLS.stream().anyMatch(s -> s.publicSkill().equals(skill))) return String.valueOf(skill);
+    if (List.of("skill-num-02", "skill-num-03", "skill-num-04", "skill-num-05", "skill-num-06", "skill-num-07", "skill-num-08",
+        "skill-num-09", "skill-num-10", "skill-num-11", "skill-num-12", "skill-num-13", "skill-num-14", "skill-num-15", "skill-num-16").contains(skill)) return String.valueOf(skill);
+    throw new IllegalStateException("Kỹ năng luyện tập chưa được hỗ trợ.");
+  }
+
   private Map<String, Object> ownedAttempt(long student, String attemptId) {
     var row = repo.one(Sql.OWNED_ATTEMPT,
         numeric(attemptId, "attempt-"), student);
@@ -95,8 +117,8 @@ public class StudentLearningService {
     result.put("studentId", String.valueOf(student));
     result.put("exerciseId", q.get("id"));
     result.put("exerciseVersionId", q.get("versionId"));
-    result.put("lessonId", "lesson-num-count");
-    result.put("skillId", "skill-num-01");
+    result.put("lessonId", practiceLesson(q));
+    result.put("skillId", practiceSkill(q));
     result.put("startedAt", timestamp(a.get("started_at")));
     result.put("status", a.get("status"));
     result.put("hintCount", a.get("hint_count"));
@@ -147,8 +169,8 @@ public class StudentLearningService {
     progress.put("studentId", String.valueOf(student));
     progress.put("exerciseId", q.get("id"));
     progress.put("exerciseVersionId", q.get("versionId"));
-    progress.put("lessonId", "lesson-num-count");
-    progress.put("skillId", "skill-num-01");
+    progress.put("lessonId", practiceLesson(q));
+    progress.put("skillId", practiceSkill(q));
     progress.put("latestCorrect", last.get("is_correct"));
     progress.put("latestAnswer", repo.object(last.get("answer_data")));
     progress.put("latestInteractionType", q.get("type"));
@@ -188,6 +210,12 @@ public class StudentLearningService {
     return result;
   }
 
+  public Map<String, Object> completedPractice(long student, String lessonId) {
+    var exerciseIds = repo.rows(Sql.COMPLETED_PRACTICE_IDS, student, lessonId(lessonId)).stream()
+        .map(row -> String.valueOf(row.get("exercise_id"))).toList();
+    return Map.of("exerciseIds", exerciseIds);
+  }
+
   public List<Map<String, Object>> hints(long student, String runId) {
     var attempt = ownedAttempt(student, runId);
     if (!"PRACTICE".equals(attempt.get("context"))) throw new IllegalArgumentException("Gợi ý chỉ dành cho luyện tập.");
@@ -218,6 +246,10 @@ public class StudentLearningService {
 
   @Transactional
   public Map<String, Object> startSession(long student, String publicAssessmentId) {
+    if ("assessment-skill-num-02".equals(publicAssessmentId)) return startRecognitionSession(student, false);
+    if ("assessment-skill-num-03".equals(publicAssessmentId)) return startRecognitionSession(student, true);
+    var added = CurriculumLearningService.ADDED_SKILLS.stream().filter(s -> s.assessmentId().equals(publicAssessmentId)).findFirst();
+    if (added.isPresent()) return startAddedSession(student, added.get());
     if (!"assessment-num-01-a".equals(publicAssessmentId)) throw new IllegalArgumentException("Không tìm thấy bài kiểm tra.");
     repo.one(Sql.LOCK_STUDENT_ASSESS, student);
     var existing = repo.rows(Sql.ACTIVE_ASSESS, student, assessmentId());
@@ -225,7 +257,7 @@ public class StudentLearningService {
     int previous = ((Number) repo.one(Sql.SESSION_COUNT, student, assessmentId()).get("n")).intValue();
     var sets = verifiedNum01Sets(assessmentId(), skillId(), lessonId());
     if (!sets.isEmpty()) {
-      var selected = VersionedAssessmentSets.choose(sets, previous);
+      var selected = sets.get(0);
       var set = selected.set();
       String setVersion = "num01-assessment-set-" + String.valueOf(set.get("set_code")).toLowerCase(java.util.Locale.ROOT);
       long session = repo.id(Sql.INSERT_VERSIONED_SESSION, assessmentId(), student, skillId(), lessonId(),
@@ -234,11 +266,11 @@ public class StudentLearningService {
           question.get("numeric_id"), question.get("version_numeric_id"), question.get("order_index"));
       return sessionStart(student, session);
     }
-    String prefix = previous % 2 == 0 ? "ASMT-N01-0" : "ASMT-N01-B-0";
+    String prefix = "ASMT-N01-0";
     var questions = repo.exercises(Sql.ASSESSMENT_SET_CLAUSE, prefix + "%");
     if (questions.size() != 5) throw new IllegalStateException("Thiếu bộ câu hỏi NUM-01.");
     long id = repo.id(Sql.INSERT_SESSION, assessmentId(), student, skillId(), lessonId(),
-        previous % 2 == 0 ? "num01-assessment-set-a" : "num01-assessment-set-b", previous + 1);
+        "num01-assessment-set-a", previous + 1);
     int position = 0;
     for (var question : questions) {
       repo.update(Sql.INSERT_SESSION_QUESTION,
@@ -247,19 +279,199 @@ public class StudentLearningService {
     return sessionStart(student, id);
   }
 
-  /** Fail closed if published sets exist but cannot be proved identical to the legacy NUM-01 definitions. */
-  private List<VersionedAssessmentSets.Definition> verifiedNum01Sets(long assessment, long skill, long lesson) {
+  private Map<String, Object> startAddedSession(long student, CurriculumLearningService.AddedSkill skill) {
+    var ids=repo.rows(Sql.ASSESSMENT_BY_CODES,skill.lessonCode(),skill.skillCode());
+    if(ids.size()!=1) throw new IllegalStateException("Không thể xác định bài kiểm tra.");
+    var row=ids.get(0); long assessment=((Number)row.get("id")).longValue();
+    long skillId=((Number)row.get("skill_id")).longValue(), lessonId=((Number)row.get("lesson_id")).longValue();
+    repo.one(Sql.LOCK_STUDENT_ASSESS,student);
+    var active=repo.rows(Sql.ACTIVE_ASSESS,student,assessment);
+    if(!active.isEmpty()) return sessionStart(student,((Number)active.get(0).get("id")).longValue());
+    int previous=((Number)repo.one(Sql.SESSION_COUNT,student,assessment).get("n")).intValue();
+    var records=repo.rows(Sql.ASSESSMENT_SETS,assessment,skillId,lessonId);
+    var sets=VersionedAssessmentSets.published(repo,selectedRecords(records,assessment,skillId,lessonId));
+    if(sets.size()!=1) throw new IllegalStateException("Bộ câu hỏi chưa được công bố.");
+    var selected=sets.get(0); validateAddedSet(skill,selected);
+    var set=selected.set();
+    long session=repo.id(Sql.INSERT_VERSIONED_SESSION,assessment,student,skillId,lessonId,
+        skill.assessmentId()+"-set-"+String.valueOf(set.get("set_code")).toLowerCase(java.util.Locale.ROOT),
+        previous+1,5,set.get("id"),set.get("policy_version"),set.get("max_score"));
+    for(var q:selected.questions()) repo.update(Sql.INSERT_SESSION_QUESTION,session,q.get("numeric_id"),q.get("version_numeric_id"),q.get("order_index"));
+    return sessionStart(student,session);
+  }
+
+  private void validateAddedSet(CurriculumLearningService.AddedSkill skill, VersionedAssessmentSets.Definition selected) {
+    var set=selected.set();
+    String policy=skill.skillCode().toLowerCase(java.util.Locale.ROOT).replace("-","")+"-v1";
+    if(!"PUBLISHED".equals(set.get("assessment_status")) || !Boolean.FALSE.equals(set.get("hints_allowed"))
+        || !policy.equals(set.get("policy_version")) || !isOne(set.get("max_score"),5) || selected.questions().size()!=5)
+      throw new IllegalStateException("Bộ câu hỏi chưa hợp lệ.");
+    var counts=new java.util.HashMap<String,Integer>();
+    for(var item:selected.questions()) {
+      if(!isOne(item.get("points"),1)) throw new IllegalStateException("Điểm kiểm tra chưa hợp lệ.");
+      var exercise=repo.exerciseByVersion(((Number)item.get("version_numeric_id")).longValue());
+      var q=repo.object(exercise.get("question")); var key=repo.object(exercise.get("answer"));
+      if(!skill.publicSkill().equals(q.get("skillId")) || !(q.get("id") instanceof String) || !(q.get("representationId") instanceof String))
+        throw new IllegalStateException("Câu hỏi chưa hợp lệ.");
+      String type=String.valueOf(q.get("type")); counts.merge(type,1,Integer::sum);
+      if (("SPEAK_NUMBER".equals(type) || "WRITE_NUMBER".equals(type)) && !sameId(q.get("displayedNumber"),key.get("value")))
+        throw new IllegalStateException("Số hiển thị và đáp án không khớp.");
+      var answer=new LinkedHashMap<String,Object>(); answer.put("type",type);
+      switch(type) {
+        case "MULTIPLE_CHOICE" -> answer.put("optionId",key.get("optionId"));
+        case "DRAG_DROP" -> {
+          if(!(q.get("objects") instanceof List<?> objects) || !(key.get("count") instanceof Number n) || n.intValue()<0 || n.intValue()>objects.size()) throw new IllegalStateException("Câu hỏi chưa hợp lệ.");
+          answer.put("itemIds",objects.subList(0,n.intValue()).stream().map(o -> ((Map<?,?>)o).get("id")).toList());
+        }
+        case "FILL_BLANK" -> answer.put("value",key.get("value"));
+        case "ORDERING" -> answer.put("numbers",key.get("numbers"));
+        case "MATCHING" -> answer.put("pairs",key.get("pairs"));
+        case "SORTING" -> answer.put("categoryByObjectId",key.get("categoryByObjectId"));
+        case "PLACE_VALUE" -> { answer.put("tens",key.get("tens")); answer.put("units",key.get("units")); }
+        case "OPS_ACTIVITY" -> answer.putAll(correctOperationsAnswer(q,key));
+        case "SPEAK_NUMBER" -> answer.put("transcript",String.valueOf(key.get("value")));
+        case "WRITE_NUMBER" -> answer.put("recognizedValue",String.valueOf(key.get("value")));
+        default -> throw new IllegalStateException("Dạng câu hỏi chưa được hỗ trợ.");
+      }
+      if(!grader.grade(q,key,repoJson(answer)).correct()) throw new IllegalStateException("Đáp án chưa hợp lệ.");
+    }
+    Map<String,Integer> expected=switch(skill.skillCode()) {
+      case "NUM-04" -> Map.of("FILL_BLANK",3,"ORDERING",2);
+      case "NUM-05" -> Map.of("MULTIPLE_CHOICE",4,"DRAG_DROP",1);
+      case "NUM-06" -> Map.of("SPEAK_NUMBER",5);
+      case "NUM-07" -> Map.of("WRITE_NUMBER",3,"MATCHING",2);
+      case "NUM-08" -> Map.of("DRAG_DROP",3,"SORTING",2);
+      case "NUM-09" -> Map.of("SORTING",3,"MATCHING",2);
+      case "NUM-10" -> Map.of("PLACE_VALUE",5);
+      case "NUM-11" -> Map.of("PLACE_VALUE",2,"FILL_BLANK",3);
+      case "NUM-12" -> Map.of("MULTIPLE_CHOICE",3,"MATCHING",2);
+      case "NUM-13" -> Map.of("WRITE_NUMBER",5);
+      case "NUM-14" -> Map.of("MULTIPLE_CHOICE",5);
+      case "NUM-15" -> Map.of("MULTIPLE_CHOICE",3,"ORDERING",2);
+      case "NUM-16" -> Map.of("ORDERING",5);
+      case "OPS-03", "OPS-04" -> Map.of("MATCHING",3,"OPS_ACTIVITY",2);
+      case "OPS-01", "OPS-02", "OPS-05", "OPS-06", "OPS-07", "OPS-08", "OPS-09" -> Map.of("OPS_ACTIVITY",5);
+      default -> throw new IllegalStateException("Kỹ năng chưa được hỗ trợ.");
+    };
+    if(!expected.equals(counts)) throw new IllegalStateException("Cấu trúc bộ câu hỏi chưa hợp lệ.");
+  }
+
+  private Map<String,Object> correctOperationsAnswer(Map<String,Object> q, Map<String,Object> key) {
+    var question=repoJson(q); var config=question.path("operations"); String mode=config.path("mode").asText();
+    int left=config.path("left").asInt(), right=config.path("right").asInt();
+    if(!config.path("left").isIntegralNumber() || !config.path("right").isIntegralNumber() || left<0 || left>10 || right<0 || right>10 || !(key.get("value") instanceof Number))
+      throw new IllegalStateException("Cấu hình phép tính chưa hợp lệ.");
+    var selected=new java.util.ArrayList<String>();
+    if(List.of("ADD_OBJECTS","REMOVE_OBJECTS","GROUP_SPLIT").contains(mode)) for(int i=1;i<=right;i++) selected.add("item-"+i);
+    var cells=new java.util.ArrayList<Object>();
+    for(int i=0;i<10;i++) cells.add("TEN_FRAME".equals(mode) ? i<left ? "A" : i<left+right ? "B" : null : null);
+    int value=((Number)key.get("value")).intValue();
+    if("CHOICE".equals(mode)) {
+      value=-1; var options=question.path("options");
+      for(int i=0;i<options.size();i++) if(options.get(i).path("id").asText().equals(key.get("optionId"))) value=i;
+    }
+    var result=new LinkedHashMap<String,Object>(); result.put("selectedIds",selected); result.put("cells",cells);
+    result.put("position","NUMBER_LINE".equals(mode) ? key.get("value") : left);
+    result.put("jumps","NUMBER_LINE".equals(mode) ? right : 0); result.put("value",value);
+    return result;
+  }
+
+  private Map<String, Object> startRecognitionSession(long student, boolean writing) {
+    String skillCode = writing ? CurriculumLearningService.NUM03_SKILL_CODE : CurriculumLearningService.NUM02_SKILL_CODE;
+    String publicSkill = writing ? "skill-num-03" : "skill-num-02";
+    String policy = writing ? "num03-v1" : "num02-v1";
+    String exerciseType = writing ? "WRITE_NUMBER" : "SPEAK_NUMBER";
+    long lesson = lessonId(writing ? CurriculumLearningService.NUM03_LESSON_ID : CurriculumLearningService.NUM02_LESSON_ID);
+    long skill = repo.id(Sql.SKILL_ID_BY_CODE, skillCode);
+    var ids = repo.rows(Sql.ASSESSMENT_ID_BY_LESSON_SKILL, writing ? "Kiểm tra viết/chọn ký hiệu số từ 0 đến 10" : "Kiểm tra đọc số từ 0 đến 10",
+        writing ? CurriculumLearningService.NUM03_LESSON_CODE : CurriculumLearningService.NUM02_LESSON_CODE, skillCode);
+    if (ids.size() != 1) throw new IllegalStateException("Không thể xác định bài kiểm tra.");
+    long assessment = ((Number) ids.get(0).get("id")).longValue();
+    repo.one(Sql.LOCK_STUDENT_ASSESS, student);
+    var active = repo.rows(Sql.ACTIVE_ASSESS, student, assessment);
+    if (!active.isEmpty()) return sessionStart(student, ((Number) active.get(0).get("id")).longValue());
+    int previous = ((Number) repo.one(Sql.SESSION_COUNT, student, assessment).get("n")).intValue();
     var records = repo.rows(Sql.ASSESSMENT_SETS, assessment, skill, lesson);
-    var published = records.stream().filter(row -> "PUBLISHED".equals(row.get("status"))).toList();
+    var sets = VersionedAssessmentSets.published(repo, selectedRecords(records, assessment, skill, lesson));
+    if (sets.isEmpty()) throw new IllegalStateException("Bộ câu hỏi chưa được công bố.");
+    validateRecognitionSets(sets, publicSkill, policy, exerciseType);
+    var selected = sets.get(0); var set = selected.set();
+    long session = repo.id(Sql.INSERT_VERSIONED_SESSION, assessment, student, skill, lesson,
+        (writing ? "num03-assessment-set-" : "num02-assessment-set-") + String.valueOf(set.get("set_code")).toLowerCase(java.util.Locale.ROOT),
+        previous + 1, 11, set.get("id"), set.get("policy_version"), set.get("max_score"));
+    for (var question : selected.questions()) repo.update(Sql.INSERT_SESSION_QUESTION, session,
+        question.get("numeric_id"), question.get("version_numeric_id"), question.get("order_index"));
+    return sessionStart(student, session);
+  }
+
+  private void validateRecognitionSets(List<VersionedAssessmentSets.Definition> sets, String publicSkill,
+      String policy, String exerciseType) {
+    for (var candidate : sets) {
+      var set = candidate.set();
+      if (!"PUBLISHED".equals(set.get("assessment_status")) || !Boolean.FALSE.equals(set.get("hints_allowed"))
+          || !policy.equals(set.get("policy_version")) || !isOne(set.get("max_score"), 11)
+          || candidate.questions().size() != 11) throw new IllegalStateException("Bộ câu hỏi chưa hợp lệ.");
+      var numbers = new HashSet<Integer>();
+      Integer previousNumber = null;
+      for (var item : candidate.questions()) {
+        if (!isOne(item.get("points"), 1)) throw new IllegalStateException("Điểm kiểm tra chưa hợp lệ.");
+        var exercise = repo.exerciseByVersion(((Number) item.get("version_numeric_id")).longValue());
+        var question = repo.object(exercise.get("question")); var key = repo.object(exercise.get("answer"));
+        if (!exerciseType.equals(question.get("type")) || !publicSkill.equals(question.get("skillId"))
+            || !(question.get("displayedNumber") instanceof Number n) || !(key.get("value") instanceof Number k)
+            || n.intValue() != k.intValue() || n.intValue() < 0 || n.intValue() > 10
+            || !numbers.add(n.intValue()) || (previousNumber != null && Math.abs(previousNumber - n.intValue()) == 1))
+          throw new IllegalStateException("Câu hỏi chưa hợp lệ.");
+        previousNumber = n.intValue();
+      }
+    }
+  }
+
+  /** Validate the exact immutable version before an administrator can select it. */
+  public void validateAdminSelection(long assessment, long skill, long lesson, long setId, String skillCode) {
+    if ("NUM-01".equals(skillCode)) {
+      if (verifiedNum01Sets(assessment, skill, lesson, setId).size() != 1)
+        throw new IllegalArgumentException("Bộ câu hỏi không hợp lệ.");
+      return;
+    }
+    var added = CurriculumLearningService.ADDED_SKILLS.stream().filter(item -> item.skillCode().equals(skillCode)).findFirst();
+    if (added.isPresent()) {
+      var records = repo.rows(Sql.ASSESSMENT_SETS, assessment, skill, lesson).stream().filter(row -> sameId(row.get("id"), setId)).toList();
+      var sets = VersionedAssessmentSets.published(repo, records);
+      if (sets.size()!=1) throw new IllegalArgumentException("Bộ câu hỏi chưa được công bố.");
+      validateAddedSet(added.get(), sets.get(0));
+      return;
+    }
+    boolean writing = "NUM-03".equals(skillCode);
+    if (!writing && !"NUM-02".equals(skillCode)) throw new IllegalArgumentException("Skill chưa hỗ trợ.");
+    var records = repo.rows(Sql.ASSESSMENT_SETS, assessment, skill, lesson).stream()
+        .filter(row -> sameId(row.get("id"), setId)).toList();
+    var sets = VersionedAssessmentSets.published(repo, records);
+    if (sets.size() != 1) throw new IllegalArgumentException("Bộ câu hỏi chưa được công bố.");
+    validateRecognitionSets(sets, writing ? "skill-num-03" : "skill-num-02",
+        writing ? "num03-v1" : "num02-v1", writing ? "WRITE_NUMBER" : "SPEAK_NUMBER");
+  }
+
+  /** Fail closed unless the selected NUM-01 version matches a verified legacy set. */
+  private List<VersionedAssessmentSets.Definition> verifiedNum01Sets(long assessment, long skill, long lesson) {
+    return verifiedNum01Sets(assessment, skill, lesson, null);
+  }
+
+  private List<VersionedAssessmentSets.Definition> verifiedNum01Sets(long assessment, long skill, long lesson, Long requestedId) {
+    var records = repo.rows(Sql.ASSESSMENT_SETS, assessment, skill, lesson);
+    var chosen = requestedId == null ? selectedRecords(records, assessment, skill, lesson)
+        : records.stream().filter(row -> sameId(row.get("id"), requestedId)).toList();
+    var published = chosen.stream().filter(row -> "PUBLISHED".equals(row.get("status"))).toList();
     if (published.isEmpty()) {
-      if (records.stream().anyMatch(row -> "RETIRED".equals(row.get("status"))))
-        throw new IllegalStateException("Bộ câu hỏi không còn khả dụng.");
+      if (records.stream().anyMatch(row -> "PUBLISHED".equals(row.get("status")) || "RETIRED".equals(row.get("status"))))
+        throw new IllegalStateException("Bộ câu hỏi mặc định không còn khả dụng.");
       return List.of(); // No published/retired registration: preserve the existing legacy path.
     }
     var legacy = repo.rows(Sql.LEGACY_ASSESSMENT_QUESTIONS, skill, lesson, assessment);
-    if (legacy.size() != 10) throw new IllegalStateException("Không thể xác minh bộ câu hỏi.");
-    var candidates = VersionedAssessmentSets.published(repo, records);
-    for (String code : List.of("A", "B")) {
+    if (legacy.size() < 5) throw new IllegalStateException("Không thể xác minh bộ câu hỏi.");
+    var candidates = VersionedAssessmentSets.published(repo, published);
+    for (String code : candidates.stream().map(item -> String.valueOf(item.set().get("set_code"))).toList()) {
+      if (!List.of("A", "B").contains(code) || ("B".equals(code) && legacy.size() < 10)) throw new IllegalStateException("Không thể xác minh bộ câu hỏi.");
       var matching = candidates.stream().filter(item -> code.equals(item.set().get("set_code"))).toList();
       if (matching.isEmpty()) throw new IllegalStateException("Không thể xác minh bộ câu hỏi.");
       var candidate = matching.get(0);
@@ -286,9 +498,20 @@ public class StudentLearningService {
         priorCode = exerciseCode;
       }
     }
-    if (published.stream().anyMatch(row -> !List.of("A", "B").contains(row.get("set_code"))))
-      throw new IllegalStateException("Bộ câu hỏi chưa được xác minh.");
     return candidates;
+  }
+
+  private List<Map<String, Object>> selectedRecords(List<Map<String, Object>> records, long assessment, long skill, long lesson) {
+    var table = repo.rows(Sql.SELECTION_TABLE_EXISTS);
+    var configured = !table.isEmpty() && Boolean.TRUE.equals(table.get(0).get("present"))
+        ? repo.rows(Sql.SELECTED_ASSESSMENT_SET, assessment, skill, lesson) : List.<Map<String, Object>>of();
+    // Publishing a newer draft must not silently change the default selection.
+    if (configured.isEmpty()) return records.stream().filter(row -> "A".equals(row.get("set_code"))
+        && row.get("version_number") instanceof Number version && version.intValue() == 1).toList();
+    Object id = configured.get(0).get("question_set_id");
+    var selected = records.stream().filter(row -> sameId(row.get("id"), id) && "PUBLISHED".equals(row.get("status"))).toList();
+    if (selected.size() != 1) throw new IllegalStateException("Bộ câu hỏi đã chọn không còn khả dụng.");
+    return selected;
   }
 
   private boolean isOne(Object number, int expected) {
@@ -296,6 +519,15 @@ public class StudentLearningService {
   }
   private boolean sameId(Object left, Object right) {
     return left instanceof Number a && right instanceof Number b && a.longValue() == b.longValue();
+  }
+
+  private boolean isNum02(Map<String, Object> session) {
+    return "num02-v1".equals(session.get("policy_version"));
+  }
+
+  private CurriculumLearningService.AddedSkill addedForPolicy(Object version) {
+    return CurriculumLearningService.ADDED_SKILLS.stream().filter(skill ->
+        (skill.skillCode().toLowerCase(java.util.Locale.ROOT).replace("-","")+"-v1").equals(version)).findFirst().orElse(null);
   }
 
   private Map<String, Object> ownedSession(long student, long sessionId) {
@@ -310,9 +542,12 @@ public class StudentLearningService {
         .stream().map(row -> String.valueOf(row.get("exercise_id"))).toList();
     var result = new LinkedHashMap<String, Object>();
     result.put("id", "session-" + sessionId);
-    result.put("assessmentId", "assessment-num-01-a");
+    boolean num02 = isNum02(session);
+    boolean num03 = "num03-v1".equals(session.get("policy_version"));
+    var added = addedForPolicy(session.get("policy_version"));
+    result.put("assessmentId", added != null ? added.assessmentId() : num03 ? "assessment-skill-num-03" : num02 ? "assessment-skill-num-02" : "assessment-num-01-a");
     result.put("studentId", String.valueOf(student));
-    result.put("skillId", "skill-num-01");
+    result.put("skillId", added != null ? added.publicSkill() : num03 ? "skill-num-03" : num02 ? "skill-num-02" : "skill-num-01");
     result.put("startedAt", timestamp(session.get("started_at")));
     result.put("status", session.get("status"));
     result.put("questionSetVersion", session.get("question_set_version"));
@@ -405,7 +640,8 @@ public class StudentLearningService {
     else repo.update(Sql.COMPLETE_VERSIONED_SESSION, correct, correct, sessionId);
     repo.update(Sql.INSERT_RESULT_SNAPSHOT, evaluation.policyId(), evaluation.policyVersion(), level,
         evidence.questionCount(), evidence.validCount(), correct, correctDirect, representations.size(),
-        evidence.normalizedScore(), "{\"summaryVersion\":1}", sessionId);
+        evidence.normalizedScore(), ("NUM-02".equals(evaluation.policyId()) || "NUM-03".equals(evaluation.policyId()) || "NUM-06".equals(evaluation.policyId()) || "NUM-07".equals(evaluation.policyId()) || "NUM-13".equals(evaluation.policyId()))
+            ? "{\"summaryVersion\":1,\"recognition\":\"CLIENT_REPORTED_UNVERIFIED\"}" : "{\"summaryVersion\":1}", sessionId);
     repo.update(Sql.UPSERT_MASTERY,
         student, session.get("skill_id"), level, evidence.normalizedScore(), attempts.size(), correctDirect);
     return assessmentResult(ownedSession(student, sessionId),
@@ -423,9 +659,17 @@ public class StudentLearningService {
       var snapshot = snapshots.get(0);
       int correct = ((Number) snapshot.get("correct_count")).intValue();
       int independent = ((Number) snapshot.get("independent_correct_count")).intValue();
-      return Map.of("sessionId", "session-" + session.get("id"), "assessmentId", "assessment-num-01-a",
+      boolean num02 = "NUM-02".equals(snapshot.get("policy_id"));
+      boolean num03 = "NUM-03".equals(snapshot.get("policy_id"));
+      var added = addedForPolicy(snapshot.get("policy_version"));
+      boolean speech = num02 || (added != null && "NUM-06".equals(added.skillCode()));
+      boolean writing = num03 || (added != null && ("NUM-07".equals(added.skillCode()) || "NUM-13".equals(added.skillCode())));
+      return Map.of("sessionId", "session-" + session.get("id"), "assessmentId", added != null ? added.assessmentId() : num03 ? "assessment-skill-num-03" : num02 ? "assessment-skill-num-02" : "assessment-num-01-a",
           "correctCount", correct, "total", snapshot.get("question_count"), "countedEvidence", independent >= 2,
-          "mastery", snapshot.get("mastery_level"), "recommendation", correct >= 4 ? "Em đã hoàn thành bài kiểm tra!" : "Em hãy luyện thêm rồi thử lại nhé.");
+          "mastery", snapshot.get("mastery_level"), "recommendation", writing
+              ? "Kết quả dựa trên nhận diện chữ viết, có thể chưa chính xác."
+              : speech ? "Kết quả dựa trên nhận diện giọng nói, có thể chưa chính xác."
+              : correct >= 4 ? "Em đã hoàn thành bài kiểm tra!" : "Em hãy luyện thêm rồi thử lại nhé.");
     }
     // Legacy display only: no verified historical policy/result exists, and no snapshot is fabricated.
     if (session.get("policy_version") != null && !NUM01_POLICY_VERSION.equals(session.get("policy_version")))
@@ -454,8 +698,11 @@ public class StudentLearningService {
   }
 
   public Map<String, Object> mastery(long student, String publicSkillId) {
-    if (!"skill-num-01".equals(publicSkillId)) throw new IllegalArgumentException("Không tìm thấy kỹ năng.");
-    var rows = repo.rows(Sql.MASTERY, student, skillId());
+    var added = CurriculumLearningService.ADDED_SKILLS.stream().filter(s -> s.publicSkill().equals(publicSkillId)).findFirst();
+    if (added.isEmpty() && !"skill-num-01".equals(publicSkillId) && !"skill-num-02".equals(publicSkillId) && !"skill-num-03".equals(publicSkillId)) throw new IllegalArgumentException("Không tìm thấy kỹ năng.");
+    long numericSkill = added.isPresent() ? repo.id(Sql.SKILL_ID_BY_CODE, added.get().skillCode()) : "skill-num-03".equals(publicSkillId) ? repo.id(Sql.SKILL_ID_BY_CODE, "NUM-03")
+        : "skill-num-02".equals(publicSkillId) ? repo.id(Sql.SKILL_ID_BY_CODE, "NUM-02") : skillId();
+    var rows = repo.rows(Sql.MASTERY, student, numericSkill);
     var result = new LinkedHashMap<String, Object>();
     result.put("studentId", String.valueOf(student));
     result.put("skillId", publicSkillId);

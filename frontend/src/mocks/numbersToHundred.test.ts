@@ -25,7 +25,7 @@ describe("NUM-11 đến NUM-16", () => {
     const result = completeAssessmentSession("student", session.id);
     expect(result.correctCount).toBe(5);
     if (["lesson-num-12", "lesson-num-13"].includes(assessment.lessonId)) expect(result.mastery).not.toBe("MASTERED");
-    expect(startAssessmentSession("student", assessment.id).questionSetVersion).not.toBe(session.questionSetVersion);
+    expect(startAssessmentSession("student", assessment.id).questionSetVersion).toBe(session.questionSetVersion);
   });
   it("chấm dấu so sánh và không xác nhận mastery từ Practice", () => {
     const exercise = hundredPractice.find((item) => item.skillId === "skill-num-14")!;

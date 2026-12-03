@@ -8,10 +8,18 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { practiceExercises, recognitionAssessments } from "../data/mockLearningData";
 import { DragDropExercise, ExerciseRenderer } from "./ExerciseRenderer";
+import { hundredPractice } from "../data/numbersToHundred";
 
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+});
+
+it("shows listening instructions without a public answer field", () => {
+  const exercise = { ...hundredPractice.find((item) => item.representationId === "listening-choice")!, listeningNumber: undefined, displayedNumber: undefined };
+  render(<ExerciseRenderer exercise={exercise} current={1} total={8} attemptId="practice" />);
+  expect(screen.getByText("Nhấn nút đọc hướng dẫn để nghe tên số.")).toBeInTheDocument();
+  expect(screen.queryByText("Chỉ từng đồ vật và đếm chậm.")).not.toBeInTheDocument();
 });
 
 it("moves a drag exercise object into and out of the basket with touch-friendly buttons", () => {

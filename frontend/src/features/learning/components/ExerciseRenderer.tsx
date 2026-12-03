@@ -45,7 +45,7 @@ function instructionSteps(exercise: Exercise) {
   if (exercise.type === "OPS_ACTIVITY") return ["Quan sát và làm theo yêu cầu.", "Chọn hoặc điền kết quả rồi nhấn Kiểm tra."];
   if (exercise.type === "FILL_BLANK" && !exercise.numberSequence) return ["Quan sát hoặc nghe yêu cầu.", "Điền số rồi nhấn Kiểm tra."];
   if (exercise.comparisonNumbers) return ["Quan sát hai số.", "Chọn dấu phù hợp rồi nhấn Kiểm tra."];
-  if (exercise.listeningNumber !== undefined) return ["Nhấn nút đọc hướng dẫn để nghe tên số.", "Chọn thẻ số rồi nhấn Kiểm tra."];
+  if (exercise.listeningNumber !== undefined || exercise.representationId === "listening-choice") return ["Nhấn nút đọc hướng dẫn để nghe tên số.", "Chọn thẻ số rồi nhấn Kiểm tra."];
   if (exercise.type === "PLACE_VALUE") return exercise.placeValueMode === "BUILD" ? ["Chạm hoặc kéo bó chục và que đơn vị vào đúng vùng.", "Đếm lại từng nhóm rồi nhấn Kiểm tra."] : ["Nhìn chữ số hàng chục và hàng đơn vị.", "Điền cả hai ô rồi nhấn Kiểm tra."];
   if (exercise.type === "SORTING") return ["Quan sát từng thẻ.", "Chọn nhóm phù hợp cho từng thẻ rồi nhấn Kiểm tra."];
   if (exercise.type === "MATCHING") return ["Chọn hoặc kéo để nối từng cặp thẻ.", "Nối hết các cặp rồi nhấn Kiểm tra."];
@@ -492,7 +492,10 @@ export function ExerciseRenderer({
   const [hints, setHints] = useState<Hint[]>([]);
   const [hintError, setHintError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string>();
   const [isRequestingHint, setIsRequestingHint] = useState(false);
+  const [isRestarting, setIsRestarting] = useState(false);
+  const [restartError, setRestartError] = useState<string>();
   const { enabled, setEnabled, prepare, playDrop, playListeningCue } = usePracticeSound();
 
   useEffect(() => () => stopVietnameseSpeech(), []);
@@ -511,7 +514,23 @@ export function ExerciseRenderer({
     setResult(undefined);
     setHints([]);
     setHintError(undefined);
+    setSubmitError(undefined);
+    setRestartError(undefined);
   }, [exercise, initialAnswer]);
+
+  async function restart() {
+    setRestartError(undefined);
+    setIsRestarting(true);
+    try {
+      await onRestart?.();
+      return true;
+    } catch (error) {
+      setRestartError(error instanceof Error ? error.message : "Không thể mở lại câu hỏi. Em hãy thử lại nhé.");
+      return false;
+    } finally {
+      setIsRestarting(false);
+    }
+  }
 
   const answer = useMemo(
     () =>
@@ -528,7 +547,7 @@ export function ExerciseRenderer({
             : exercise.type === "ORDERING"
               ? orderedNumbers.length ? { type: "ORDERING" as const, numbers: orderedNumbers } : null
               : exercise.type === "MATCHING"
-                ? matchedPairs.length === (exercise.matchingPairs?.length ?? 0) ? { type: "MATCHING" as const, pairs: matchedPairs } : null
+                ? matchedPairs.length === (exercise.matchingLeftCards?.length ?? exercise.matchingPairs?.length ?? 0) ? { type: "MATCHING" as const, pairs: matchedPairs } : null
                 : exercise.type === "SORTING"
                   ? Object.keys(sortingValues).length === exercise.objects.length ? { type: "SORTING" as const, categoryByObjectId: sortingValues } : null
                 : exercise.type === "PLACE_VALUE"
@@ -550,6 +569,7 @@ export function ExerciseRenderer({
   async function submit() {
     if (!answer || !attemptId) return;
     setIsSubmitting(true);
+    setSubmitError(undefined);
     try {
       if (assessmentMode) {
         await onAssessmentAnswer?.(answer);
@@ -561,6 +581,8 @@ export function ExerciseRenderer({
       if (enabled) {
         speakText(graded.correct ? "Chính xác." : "Sai rồi, em thử lại nhé.");
       }
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Không thể gửi câu trả lời. Em hãy thử lại nhé.");
     } finally {
       setIsSubmitting(false);
     }
@@ -614,11 +636,13 @@ export function ExerciseRenderer({
         <button
           className="button"
           type="button"
-          onClick={() => void onRestart?.()}
+          disabled={isRestarting}
+          onClick={() => void restart()}
         >
           <RotateCcw aria-hidden="true" size={18} />
-          Làm lại
+          {isRestarting ? "Đang mở..." : "Làm lại"}
         </button>
+        {restartError ? <p role="alert">{restartError}</p> : null}
       </section>
     );
   }
@@ -761,9 +785,10 @@ export function ExerciseRenderer({
         <button
           className="button secondary"
           type="button"
-          disabled={assessmentMode && (Boolean(result) || assessmentSubmitted)}
+          disabled={isRestarting || (assessmentMode && (Boolean(result) || assessmentSubmitted))}
           onClick={async () => {
             if (assessmentMode) onAssessmentDirty?.();
+            if (!await restart()) return;
             setSelectedOption(undefined);
             setSelectedIds([]);
             setTranscript(undefined);
@@ -775,7 +800,6 @@ export function ExerciseRenderer({
             setPlaceValue(exercise.placeValueMode === "BUILD" ? { tens: 0, units: 0 } : { tens: -1, units: -1 });
             setOperationsAnswer(initialOperationsAnswer(exercise));
             setResult(undefined);
-            await onRestart?.();
           }}
         >
           <RotateCcw aria-hidden="true" size={18} />
@@ -800,6 +824,8 @@ export function ExerciseRenderer({
               : "Kiểm tra"}
         </button>
       </div>
+      {submitError ? <p role="alert">{submitError}</p> : null}
+      {restartError ? <p role="alert">{restartError}</p> : null}
     </section>
   );
 }

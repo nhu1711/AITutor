@@ -24,6 +24,22 @@ class StudentLearningServiceTest {
       curriculum, new GradingDispatcher(new Num01Grader(), new Num01Evidence()), new Num01MasteryPolicy(),
       new MasteryPolicyRegistry(List.of(new Num01VersionedMasteryPolicy(new Num01MasteryPolicy()))));
 
+  @Test void completedPracticeIsScopedToStudentAndLesson() {
+    when(curriculum.lessonDatabaseId("lesson-num-read")).thenReturn(31L);
+    when(repo.rows(Sql.COMPLETED_PRACTICE_IDS, 42L, 31L)).thenReturn(List.of(Map.of("exercise_id", "exercise-n02-speak-8")));
+    assertEquals(Map.of("exerciseIds", List.of("exercise-n02-speak-8")), service.completedPractice(42L, "lesson-num-read"));
+    verify(repo).rows(Sql.COMPLETED_PRACTICE_IDS, 42L, 31L);
+  }
+
+  @Test void num02PracticeRunReturnsItsOwnLessonAndSkill() {
+    when(repo.one(Sql.OWNED_ATTEMPT, 8L, 42L)).thenReturn(Map.of("id", 8L, "context", "PRACTICE", "status", "IN_PROGRESS",
+        "question", "question", "started_at", "2026-01-01", "hint_count", 0));
+    when(repo.object("question")).thenReturn(Map.of("id", "exercise-n02-speak-8", "versionId", "exercise-n02-speak-8-v1", "skillId", "skill-num-02"));
+    var run = service.run(42L, "attempt-8");
+    assertEquals("lesson-num-read", run.get("lessonId"));
+    assertEquals("skill-num-02", run.get("skillId"));
+  }
+
   @Test void completedSnapshotIsReturnedWithoutRegradingOrPolicyEvaluation() {
     when(repo.one(Sql.OWNED_SESSION, 12L, 42L)).thenReturn(Map.of("id", 12L, "status", "COMPLETED"));
     when(repo.rows(Sql.RESULT_SNAPSHOT, 12L)).thenReturn(List.of(Map.of("correct_count", 5,
@@ -170,11 +186,12 @@ class StudentLearningServiceTest {
     when(repo.rows(Sql.ASSESSMENT_ID_BY_LESSON_SKILL, "Kiểm tra đếm đối tượng trong phạm vi 10", "L-NUM-COUNT", "NUM-01")).thenReturn(List.of(Map.of("id", 6L)));
     when(repo.rows(Sql.ACTIVE_ASSESS, 42L, 6L)).thenReturn(List.of(Map.of("id", 12L)));
     when(repo.one(Sql.OWNED_SESSION, 12L, 42L)).thenReturn(Map.of(
-        "started_at", "2026-01-01", "status", "IN_PROGRESS", "question_set_version", "set-a",
+        "started_at", "2026-01-01", "status", "IN_PROGRESS", "question_set_version", "set-b",
         "total_count", 5, "attempt_number", 1));
     when(repo.rows(Sql.SESSION_QUESTIONS, 12L)).thenReturn(List.of(Map.of("question", "question")));
     when(repo.object("question")).thenReturn(Map.of("id", "assessment-question", "versionId", "version-1"));
     var result = service.startSession(42L, "assessment-num-01-a");
+    assertEquals("set-b", result.get("questionSetVersion"));
     assertEquals(List.of("version-1"), result.get("exerciseVersionIds"));
     verify(repo, never()).id(eq(Sql.INSERT_SESSION), org.mockito.ArgumentMatchers.<Object[]>any());
   }

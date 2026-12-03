@@ -12,9 +12,12 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { authApi } from "../../features/auth/api/authApi";
+import { StudentAvatarMenu } from "./StudentAvatarMenu";
+import { useQueryClient } from "@tanstack/react-query";
 function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
   const { setRole } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
   const [exploreOpen, setExploreOpen] = useState(false);
   const [selectedGradeId, setSelectedGradeId] = useState<string | null>(null);
@@ -23,6 +26,7 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
     if (import.meta.env.VITE_API_MODE === "real") {
       await authApi.logout();
     }
+    queryClient.removeQueries({ queryKey: ["student-profile"] });
     setRole(null);
     navigate("/login");
   }
@@ -119,11 +123,9 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
             <KeyRound aria-hidden="true" size={18} />
             Đổi mật khẩu
           </Link>
-          <button className="headbar-logout" type="button" onClick={logout}>
-            <LogOut aria-hidden="true" size={18} />
-            Đăng xuất
-          </button>
+          {kind !== "Không gian học sinh" ? <button className="headbar-logout" type="button" onClick={logout}><LogOut aria-hidden="true" size={18} />Đăng xuất</button> : null}
         </div>
+        {kind === "Không gian học sinh" ? <div className="student-headbar-actions"><StudentAvatarMenu logout={logout} /><button className="headbar-logout" type="button" onClick={logout}><LogOut aria-hidden="true" size={18} />Đăng xuất</button></div> : null}
       </nav>
       <p className="learning-space-label">{kind}</p>
       <div className="learning-shell-content">{children}</div>

@@ -1,3 +1,4 @@
+import { privateMockAnswer } from "./publicExercise";
 import {
   assessment,
   assessmentQuestionSets,
@@ -397,7 +398,7 @@ export function submitPracticeRun(
   if (answer.type !== exercise.type) {
     throw new Error("Câu trả lời không phù hợp với bài tập.");
   }
-  validateSequenceAnswer(exercise, answer);
+  validateSequenceAnswer(exercise, privateMockAnswer(exercise, answer));
   if (
     answer.type === "SPEAK_NUMBER" &&
     parseVietnameseNumber(answer.transcript) === null
@@ -410,7 +411,7 @@ export function submitPracticeRun(
   ) {
     throw new Error("Mình chưa nhìn rõ. Em hãy thử viết lại nhé.");
   }
-  const correct = isCorrect(exercise, answer, "PRACTICE");
+  const correct = isCorrect(exercise, privateMockAnswer(exercise, answer), "PRACTICE");
   const result = gradeResult(run.id, correct, exercise.type);
   const previous = store.practiceProgressByExerciseId[exercise.id];
   const submittedAt = now();
@@ -437,6 +438,11 @@ export function submitPracticeRun(
 
 export function getPracticeProgress(studentId: string, exerciseId: string) {
   return studentStore(studentId).practiceProgressByExerciseId[exerciseId];
+}
+
+export function getCompletedPractice(studentId: string, lessonId: string) {
+  return { exerciseIds: Object.values(studentStore(studentId).practiceProgressByExerciseId)
+    .filter((item) => item.lessonId === lessonId).map((item) => item.exerciseId) };
 }
 
 export function getPracticeSummary(
@@ -578,7 +584,7 @@ export function submitAssessmentAttempt(
   if (answer.type !== exercise.type) {
     throw new Error("Câu trả lời không phù hợp với bài tập.");
   }
-  validateSequenceAnswer(exercise, answer);
+  validateSequenceAnswer(exercise, privateMockAnswer(exercise, answer));
   if (
     answer.type === "SPEAK_NUMBER" &&
     parseVietnameseNumber(answer.transcript) === null
@@ -594,7 +600,7 @@ export function submitAssessmentAttempt(
   const evidence = evidenceFor(answer);
   const submittedAt = now();
   attempt.answer = answer;
-  attempt.correct = isCorrect(exercise, answer, "ASSESSMENT");
+  attempt.correct = isCorrect(exercise, privateMockAnswer(exercise, answer), "ASSESSMENT");
   attempt.countedEvidence = evidence.countedEvidence;
   attempt.interactionEvidence = evidence.interactionEvidence;
   attempt.interactionType = exercise.type;
@@ -632,7 +638,7 @@ export function saveAssessmentDraft(studentId: string, attemptId: string, answer
     (answer.type === "WRITE_NUMBER" && !validHandwriting(exercise, answer.recognizedValue))) {
     throw new Error("Câu trả lời chưa hợp lệ.");
   }
-  validateSequenceAnswer(exercise, answer);
+  validateSequenceAnswer(exercise, privateMockAnswer(exercise, answer));
   attempt.answer = structuredClone(answer);
 }
 
@@ -696,27 +702,22 @@ export function startAssessmentSession(
   );
   const questionSet =
     assessmentId === assessment.id
-      ? assessmentQuestionSets[
-          priorSessions.length % assessmentQuestionSets.length
-        ]
+      ? assessmentQuestionSets[0]
       : assessmentId === sequencingAssessment.id
-        ? sequencingQuestionSets[priorSessions.length % sequencingQuestionSets.length]
+        ? sequencingQuestionSets[0]
       : withinTwentyQuestionSets[assessmentId]
-        ? withinTwentyQuestionSets[assessmentId]![priorSessions.length % withinTwentyQuestionSets[assessmentId]!.length]
+        ? withinTwentyQuestionSets[assessmentId]![0]
       : tensUnitsQuestionSets[assessmentId]
-        ? tensUnitsQuestionSets[assessmentId]![priorSessions.length % tensUnitsQuestionSets[assessmentId]!.length]
+        ? tensUnitsQuestionSets[assessmentId]![0]
       : hundredQuestionSets[assessmentId]
-        ? hundredQuestionSets[assessmentId]![priorSessions.length % hundredQuestionSets[assessmentId]!.length]
+        ? hundredQuestionSets[assessmentId]![0]
       : operationsQuestionSets[assessmentId]
-        ? operationsQuestionSets[assessmentId]![priorSessions.length % operationsQuestionSets[assessmentId]!.length]
+        ? operationsQuestionSets[assessmentId]![0]
       : {
           version: `${assessmentId}-v1`,
           exercises: (() => {
             const sequence = [0, 4, 8, 1, 5, 9, 2, 6, 10, 3, 7];
-            const offset = Math.floor(Math.random() * sequence.length);
-            const ordered = [...sequence.slice(offset), ...sequence.slice(0, offset)];
-            if (Math.random() < 0.5) ordered.reverse();
-            return ordered.map((number) => {
+            return sequence.map((number) => {
               const exercise = selectedAssessment.exercises.find(
                 (item) => item.displayedNumber === number,
               );

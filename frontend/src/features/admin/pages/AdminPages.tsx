@@ -5,6 +5,7 @@ import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { AuthPageLayout } from "../../auth/components/AuthPageLayout";
 import { adminAuthApi } from "../api/adminAuthApi";
+import { AdminAssessmentSets } from "../components/AdminAssessmentSets";
 
 function errorMessage(error: unknown) {
   return error instanceof Error
@@ -264,6 +265,7 @@ export function AdminDashboardPage() {
     <main className="shell">
       <h1>Quản trị AI Tutor</h1>
       <p>Phiên quản trị đã được xác thực bằng MFA.</p>
+      <AdminAssessmentSets />
       <Button
         onClick={async () => {
           await adminAuthApi.logout();

@@ -70,5 +70,5 @@ it("uses independent question sets and grants mastery for four of five correct",
   });
   expect(completeAssessmentSession("student-a", session.id)).toMatchObject({ correctCount: 4, mastery: "MASTERED" });
   expect(getMastery("student-a", "skill-num-04").level).toBe("MASTERED");
-  expect(startAssessmentSession("student-a", sequencingAssessment.id).questionSetVersion).toBe(sequencingQuestionSets[1].version);
+  expect(startAssessmentSession("student-a", sequencingAssessment.id).questionSetVersion).toBe(sequencingQuestionSets[0].version);
 });

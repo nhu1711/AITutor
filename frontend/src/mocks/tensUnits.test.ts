@@ -37,7 +37,7 @@ describe("NUM-09 và NUM-10", () => {
     expect(result.correctCount).toBe(5);
     expect(result.mastery).toBe("MASTERED");
     const next = startAssessmentSession("student", assessment.id);
-    expect(next.questionSetVersion).not.toBe(session.questionSetVersion);
+    expect(next.questionSetVersion).toBe(session.questionSetVersion);
   });
   it("không nhận câu phân loại chưa hoàn thành", () => {
     const run = openPracticeExercise("student", "num09-p1", "lesson-num-09").run!;

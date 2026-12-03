@@ -4,7 +4,7 @@
 
 Phase 2 uses MSW in development for every `/api/v1/curriculum/*` and `/api/v1/learning/*` route. Authentication is not mocked: unhandled routes bypass MSW and continue to the Spring Boot API. The frontend keeps its data access behind `features/learning/api/learningApi.ts`, so a real backend can replace the handlers without changing page flows.
 
-The mock answer keys live only in `frontend/src/mocks/learningStore.ts`; responses sent to exercise components do not contain them. This is a development convention, not a production security boundary.
+Mock grading and fixtures execute in the browser, including answer data used by the mock store. Phase 0E removes matching and sorting mappings from mock HTTP responses, but browser-side mock code is not a security boundary. See [Phase 0E](phase-0e-frontend-integration.md) for current routing and remaining blockers; the description above reflects the original Phase 2 boundary.
 
 ## Reserved API contracts
 

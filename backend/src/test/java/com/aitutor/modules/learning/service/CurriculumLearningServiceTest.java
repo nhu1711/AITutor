@@ -61,4 +61,15 @@ class CurriculumLearningServiceTest {
     assertFalse(exercise.containsKey("answer"));
     assertFalse(exercise.containsKey("answer_key"));
   }
+
+  @Test void num02LessonAndMaterialKeepTheirIdentity() {
+    when(repo.rows(Sql.LESSON_BY_CODES, "LESSON-NUM-READ", "NUM-02")).thenReturn(List.of(Map.of(
+        "title", "Đọc số từ 0 đến 10", "description", "Nhìn số và đọc thành tiếng.",
+        "skill_name", "Đọc số từ 0 đến 10", "observable_indicator", "Đọc số", "outcome_description", "Đọc số")));
+    when(repo.rows(Sql.MATERIAL_COMPONENTS_BY_CODES, "LESSON-NUM-READ", "MAT-NUM-READ"))
+        .thenReturn(List.of(Map.of("title", "Đọc số từ 0 đến 10", "component_type", "TEXT", "content", "content")));
+    when(repo.object("content")).thenReturn(Map.of("text", "Nhìn số và đọc thành tiếng."));
+    assertEquals("lesson-num-read", service.lesson("lesson-num-read").get("id"));
+    assertEquals("material-lesson-num-read", service.material("lesson-num-read").get("id"));
+  }
 }

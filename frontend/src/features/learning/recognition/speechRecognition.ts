@@ -7,6 +7,7 @@ export type RecognitionStatus =
   | "PROCESSING"
   | "RECOGNIZED"
   | "UNCERTAIN"
+  | "NO_RESULT"
   | "UNSUPPORTED"
   | "PERMISSION_DENIED"
   | "ERROR";
@@ -73,7 +74,7 @@ export function startVietnameseNumberRecognition(
     const confidence = alternative?.confidence;
     const value = transcript ? parseVietnameseNumber(transcript) : null;
     onUpdate({
-      status:
+      status: !transcript ? "NO_RESULT" :
         value === null ||
         (confidence !== undefined && confidence < minimumConfidence)
           ? "UNCERTAIN"
@@ -90,7 +91,7 @@ export function startVietnameseNumberRecognition(
       status:
         error === "not-allowed" || error === "service-not-allowed"
           ? "PERMISSION_DENIED"
-          : "ERROR",
+          : error === "no-speech" ? "NO_RESULT" : "ERROR",
       errorCode: error,
       provider,
     });
@@ -98,7 +99,7 @@ export function startVietnameseNumberRecognition(
   recognition.onend = () => {
     stopListening();
     if (!finished)
-      onUpdate({ status: "UNCERTAIN", errorCode: "no-result", provider });
+      onUpdate({ status: "NO_RESULT", errorCode: "no-result", provider });
   };
   try {
     recognition.start();

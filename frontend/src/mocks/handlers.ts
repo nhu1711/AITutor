@@ -1,3 +1,4 @@
+import { publicExercise } from "./publicExercise";
 import { http, HttpResponse, passthrough } from "msw";
 import {
   assessment,
@@ -16,6 +17,7 @@ import {
   getNextPracticeHint,
   getPracticeHints,
   getPracticeProgress,
+  getCompletedPractice,
   getPracticeSummary,
   openPracticeExercise,
   restartPracticeRun,
@@ -80,6 +82,9 @@ export const handlers = [
     );
     return material ? HttpResponse.json(material) : notFound();
   }),
+  http.get("*/api/v1/learning/lessons/:lessonId/completed-practice", ({ params, request }) =>
+    HttpResponse.json(getCompletedPractice(studentId(request), String(params.lessonId))),
+  ),
   http.get("*/api/v1/learning/lessons/:lessonId/exercises", ({ params }) =>
     params.lessonId === "lesson-num-order"
       ? HttpResponse.json(sequencingPractice)
@@ -98,13 +103,13 @@ export const handlers = [
               ),
             )
           : operationsAssessments.some((item) => item.lessonId === params.lessonId)
-            ? HttpResponse.json(operationsPractice.filter((item) => item.skillId === `skill-ops-${String(params.lessonId).slice(-2)}`))
+            ? HttpResponse.json(operationsPractice.filter((item) => item.skillId === `skill-ops-${String(params.lessonId).slice(-2)}`).map(publicExercise))
           : hundredAssessments.some((item) => item.lessonId === params.lessonId)
-            ? HttpResponse.json(hundredPractice.filter((item) => item.skillId === `skill-num-${String(params.lessonId).slice(-2)}`))
+            ? HttpResponse.json(hundredPractice.filter((item) => item.skillId === `skill-num-${String(params.lessonId).slice(-2)}`).map(publicExercise))
           : tensUnitsAssessments.some((item) => item.lessonId === params.lessonId)
-            ? HttpResponse.json(tensUnitsPractice.filter((item) => item.skillId === `skill-num-${String(params.lessonId).slice(-2)}`))
+            ? HttpResponse.json(tensUnitsPractice.filter((item) => item.skillId === `skill-num-${String(params.lessonId).slice(-2)}`).map(publicExercise))
           : withinTwentyPractice.some((item) => item.id.startsWith(`num${String(params.lessonId).slice(-2)}-`))
-            ? HttpResponse.json(withinTwentyPractice.filter((item) => item.skillId === `skill-num-${String(params.lessonId).slice(-2)}`))
+            ? HttpResponse.json(withinTwentyPractice.filter((item) => item.skillId === `skill-num-${String(params.lessonId).slice(-2)}`).map(publicExercise))
           : notFound(),
   ),
   http.get("*/api/v1/learning/lessons/:lessonId/assessment", ({ params }) =>
@@ -112,7 +117,7 @@ export const handlers = [
       const match = [assessment, ...recognitionAssessments, sequencingAssessment, ...withinTwentyAssessments, ...tensUnitsAssessments, ...hundredAssessments, ...operationsAssessments].find(
         (item) => item.lessonId === params.lessonId,
       );
-      return match ? HttpResponse.json(match) : notFound();
+      return match ? HttpResponse.json({ ...match, exercises: match.exercises.map(publicExercise) }) : notFound();
     })(),
   ),
   http.post(
@@ -226,7 +231,7 @@ export const handlers = [
     "*/api/v1/learning/assessments/:assessmentId/sessions",
     ({ params, request }) =>
       HttpResponse.json(
-        startAssessmentSession(studentId(request), String(params.assessmentId)),
+        (() => { const session = startAssessmentSession(studentId(request), String(params.assessmentId)); return { ...session, exercises: session.exercises.map(publicExercise) }; })(),
         { status: 201 },
       ),
   ),

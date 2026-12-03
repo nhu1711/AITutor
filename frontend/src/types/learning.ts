@@ -119,6 +119,8 @@ export type Exercise = {
   orderingNumbers?: number[];
   orderDirection?: "ASCENDING" | "DESCENDING";
   matchingPairs?: Array<{ leftId: string; leftLabel: string; rightId: string; rightLabel: string }>;
+  matchingLeftCards?: Array<{ id: string; label: string; visualCount?: { tens: number; units: number } }>;
+  matchingRightCards?: Array<{ id: string; label: string }>;
   sortingCategories?: Array<{ id: string; label: string }>;
   sortingCorrectCategoryByObjectId?: Record<string, string>;
   placeValueMode?: "BUILD" | "DECOMPOSE";

@@ -1,4 +1,4 @@
-import { Route, Routes, Link } from "react-router-dom";
+import { Route, Routes, Link, Navigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { RoleGuard } from "./Guard";
 import { StudentLayout, TeacherLayout } from "../components/layout/Layouts";
@@ -33,6 +33,7 @@ import {
   SubjectsPage,
   TopicsPage,
 } from "../features/learning/pages/LearningPages";
+import { StudentProfileLayout, StudentPersonalInfoPage, StudentResultsPage, StudentProgressPage, StudentSkillProgressPage } from "../features/student-profile/StudentProfilePages";
 const Teacher = () => (
   <TeacherLayout>
     <section className="hero">
@@ -74,6 +75,13 @@ export function AppRoutes() {
       <Route path="/verify-reset-otp" element={<VerifyResetOtpPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/change-password" element={<ChangePasswordPage />} />
+      <Route path="/student/profile" element={<Student><StudentProfileLayout /></Student>}>
+        <Route index element={<Navigate to="info" replace />} />
+        <Route path="info" element={<StudentPersonalInfoPage />} />
+        <Route path="results" element={<StudentResultsPage />} />
+        <Route path="progress" element={<StudentProgressPage />} />
+        <Route path="progress/:code" element={<StudentSkillProgressPage />} />
+      </Route>
       <Route
         path="/student"
         element={

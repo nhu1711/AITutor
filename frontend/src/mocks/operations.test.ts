@@ -45,7 +45,7 @@ describe("OPS-01 đến OPS-09", () => {
     const result = completeAssessmentSession("student", session.id);
     expect(result.correctCount).toBe(5);
     expect(result.mastery).toBe("MASTERED");
-    expect(startAssessmentSession("student", assessment.id).questionSetVersion).not.toBe(session.questionSetVersion);
+    expect(startAssessmentSession("student", assessment.id).questionSetVersion).toBe(session.questionSetVersion);
   });
   it("không chấm đúng khi chỉ nhập kết quả mà chưa chuyển đồ vật", () => {
     const exercise = operationsPractice[0];

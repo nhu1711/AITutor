@@ -71,6 +71,11 @@ public class StudentLearningController {
     return service.practiceSummary(service.student(session), lessonId);
   }
 
+  @GetMapping("/lessons/{lessonId}/completed-practice")
+  public Map<String, Object> completedPractice(@PathVariable String lessonId, HttpSession session) {
+    return service.completedPractice(service.student(session), lessonId);
+  }
+
   @GetMapping("/lessons/{lessonId}/latest-assessment-result")
   public Map<String, Object> latestResult(@PathVariable String lessonId, HttpSession session) {
     return service.latestAssessmentResult(service.student(session), lessonId);

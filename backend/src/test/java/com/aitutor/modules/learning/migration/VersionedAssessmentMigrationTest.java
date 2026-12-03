@@ -3,6 +3,8 @@ package com.aitutor.modules.learning.migration;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.aitutor.modules.learning.repository.TeacherLearningRepository;
+import com.aitutor.modules.learning.repository.StudentProfileRepository;
+import com.aitutor.modules.learning.service.StudentProfileService;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -31,9 +33,23 @@ import com.aitutor.modules.learning.service.Num01MasteryPolicy;
 import com.aitutor.modules.learning.service.StudentLearningService;
 import com.aitutor.modules.learning.service.MasteryPolicyRegistry;
 import com.aitutor.modules.learning.service.Num01VersionedMasteryPolicy;
+import com.aitutor.modules.learning.service.Num02VersionedMasteryPolicy;
+import com.aitutor.modules.learning.service.Num03VersionedMasteryPolicy;
+import com.aitutor.modules.learning.service.Num04VersionedMasteryPolicy;
+import com.aitutor.modules.learning.service.Num05VersionedMasteryPolicy;
+import com.aitutor.modules.learning.service.Num06VersionedMasteryPolicy;
+import com.aitutor.modules.learning.service.Num07VersionedMasteryPolicy;
+import com.aitutor.modules.learning.service.Num08VersionedMasteryPolicy;
+import com.aitutor.modules.learning.service.Num09To16MasteryPolicies;
+import com.aitutor.modules.learning.service.OpsMasteryPolicies;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.Map;
+import com.aitutor.modules.admin.repository.AdminAssessmentSetRepository;
+import com.aitutor.modules.admin.service.AdminAssessmentSetService;
+import com.aitutor.modules.admin.service.AdminAuthService;
+import org.springframework.mock.web.MockHttpSession;
+import static org.mockito.Mockito.*;
 
 /** Opt-in only. This test creates databases, never drops databases or accesses backend/.env. */
 @EnabledIfEnvironmentVariable(named = "AITUTOR_V11_DISPOSABLE_PORT", matches = "[0-9]+")
@@ -62,13 +78,311 @@ class VersionedAssessmentMigrationTest {
 
   private Flyway flyway(String url, String target) {
     var config = Flyway.configure().dataSource(url, USER, "").schemas("aitutor").defaultSchema("aitutor");
-    if (target != null) config.target(MigrationVersion.fromVersion(target));
+    config.target(MigrationVersion.fromVersion(target == null ? "12" : target));
     return config.load();
   }
   private Connection connect(String url) throws SQLException { return DriverManager.getConnection(url, USER, ""); }
   private void sql(Connection c, String sql) throws SQLException { try (Statement s = c.createStatement()) { s.execute(sql); } }
   private long number(Connection c, String sql) throws SQLException { try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) { assertTrue(r.next()); return r.getLong(1); } }
   private String text(Connection c, String sql) throws SQLException { try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) { assertTrue(r.next()); return r.getString(1); } }
+
+  @Test void studentProfileIsOwnedBoundedAndAssessmentSummaryOnly() throws Exception {
+    String url=database(); flyway(url,"18").migrate();
+    var ds=new DriverManagerDataSource(url,USER,""); var jdbc=new JdbcTemplate(ds); var json=new ObjectMapper();
+    var repo=new LearningRepository(jdbc,json); var curriculum=new CurriculumLearningService(repo);
+    var grade=new GradingDispatcher(new Num01Grader(),new Num01Evidence()); var policy=new Num01MasteryPolicy();
+    var learning=new StudentLearningService(repo,curriculum,grade,policy,new MasteryPolicyRegistry(List.of(new Num01VersionedMasteryPolicy(policy))));
+    var profiles=new StudentProfileService(new StudentProfileRepository(jdbc),json);
+    var tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
+    try(Connection c=connect(url)) {
+      sql(c,"INSERT INTO aitutor.users(username,role) VALUES ('profile-student','STUDENT'),('profile-other','STUDENT')");
+      long student=number(c,"SELECT id FROM aitutor.users WHERE username='profile-student'");
+      long other=number(c,"SELECT id FROM aitutor.users WHERE username='profile-other'");
+      assertEquals("profile-student",profiles.account(student).username());
+      assertTrue(profiles.history(other,"ALL",0).items().isEmpty());
+      assertThrows(IllegalArgumentException.class,() -> profiles.history(student,"INVALID",0));
+      assertThrows(IllegalArgumentException.class,() -> profiles.history(student,"ALL",501));
+      var exercises=curriculum.practiceExercises("lesson-num-count"); String exercise=String.valueOf(exercises.get(0).get("id"));
+      var opened=tx.execute(t -> learning.openPractice(student,exercise,"lesson-num-count",false));
+      @SuppressWarnings("unchecked") var run=(Map<String,Object>)opened.get("run"); String runId=String.valueOf(run.get("id"));
+      var stored=repo.exercise(exercise); var q=repo.object(stored.get("question")); var key=repo.object(stored.get("answer"));
+      tx.execute(t -> learning.submitPractice(student,runId,correctAnswer(json,json.valueToTree(q),json.valueToTree(key))));
+      long attempt=Long.parseLong(runId.substring(8));
+      assertTrue(profiles.practice(student,attempt).correct());
+      assertThrows(org.springframework.web.server.ResponseStatusException.class,() -> profiles.practice(other,attempt));
+      assertEquals(1,profiles.history(student,"PRACTICE",0).items().size());
+      assertEquals(0,profiles.history(other,"ALL",0).items().size());
+      var session=tx.execute(t -> learning.startSession(student,"assessment-num-01-a")); String sessionId=String.valueOf(session.get("id"));
+      answerSession(learning,tx,c,student,sessionId); tx.execute(t -> learning.complete(student,sessionId));
+      long id=Long.parseLong(sessionId.substring(8));
+      var result=profiles.assessment(student,id); assertTrue(result.snapshotAvailable()); assertEquals(5,result.correctCount());
+      assertThrows(org.springframework.web.server.ResponseStatusException.class,() -> profiles.assessment(other,id));
+      assertFalse(json.writeValueAsString(result).contains("answer"));
+      assertEquals(1,profiles.skillHistory(student,"NUM-01",0).items().size());
+      assertEquals(0,profiles.skillHistory(other,"NUM-01",0).items().size());
+      assertThrows(org.springframework.web.server.ResponseStatusException.class,() -> profiles.skillHistory(student,"OPS-99",0));
+      assertEquals(25,profiles.skills(student).size());
+    }
+  }
+
+  @Test void opsPracticeAssessmentAndPersistence() throws Exception {
+    String url=database(); flyway(url,"18").migrate();
+    var ds=new DriverManagerDataSource(url,USER,""); var jdbc=new JdbcTemplate(ds); var json=new ObjectMapper();
+    var repo=new LearningRepository(jdbc,json); var curriculum=new CurriculumLearningService(repo);
+    var grader=new GradingDispatcher(new Num01Grader(),new Num01Evidence()); var p=new OpsMasteryPolicies();
+    var policies=new MasteryPolicyRegistry(List.of(p.ops01Policy(),p.ops02Policy(),p.ops03Policy(),p.ops04Policy(),p.ops05Policy(),p.ops06Policy(),p.ops07Policy(),p.ops08Policy(),p.ops09Policy()));
+    var service=new StudentLearningService(repo,curriculum,grader,new Num01MasteryPolicy(),policies);
+    var tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
+    try(Connection c=connect(url)) {
+      sql(c,"INSERT INTO aitutor.users(username,role) VALUES ('ops-student','STUDENT'),('ops-other','STUDENT'),('ops-admin','ADMIN')");
+      long student=number(c,"SELECT id FROM aitutor.users WHERE username='ops-student'");
+      long other=number(c,"SELECT id FROM aitutor.users WHERE username='ops-other'");
+      long adminId=number(c,"SELECT id FROM aitutor.users WHERE username='ops-admin'");
+      sql(c,"INSERT INTO aitutor.admin_mfa_credentials(user_id,enabled_at) VALUES ("+adminId+",now())");
+      var auth=mock(AdminAuthService.class); var adminSession=new MockHttpSession(); when(auth.mfaUser(adminSession)).thenReturn(adminId);
+      var admin=new AdminAssessmentSetService(auth,new AdminAssessmentSetRepository(jdbc),service);
+      for(int n=1;n<=9;n++) {
+        String suffix=String.format("%02d",n), skill="skill-ops-"+suffix, lesson="lesson-ops-"+suffix, assessment="assessment-"+skill;
+        assertEquals(lesson,curriculum.lesson(lesson).get("id"));
+        @SuppressWarnings("unchecked") var lessonSkills=(List<Map<String,Object>>)curriculum.lesson(lesson).get("skills");
+        @SuppressWarnings("unchecked") var details=(Map<String,Object>)lessonSkills.get(0).get("skill");
+        assertFalse(((List<?>)details.get("prerequisiteSkillIds")).isEmpty());
+        assertEquals(n<=4 || n==9 ? 1 : 0,((List<?>)details.get("additionalLearningOutcomes")).size());
+        assertEquals(lesson,curriculum.material(lesson).get("lessonId"));
+        var exercises=curriculum.practiceExercises(lesson); assertEquals(4,exercises.size());
+        assertFalse(json.writeValueAsString(exercises).contains("matchingPairs"));
+        assertFalse(json.writeValueAsString(exercises).contains("\"correct\""));
+        for(var exercise:exercises) {
+          var stored=repo.exercise(String.valueOf(exercise.get("id"))); var q=repo.object(stored.get("question")); var key=repo.object(stored.get("answer"));
+          assertTrue(grader.grade(q,key,correctAnswer(json,json.valueToTree(q),json.valueToTree(key))).correct(),String.valueOf(exercise.get("id")));
+        }
+        String exercise=String.valueOf(exercises.get(0).get("id")); var opened=tx.execute(t -> service.openPractice(student,exercise,lesson,false));
+        @SuppressWarnings("unchecked") var run=(Map<String,Object>)opened.get("run"); String runId=String.valueOf(run.get("id"));
+        assertEquals(skill,run.get("skillId")); assertThrows(IllegalArgumentException.class,() -> tx.execute(t -> service.nextHint(other,runId)));
+        assertEquals(1,tx.execute(t -> service.nextHint(student,runId)).get("sequenceNumber"));
+        var stored=repo.exercise(exercise); var q=repo.object(stored.get("question")); var key=repo.object(stored.get("answer"));
+        assertEquals(true,tx.execute(t -> service.submitPractice(student,runId,correctAnswer(json,json.valueToTree(q),json.valueToTree(key)))).get("correct"));
+        assertTrue(((List<?>)service.completedPractice(student,lesson).get("exerciseIds")).contains(exercise));
+        assertEquals(0,number(c,"SELECT count(*) FROM aitutor.mastery WHERE student_id="+student+" AND skill_id=(SELECT id FROM aitutor.skills WHERE code='OPS-"+suffix+"')"));
+        long set=number(c,"SELECT q.id FROM aitutor.assessment_question_sets q JOIN aitutor.skills s ON s.id=q.skill_id WHERE s.code='OPS-"+suffix+"' AND q.set_code='A'");
+        tx.executeWithoutResult(t -> admin.select(adminSession,set));
+        var session=tx.execute(t -> service.startSession(student,assessment)); String sessionId=String.valueOf(session.get("id"));
+        assertEquals(sessionId,tx.execute(t -> service.startSession(student,assessment)).get("id"));
+        assertFalse(json.writeValueAsString(session).contains("matchingPairs"));
+        assertThrows(IllegalArgumentException.class,() -> tx.execute(t -> service.complete(other,sessionId)));
+        answerSession(service,tx,c,student,sessionId);
+        var result=tx.execute(t -> service.complete(student,sessionId)); assertEquals(5,result.get("correctCount")); assertEquals("MASTERED",result.get("mastery"));
+        var reload=new LearningRepository(new JdbcTemplate(new DriverManagerDataSource(url,USER,"")),json);
+        var reloaded=new StudentLearningService(reload,new CurriculumLearningService(reload),grader,new Num01MasteryPolicy(),policies);
+        assertTrue(((List<?>)reloaded.completedPractice(student,lesson).get("exerciseIds")).contains(exercise));
+        assertEquals("MASTERED",reloaded.mastery(student,skill).get("level"));
+        assertEquals(1,new TeacherLearningRepository(jdbc).sessions(student,number(c,"SELECT id FROM aitutor.skills WHERE code='OPS-"+suffix+"'")).size());
+      }
+    }
+  }
+
+  @Test void num04To08PracticeAssessmentAndPersistence() throws Exception {
+    String url=database(); flyway(url,"16").migrate();
+    var ds=new DriverManagerDataSource(url,USER,""); var jdbc=new JdbcTemplate(ds); var json=new ObjectMapper();
+    var repo=new LearningRepository(jdbc,json); var curriculum=new CurriculumLearningService(repo);
+    var grader=new GradingDispatcher(new Num01Grader(),new Num01Evidence());
+    var service=new StudentLearningService(repo,curriculum,grader,new Num01MasteryPolicy(),
+        new MasteryPolicyRegistry(List.of(new Num01VersionedMasteryPolicy(new Num01MasteryPolicy()),new Num02VersionedMasteryPolicy(),new Num03VersionedMasteryPolicy(),
+            new Num04VersionedMasteryPolicy(),new Num05VersionedMasteryPolicy(),new Num06VersionedMasteryPolicy(),new Num07VersionedMasteryPolicy(),new Num08VersionedMasteryPolicy())));
+    var tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
+    try(Connection c=connect(url)) {
+      sql(c,"INSERT INTO aitutor.users(username,role) VALUES ('num0408-student','STUDENT'),('num0408-other','STUDENT'),('num0408-admin','ADMIN')");
+      long student=number(c,"SELECT id FROM aitutor.users WHERE username='num0408-student'");
+      long other=number(c,"SELECT id FROM aitutor.users WHERE username='num0408-other'");
+      long adminId=number(c,"SELECT id FROM aitutor.users WHERE username='num0408-admin'");
+      sql(c,"INSERT INTO aitutor.admin_mfa_credentials(user_id,enabled_at) VALUES ("+adminId+",now())");
+      var auth=mock(AdminAuthService.class); var adminSession=new MockHttpSession(); when(auth.mfaUser(adminSession)).thenReturn(adminId);
+      var admin=new AdminAssessmentSetService(auth,new AdminAssessmentSetRepository(jdbc),service);
+      for(int n=4;n<=8;n++) {
+        String skill=String.format("skill-num-%02d",n), lesson=n==4?"lesson-num-order":String.format("lesson-num-%02d",n);
+        String assessment="assessment-"+skill;
+        assertEquals(lesson,curriculum.lesson(lesson).get("id"));
+        @SuppressWarnings("unchecked") var lessonSkills=(List<Map<String,Object>>)curriculum.lesson(lesson).get("skills");
+        @SuppressWarnings("unchecked") var skillDetails=(Map<String,Object>)lessonSkills.get(0).get("skill");
+        assertFalse(((List<?>)skillDetails.get("prerequisiteSkillIds")).isEmpty());
+        assertEquals(lesson,curriculum.material(lesson).get("lessonId"));
+        var exercises=curriculum.practiceExercises(lesson);
+        assertEquals(n==6?10:8,exercises.size());
+        assertFalse(json.writeValueAsString(exercises).contains("matchingPairs"));
+        assertFalse(json.writeValueAsString(exercises).contains("sortingCorrectCategoryByObjectId"));
+        assertFalse(json.writeValueAsString(curriculum.assessment(lesson)).contains("answer_key"));
+        for (var publicQuestion:exercises) {
+          var stored=repo.exercise(String.valueOf(publicQuestion.get("id")));
+          var question=repo.object(stored.get("question")); var privateKey=repo.object(stored.get("answer"));
+          assertEquals(question,publicQuestion);
+          assertTrue(grader.grade(question,privateKey,correctAnswer(json,json.valueToTree(question),json.valueToTree(privateKey))).correct(),String.valueOf(publicQuestion.get("id")));
+        }
+        String exercise=String.valueOf(exercises.get(0).get("id"));
+        var opened=tx.execute(t -> service.openPractice(student,exercise,lesson,false));
+        @SuppressWarnings("unchecked") var run=(Map<String,Object>)opened.get("run"); String runId=String.valueOf(run.get("id"));
+        assertEquals(skill,run.get("skillId")); assertEquals(lesson,run.get("lessonId"));
+        assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.nextHint(other,runId)));
+        assertEquals(1,tx.execute(t -> service.nextHint(student,runId)).get("sequenceNumber"));
+        long attemptId=Long.parseLong(runId.substring(8));
+        var q=json.readTree(text(c,"SELECT v.question_data::text FROM aitutor.attempts a JOIN aitutor.exercise_versions v ON v.id=a.exercise_version_id WHERE a.id="+attemptId));
+        var k=json.readTree(text(c,"SELECT v.answer_key::text FROM aitutor.attempts a JOIN aitutor.exercise_versions v ON v.id=a.exercise_version_id WHERE a.id="+attemptId));
+        var answer=correctAnswer(json,q,k);
+        assertEquals(true,tx.execute(t -> service.submitPractice(student,runId,answer)).get("correct"));
+        assertTrue(((List<?>)service.completedPractice(student,lesson).get("exerciseIds")).contains(exercise));
+        assertEquals(List.of(),service.completedPractice(other,lesson).get("exerciseIds"));
+        assertEquals(0,number(c,"SELECT count(*) FROM aitutor.mastery WHERE student_id="+student+" AND skill_id=(SELECT id FROM aitutor.skills WHERE code='NUM-"+String.format("%02d",n)+"')"));
+        long setId=number(c,"SELECT q.id FROM aitutor.assessment_question_sets q JOIN aitutor.skills s ON s.id=q.skill_id WHERE s.code='NUM-"+String.format("%02d",n)+"' AND q.set_code='A'");
+        tx.executeWithoutResult(t -> admin.select(adminSession,setId));
+        var session=tx.execute(t -> service.startSession(student,assessment));
+        String sessionId=String.valueOf(session.get("id"));
+        assertEquals(assessment,session.get("assessmentId")); assertEquals(skill,session.get("skillId"));
+        assertFalse(json.writeValueAsString(session).contains("answer_key"));
+        assertFalse(json.writeValueAsString(session).contains("matchingPairs"));
+        assertFalse(json.writeValueAsString(session).contains("sortingCorrectCategoryByObjectId"));
+        assertEquals(sessionId,tx.execute(t -> service.startSession(student,assessment)).get("id"));
+        assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.complete(other,sessionId)));
+        answerSession(service,tx,c,student,sessionId);
+        var result=tx.execute(t -> service.complete(student,sessionId));
+        assertEquals(5,result.get("correctCount")); assertEquals("MASTERED",result.get("mastery"));
+        assertEquals(assessment,result.get("assessmentId"));
+        assertEquals(result,tx.execute(t -> service.complete(student,sessionId)));
+        assertEquals("MASTERED",service.mastery(student,skill).get("level"));
+        var reloadedRepo=new LearningRepository(new JdbcTemplate(new DriverManagerDataSource(url,USER,"")),json);
+        var reloadedService=new StudentLearningService(reloadedRepo,new CurriculumLearningService(reloadedRepo),grader,new Num01MasteryPolicy(),
+            new MasteryPolicyRegistry(List.of(new Num01VersionedMasteryPolicy(new Num01MasteryPolicy()),new Num02VersionedMasteryPolicy(),new Num03VersionedMasteryPolicy(),
+                new Num04VersionedMasteryPolicy(),new Num05VersionedMasteryPolicy(),new Num06VersionedMasteryPolicy(),new Num07VersionedMasteryPolicy(),new Num08VersionedMasteryPolicy())));
+        assertTrue(((List<?>)reloadedService.completedPractice(student,lesson).get("exerciseIds")).contains(exercise));
+        assertEquals("MASTERED",reloadedService.mastery(student,skill).get("level"));
+        assertEquals(assessment,reloadedService.latestAssessmentResult(student,lesson).get("assessmentId"));
+        if(n==6 || n==7) assertEquals("CLIENT_REPORTED_UNVERIFIED",text(c,"SELECT evidence_summary->>'recognition' FROM aitutor.assessment_result_snapshots WHERE session_id="+Long.parseLong(sessionId.substring(8))));
+        assertEquals(1,new TeacherLearningRepository(jdbc).sessions(student,number(c,"SELECT id FROM aitutor.skills WHERE code='NUM-"+String.format("%02d",n)+"'")).size());
+      }
+    }
+  }
+
+  @Test void num09To16PracticeAssessmentAndPersistence() throws Exception {
+    String url=database();
+    flyway(url,"17").migrate();
+    var ds=new DriverManagerDataSource(url,USER,""); var jdbc=new JdbcTemplate(ds); var json=new ObjectMapper();
+    var repo=new LearningRepository(jdbc,json); var curriculum=new CurriculumLearningService(repo);
+    var grader=new GradingDispatcher(new Num01Grader(),new Num01Evidence());
+    var p=new Num09To16MasteryPolicies();
+    var policies=new MasteryPolicyRegistry(List.of(p.num09Policy(),p.num10Policy(),p.num11Policy(),p.num12Policy(),
+        p.num13Policy(),p.num14Policy(),p.num15Policy(),p.num16Policy()));
+    var service=new StudentLearningService(repo,curriculum,grader,new Num01MasteryPolicy(),policies);
+    var tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
+    try(Connection c=connect(url)) {
+      sql(c,"INSERT INTO aitutor.users(username,role) VALUES ('num0916-student','STUDENT'),('num0916-other','STUDENT'),('num0916-admin','ADMIN')");
+      long student=number(c,"SELECT id FROM aitutor.users WHERE username='num0916-student'");
+      long other=number(c,"SELECT id FROM aitutor.users WHERE username='num0916-other'");
+      long adminId=number(c,"SELECT id FROM aitutor.users WHERE username='num0916-admin'");
+      sql(c,"INSERT INTO aitutor.admin_mfa_credentials(user_id,enabled_at) VALUES ("+adminId+",now())");
+      var auth=mock(AdminAuthService.class); var adminSession=new MockHttpSession(); when(auth.mfaUser(adminSession)).thenReturn(adminId);
+      var admin=new AdminAssessmentSetService(auth,new AdminAssessmentSetRepository(jdbc),service);
+      for(int n=9;n<=16;n++) {
+        String skill=String.format("skill-num-%02d",n), lesson=String.format("lesson-num-%02d",n), assessment="assessment-"+skill;
+        assertEquals(lesson,curriculum.lesson(lesson).get("id"));
+        assertEquals(lesson,curriculum.material(lesson).get("lessonId"));
+        var exercises=curriculum.practiceExercises(lesson);
+        assertEquals(8,exercises.size());
+        String publicJson=json.writeValueAsString(exercises);
+        assertFalse(publicJson.contains("matchingPairs"));
+        assertFalse(publicJson.contains("sortingCorrectCategoryByObjectId"));
+        assertFalse(publicJson.contains("listeningNumber"));
+        for(var exercise:exercises) {
+          var stored=repo.exercise(String.valueOf(exercise.get("id")));
+          var q=repo.object(stored.get("question")); var key=repo.object(stored.get("answer"));
+          assertTrue(grader.grade(q,key,correctAnswer(json,json.valueToTree(q),json.valueToTree(key))).correct(),String.valueOf(exercise.get("id")));
+        }
+        String exercise=String.valueOf(exercises.get(0).get("id"));
+        var opened=tx.execute(t -> service.openPractice(student,exercise,lesson,false));
+        @SuppressWarnings("unchecked") var run=(Map<String,Object>)opened.get("run"); String runId=String.valueOf(run.get("id"));
+        assertEquals(skill,run.get("skillId"));
+        assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.nextHint(other,runId)));
+        assertEquals(1,tx.execute(t -> service.nextHint(student,runId)).get("sequenceNumber"));
+        var stored=repo.exercise(exercise); var q=repo.object(stored.get("question")); var key=repo.object(stored.get("answer"));
+        assertEquals(true,tx.execute(t -> service.submitPractice(student,runId,correctAnswer(json,json.valueToTree(q),json.valueToTree(key)))).get("correct"));
+        assertTrue(((List<?>)service.completedPractice(student,lesson).get("exerciseIds")).contains(exercise));
+        assertEquals(0,number(c,"SELECT count(*) FROM aitutor.mastery WHERE student_id="+student+" AND skill_id=(SELECT id FROM aitutor.skills WHERE code='NUM-"+String.format("%02d",n)+"')"));
+        long setId=number(c,"SELECT q.id FROM aitutor.assessment_question_sets q JOIN aitutor.skills s ON s.id=q.skill_id WHERE s.code='NUM-"+String.format("%02d",n)+"' AND q.set_code='A'");
+        tx.executeWithoutResult(t -> admin.select(adminSession,setId));
+        var session=tx.execute(t -> service.startSession(student,assessment)); String sessionId=String.valueOf(session.get("id"));
+        String sessionJson=json.writeValueAsString(session);
+        assertFalse(sessionJson.contains("matchingPairs"));
+        assertFalse(sessionJson.contains("sortingCorrectCategoryByObjectId"));
+        assertFalse(sessionJson.contains("listeningNumber"));
+        assertEquals(sessionId,tx.execute(t -> service.startSession(student,assessment)).get("id"));
+        assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.complete(other,sessionId)));
+        answerSession(service,tx,c,student,sessionId);
+        var result=tx.execute(t -> service.complete(student,sessionId));
+        String expected=n==12 || n==13 ? "NEARLY_MASTERED" : "MASTERED";
+        assertEquals(5,result.get("correctCount")); assertEquals(expected,result.get("mastery"));
+        assertEquals(expected,service.mastery(student,skill).get("level"));
+        if(n==13) assertEquals("CLIENT_REPORTED_UNVERIFIED",text(c,"SELECT evidence_summary->>'recognition' FROM aitutor.assessment_result_snapshots WHERE session_id="+Long.parseLong(sessionId.substring(8))));
+        var reloadedRepo=new LearningRepository(new JdbcTemplate(new DriverManagerDataSource(url,USER,"")),json);
+        var reloadedService=new StudentLearningService(reloadedRepo,new CurriculumLearningService(reloadedRepo),grader,new Num01MasteryPolicy(),policies);
+        assertTrue(((List<?>)reloadedService.completedPractice(student,lesson).get("exerciseIds")).contains(exercise));
+        assertEquals(expected,reloadedService.mastery(student,skill).get("level"));
+        assertEquals(1,new TeacherLearningRepository(jdbc).sessions(student,number(c,"SELECT id FROM aitutor.skills WHERE code='NUM-"+String.format("%02d",n)+"'")).size());
+      }
+    }
+  }
+
+  @Test void v15AdminSelectionKeepsActiveSessionAndValidatesDrafts() throws Exception {
+    String url=database(); flyway(url,"15").migrate();
+    var ds=new DriverManagerDataSource(url,USER,""); var jdbc=new JdbcTemplate(ds);
+    var repo=new LearningRepository(jdbc,new ObjectMapper());
+    var learning=new StudentLearningService(repo,new CurriculumLearningService(repo),new GradingDispatcher(new Num01Grader(),new Num01Evidence()),
+        new Num01MasteryPolicy(),new MasteryPolicyRegistry(List.of(new Num01VersionedMasteryPolicy(new Num01MasteryPolicy()),new Num02VersionedMasteryPolicy(),new Num03VersionedMasteryPolicy())));
+    var tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
+    try (Connection c=connect(url)) {
+      sql(c,"INSERT INTO aitutor.users(username,role,status) VALUES ('admin-test','ADMIN','ACTIVE'),('v15-student','STUDENT','ACTIVE'),('v15-other','STUDENT','ACTIVE'),('v15-default','STUDENT','ACTIVE')");
+      long adminId=number(c,"SELECT id FROM aitutor.users WHERE username='admin-test'");
+      sql(c,"INSERT INTO aitutor.admin_mfa_credentials(user_id,enabled_at) VALUES ("+adminId+",now())");
+      long student=number(c,"SELECT id FROM aitutor.users WHERE username='v15-student'");
+      long other=number(c,"SELECT id FROM aitutor.users WHERE username='v15-other'");
+      long defaultStudent=number(c,"SELECT id FROM aitutor.users WHERE username='v15-default'");
+      long setA=number(c,"SELECT q.id FROM aitutor.assessment_question_sets q JOIN aitutor.skills s ON s.id=q.skill_id WHERE s.code='NUM-02' AND q.set_code='A'");
+      long setB=number(c,"SELECT q.id FROM aitutor.assessment_question_sets q JOIN aitutor.skills s ON s.id=q.skill_id WHERE s.code='NUM-02' AND q.set_code='B'");
+      var auth=mock(AdminAuthService.class); var session=new MockHttpSession(); when(auth.mfaUser(session)).thenReturn(adminId);
+      var admin=new AdminAssessmentSetService(auth,new AdminAssessmentSetRepository(jdbc),learning);
+      assertTrue(admin.list(session).stream().anyMatch(row -> ((Number)row.get("id")).longValue()==setB && Boolean.FALSE.equals(row.get("selected"))));
+      var first=tx.execute(t -> learning.startSession(student,"assessment-skill-num-02"));
+      assertEquals("num02-assessment-set-a",first.get("questionSetVersion"));
+      long draftA=tx.execute(t -> admin.cloneDraft(session,setA));
+      tx.executeWithoutResult(t -> admin.publish(session,draftA));
+      var defaultSession=tx.execute(t -> learning.startSession(defaultStudent,"assessment-skill-num-02"));
+      assertEquals(setA,number(c,"SELECT question_set_id FROM aitutor.assessment_sessions WHERE id="+String.valueOf(defaultSession.get("id")).substring(8)));
+      tx.executeWithoutResult(t -> admin.select(session,setB));
+      assertTrue(admin.list(session).stream().anyMatch(row -> ((Number)row.get("id")).longValue()==setB && Boolean.TRUE.equals(row.get("selected"))));
+      assertEquals(first.get("id"),tx.execute(t -> learning.startSession(student,"assessment-skill-num-02")).get("id"));
+      assertEquals("num02-assessment-set-b",tx.execute(t -> learning.startSession(other,"assessment-skill-num-02")).get("questionSetVersion"));
+      long draft=tx.execute(t -> admin.cloneDraft(session,setB));
+      var initial=tx.execute(t -> admin.questions(session,draft));
+      var reversed=initial.stream().map(row -> ((Number)row.get("exercise_version_id")).longValue()).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+      java.util.Collections.reverse(reversed);
+      tx.executeWithoutResult(t -> admin.reorder(session,draft,reversed));
+      assertEquals(reversed.get(0), ((Number)tx.execute(t -> admin.questions(session,draft)).get(0).get("exercise_version_id")).longValue());
+      java.util.Collections.reverse(reversed);
+      tx.executeWithoutResult(t -> admin.reorder(session,draft,reversed));
+      var invalid=new java.util.ArrayList<>(reversed);
+      long zero=initial.stream().filter(row -> "0".equals(row.get("displayed_number"))).mapToLong(row -> ((Number)row.get("exercise_version_id")).longValue()).findFirst().orElseThrow();
+      long one=initial.stream().filter(row -> "1".equals(row.get("displayed_number"))).mapToLong(row -> ((Number)row.get("exercise_version_id")).longValue()).findFirst().orElseThrow();
+      invalid.remove(zero); invalid.remove(one); invalid.add(0,one); invalid.add(0,zero);
+      tx.executeWithoutResult(t -> admin.reorder(session,draft,invalid));
+      assertThrows(IllegalArgumentException.class, () -> tx.executeWithoutResult(t -> admin.publish(session,draft)));
+      assertEquals("DRAFT",text(c,"SELECT status FROM aitutor.assessment_question_sets WHERE id="+draft));
+      tx.executeWithoutResult(t -> admin.reorder(session,draft,reversed));
+      assertThrows(IllegalArgumentException.class, () -> tx.executeWithoutResult(t -> admin.select(session,draft)));
+      assertThrows(SQLException.class, () -> sql(c,"INSERT INTO aitutor.assessment_set_selections(assessment_id,skill_id,lesson_id,question_set_id,selected_by) SELECT assessment_id,skill_id,lesson_id,id,"+adminId+" FROM aitutor.assessment_question_sets WHERE id="+draft+" ON CONFLICT(assessment_id) DO UPDATE SET question_set_id=excluded.question_set_id"));
+      tx.executeWithoutResult(t -> admin.publish(session,draft));
+      tx.executeWithoutResult(t -> admin.select(session,draft));
+      assertThrows(IllegalArgumentException.class, () -> tx.executeWithoutResult(t -> admin.reorder(session,draft,List.of())));
+      assertEquals(10,number(c,"SELECT count(*) FROM aitutor.audit_logs WHERE action LIKE 'ADMIN_ASSESSMENT_%'"));
+      sql(c,"UPDATE aitutor.users SET status='INACTIVE' WHERE id="+adminId);
+      assertThrows(com.aitutor.modules.auth.exception.AuthenticationRequiredException.class, () -> admin.list(session));
+    }
+  }
 
   @Test void cleanV1ToV12Upgrade() throws Exception {
     String url = database();
@@ -252,11 +566,11 @@ class VersionedAssessmentMigrationTest {
 
       var versioned = tx.execute(t -> service.startSession(student, publicAssessment));
       String versionedId = String.valueOf(versioned.get("id"));
-      assertEquals("num01-assessment-set-b", versioned.get("questionSetVersion"));
+      assertEquals("num01-assessment-set-a", versioned.get("questionSetVersion"));
       assertEquals(versionedId, tx.execute(t -> service.startSession(student, publicAssessment)).get("id"));
       assertFalse(new ObjectMapper().writeValueAsString(versioned).contains("answer_key"));
       assertFalse(new ObjectMapper().writeValueAsString(versioned).contains("grading_rule"));
-      assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.startAssessmentAttempt(student, versionedId, "asmt-n01-01")));
+      assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.startAssessmentAttempt(student, versionedId, "asmt-n01-b-01")));
       assertEquals(1, number(c, "SELECT count(*) FROM aitutor.assessment_sessions WHERE question_set_id IS NOT NULL AND policy_version='num01-v1' AND max_score=5"));
       long originalVersion = number(c, "SELECT exercise_version_id FROM aitutor.assessment_session_questions WHERE session_id=" + Long.parseLong(versionedId.substring(8)) + " ORDER BY order_index LIMIT 1");
       long newer = number(c, "INSERT INTO aitutor.exercise_versions(exercise_id,version_number,question_data,answer_key,grading_rule) SELECT exercise_id,2,question_data,answer_key,grading_rule FROM aitutor.exercise_versions WHERE id=" + originalVersion + " RETURNING id");
@@ -335,6 +649,120 @@ class VersionedAssessmentMigrationTest {
     }
   }
 
+  @Test void num02PracticeAndAssessmentPersistWithUnverifiedRecognition() throws Exception {
+    String url = database(); flyway(url, "13").migrate();
+    var ds = new DriverManagerDataSource(url, USER, ""); var jdbc = new JdbcTemplate(ds);
+    var repo = new LearningRepository(jdbc, new ObjectMapper()); var curriculum = new CurriculumLearningService(repo);
+    var service = new StudentLearningService(repo, curriculum, new GradingDispatcher(new Num01Grader(), new Num01Evidence()),
+        new Num01MasteryPolicy(), new MasteryPolicyRegistry(List.of(new Num01VersionedMasteryPolicy(new Num01MasteryPolicy()), new Num02VersionedMasteryPolicy())));
+    var tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
+    try (Connection c = connect(url)) {
+      sql(c, "INSERT INTO aitutor.users(username,role) VALUES ('num02-student','STUDENT'),('num02-other','STUDENT')");
+      long student = number(c, "SELECT id FROM aitutor.users WHERE username='num02-student'");
+      long other = number(c, "SELECT id FROM aitutor.users WHERE username='num02-other'");
+      assertEquals("lesson-num-count", curriculum.lesson("lesson-num-count").get("id"));
+      assertEquals(7, curriculum.practiceExercises("lesson-num-count").size());
+      assertEquals(5, ((List<?>) curriculum.assessment("lesson-num-count").get("exercises")).size());
+      assertEquals("lesson-num-read", curriculum.lesson("lesson-num-read").get("id"));
+      assertEquals(11, curriculum.practiceExercises("lesson-num-read").size());
+      assertEquals("exercise-n02-speak-8", curriculum.practiceExercises("lesson-num-read").get(0).get("id"));
+      assertEquals("skill-num-02-speak_number-10", curriculum.practiceExercises("lesson-num-read").get(10).get("id"));
+      assertEquals(11, ((List<?>) curriculum.assessment("lesson-num-read").get("exercises")).size());
+      assertFalse(new ObjectMapper().writeValueAsString(curriculum.assessment("lesson-num-read")).contains("answer_key"));
+      var opened = tx.execute(t -> service.openPractice(student, "exercise-n02-speak-8", "lesson-num-read", false));
+      @SuppressWarnings("unchecked") var run = (Map<String,Object>) opened.get("run");
+      String runId = String.valueOf(run.get("id"));
+      assertEquals("skill-num-02", run.get("skillId"));
+      assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.nextHint(other, runId)));
+      assertEquals(1, tx.execute(t -> service.nextHint(student, runId)).get("sequenceNumber"));
+      var failure = new ObjectMapper().readTree("{\"type\":\"SPEAK_NUMBER\",\"recognitionStatus\":\"ERROR\"}");
+      assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.submitPractice(student, runId, failure)));
+      assertEquals(0, number(c, "SELECT count(*) FROM aitutor.attempts WHERE student_id=" + student + " AND is_correct IS NOT NULL"));
+      var correct = new ObjectMapper().readTree("{\"type\":\"SPEAK_NUMBER\",\"transcript\":\"tám\"}");
+      assertEquals(true, tx.execute(t -> service.submitPractice(student, runId, correct)).get("correct"));
+      assertEquals(List.of("exercise-n02-speak-8"), service.completedPractice(student, "lesson-num-read").get("exerciseIds"));
+      assertEquals(List.of(), service.completedPractice(other, "lesson-num-read").get("exerciseIds"));
+      assertEquals(1, number(c, "SELECT count(*) FROM aitutor.hint_usages h JOIN aitutor.attempts a ON a.id=h.attempt_id WHERE a.student_id=" + student));
+      assertEquals(0, number(c, "SELECT count(*) FROM aitutor.mastery WHERE student_id=" + student));
+      assertEquals("skill-num-02", service.progress(student, "exercise-n02-speak-8").get("skillId"));
+      var session = tx.execute(t -> service.startSession(student, "assessment-skill-num-02"));
+      String sessionId = String.valueOf(session.get("id"));
+      assertEquals(11, session.get("totalCount"));
+      assertEquals(sessionId, tx.execute(t -> service.startSession(student, "assessment-skill-num-02")).get("id"));
+      assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.complete(other, sessionId)));
+      answerSession(service, tx, c, student, sessionId);
+      var result = tx.execute(t -> service.complete(student, sessionId));
+      assertEquals("MASTERED", result.get("mastery"));
+      assertEquals(11, result.get("correctCount"));
+      assertEquals("assessment-skill-num-02", result.get("assessmentId"));
+      assertEquals(result, tx.execute(t -> service.complete(student, sessionId)));
+      assertEquals(1, number(c, "SELECT count(*) FROM aitutor.assessment_result_snapshots WHERE student_id=" + student + " AND policy_id='NUM-02' AND policy_version='num02-v1' AND correct_count=11 AND independent_correct_count=0 AND evidence_summary->>'recognition'='CLIENT_REPORTED_UNVERIFIED'"));
+      assertEquals("MASTERED", service.mastery(student, "skill-num-02").get("level"));
+      assertEquals(1, new TeacherLearningRepository(jdbc).sessions(student, number(c, "SELECT id FROM aitutor.skills WHERE code='NUM-02'")).size());
+      var second = tx.execute(t -> service.startSession(student, "assessment-skill-num-02"));
+      assertEquals("num02-assessment-set-a", second.get("questionSetVersion"));
+      String secondId = String.valueOf(second.get("id"));
+      answerSession(service, tx, c, student, secondId, 2);
+      var secondResult = tx.execute(t -> service.complete(student, secondId));
+      assertEquals(9, secondResult.get("correctCount"));
+      assertEquals("NEARLY_MASTERED", secondResult.get("mastery"));
+      assertEquals(2, number(c, "SELECT count(*) FROM aitutor.assessment_result_snapshots WHERE student_id=" + student));
+    }
+  }
+
+  @Test void num03PracticeAndAssessmentPreserveUnverifiedHandwritingEvidence() throws Exception {
+    String url = database(); flyway(url, "14").migrate();
+    var ds = new DriverManagerDataSource(url, USER, ""); var jdbc = new JdbcTemplate(ds);
+    var repo = new LearningRepository(jdbc, new ObjectMapper()); var curriculum = new CurriculumLearningService(repo);
+    var service = new StudentLearningService(repo, curriculum, new GradingDispatcher(new Num01Grader(), new Num01Evidence()),
+        new Num01MasteryPolicy(), new MasteryPolicyRegistry(List.of(new Num01VersionedMasteryPolicy(new Num01MasteryPolicy()), new Num02VersionedMasteryPolicy(), new Num03VersionedMasteryPolicy())));
+    var tx = new TransactionTemplate(new DataSourceTransactionManager(ds)); var json = new ObjectMapper();
+    try (Connection c = connect(url)) {
+      sql(c, "INSERT INTO aitutor.users(username,role) VALUES ('num03-student','STUDENT'),('num03-other','STUDENT')");
+      long student = number(c, "SELECT id FROM aitutor.users WHERE username='num03-student'");
+      long other = number(c, "SELECT id FROM aitutor.users WHERE username='num03-other'");
+      assertEquals("lesson-num-write", curriculum.lesson("lesson-num-write").get("id"));
+      assertEquals(11, curriculum.practiceExercises("lesson-num-write").size());
+      assertEquals("exercise-n03-write-5", curriculum.practiceExercises("lesson-num-write").get(0).get("id"));
+      assertEquals(11, ((List<?>) curriculum.assessment("lesson-num-write").get("exercises")).size());
+      assertEquals(11, curriculum.practiceExercises("lesson-num-read").size());
+      assertEquals(7, curriculum.practiceExercises("lesson-num-count").size());
+      assertFalse(json.writeValueAsString(curriculum.assessment("lesson-num-write")).contains("answer_key"));
+      var opened = tx.execute(t -> service.openPractice(student, "exercise-n03-write-5", "lesson-num-write", false));
+      @SuppressWarnings("unchecked") var run = (Map<String,Object>) opened.get("run");
+      String runId = String.valueOf(run.get("id"));
+      assertEquals("lesson-num-write", run.get("lessonId"));
+      assertEquals("skill-num-03", run.get("skillId"));
+      assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.nextHint(other, runId)));
+      assertEquals(1, tx.execute(t -> service.nextHint(student, runId)).get("sequenceNumber"));
+      var failure = json.readTree("{\"type\":\"WRITE_NUMBER\",\"recognitionStatus\":\"UNCERTAIN\"}");
+      assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.submitPractice(student, runId, failure)));
+      assertEquals(0, number(c, "SELECT count(*) FROM aitutor.attempts WHERE student_id=" + student + " AND is_correct IS NOT NULL"));
+      var correct = json.readTree("{\"type\":\"WRITE_NUMBER\",\"recognizedValue\":\"5\"}");
+      assertEquals(true, tx.execute(t -> service.submitPractice(student, runId, correct)).get("correct"));
+      assertEquals(List.of("exercise-n03-write-5"), service.completedPractice(student, "lesson-num-write").get("exerciseIds"));
+      assertEquals(0, number(c, "SELECT count(*) FROM aitutor.mastery WHERE student_id=" + student));
+      var session = tx.execute(t -> service.startSession(student, "assessment-skill-num-03"));
+      String sessionId = String.valueOf(session.get("id"));
+      assertEquals(11, session.get("totalCount"));
+      assertEquals(sessionId, tx.execute(t -> service.startSession(student, "assessment-skill-num-03")).get("id"));
+      assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.complete(other, sessionId)));
+      answerSession(service, tx, c, student, sessionId);
+      var result = tx.execute(t -> service.complete(student, sessionId));
+      assertEquals("MASTERED", result.get("mastery")); assertEquals(11, result.get("correctCount"));
+      assertEquals("assessment-skill-num-03", result.get("assessmentId"));
+      assertEquals(result, tx.execute(t -> service.complete(student, sessionId)));
+      assertEquals(1, number(c, "SELECT count(*) FROM aitutor.assessment_result_snapshots WHERE student_id=" + student + " AND policy_id='NUM-03' AND policy_version='num03-v1' AND correct_count=11 AND independent_correct_count=0 AND evidence_summary->>'recognition'='CLIENT_REPORTED_UNVERIFIED'"));
+      assertEquals("MASTERED", service.mastery(student, "skill-num-03").get("level"));
+      assertEquals(1, new TeacherLearningRepository(jdbc).sessions(student, number(c, "SELECT id FROM aitutor.skills WHERE code='NUM-03'")).size());
+      var second = tx.execute(t -> service.startSession(student, "assessment-skill-num-03"));
+      assertEquals("num03-assessment-set-a", second.get("questionSetVersion"));
+      String secondId = String.valueOf(second.get("id")); answerSession(service, tx, c, student, secondId, 2);
+      var secondResult = tx.execute(t -> service.complete(student, secondId));
+      assertEquals(9, secondResult.get("correctCount")); assertEquals("NEARLY_MASTERED", secondResult.get("mastery"));
+    }
+  }
+
   @Test void changedLegacyContentCannotBeSilentlyRegistered() throws Exception {
     String url = database(); flyway(url, null).migrate();
     var ds = new DriverManagerDataSource(url, USER, "");
@@ -387,7 +815,12 @@ class VersionedAssessmentMigrationTest {
   }
 
   private void answerSession(StudentLearningService service, TransactionTemplate tx, Connection c, long student, String sessionId) throws Exception {
+    answerSession(service, tx, c, student, sessionId, 0);
+  }
+
+  private void answerSession(StudentLearningService service, TransactionTemplate tx, Connection c, long student, String sessionId, int wrongAnswers) throws Exception {
     long id = Long.parseLong(sessionId.substring(8)); var json = new ObjectMapper();
+    int answered = 0;
     try (Statement statement = c.createStatement(); ResultSet r = statement.executeQuery("SELECT v.question_data::text,v.answer_key::text FROM aitutor.assessment_session_questions sq JOIN aitutor.exercise_versions v ON v.id=sq.exercise_version_id WHERE sq.session_id=" + id + " ORDER BY sq.order_index")) {
       while (r.next()) {
         var q = json.readTree(r.getString(1)); var key = json.readTree(r.getString(2));
@@ -399,11 +832,47 @@ class VersionedAssessmentMigrationTest {
           case "MULTIPLE_CHOICE" -> answer.put("optionId", key.path("optionId").asText());
           case "TAP_TO_COUNT" -> { answer.put("optionId", key.path("optionId").asText()); answer.set("objectIds", key.path("objectIds")); }
           case "DRAG_DROP" -> { var ids = answer.putArray("itemIds"); for (int i=0;i<key.path("count").asInt();i++) ids.add(q.path("objects").get(i).path("id").asText()); }
+          case "SPEAK_NUMBER" -> answer.put("transcript", String.valueOf(answered < wrongAnswers ? (key.path("value").asInt() + 1) % 11 : key.path("value").asInt()));
+          case "WRITE_NUMBER" -> answer.put("recognizedValue", String.valueOf(answered < wrongAnswers ? (key.path("value").asInt() + 1) % 11 : key.path("value").asInt()));
+          case "FILL_BLANK" -> answer.put("value",key.path("value").asInt());
+          case "ORDERING" -> answer.set("numbers",key.path("numbers"));
+          case "MATCHING" -> answer.set("pairs",key.path("pairs"));
+          case "SORTING" -> answer.set("categoryByObjectId",key.path("categoryByObjectId"));
+          case "PLACE_VALUE" -> { answer.put("tens",key.path("tens").asInt()); answer.put("units",key.path("units").asInt()); }
+          case "OPS_ACTIVITY" -> operationsAnswer(answer,q,key);
           default -> throw new AssertionError("Unexpected NUM-01 type");
         }
         assertEquals(Map.of("saved", true), tx.execute(t -> service.saveDraft(student, attemptId, answer)));
+        answered++;
         assertThrows(IllegalArgumentException.class, () -> tx.execute(t -> service.nextHint(student, attemptId)));
       }
     }
+  }
+
+  private ObjectNode correctAnswer(ObjectMapper json, com.fasterxml.jackson.databind.JsonNode q, com.fasterxml.jackson.databind.JsonNode key) {
+    var answer=json.createObjectNode().put("type",q.path("type").asText());
+    switch(q.path("type").asText()) {
+      case "MULTIPLE_CHOICE" -> answer.put("optionId",key.path("optionId").asText());
+      case "DRAG_DROP" -> { var ids=answer.putArray("itemIds"); for(int i=0;i<key.path("count").asInt();i++) ids.add(q.path("objects").get(i).path("id").asText()); }
+      case "FILL_BLANK" -> answer.put("value",key.path("value").asInt());
+      case "ORDERING" -> answer.set("numbers",key.path("numbers"));
+      case "MATCHING" -> answer.set("pairs",key.path("pairs"));
+      case "SORTING" -> answer.set("categoryByObjectId",key.path("categoryByObjectId"));
+      case "PLACE_VALUE" -> { answer.put("tens",key.path("tens").asInt()); answer.put("units",key.path("units").asInt()); }
+      case "OPS_ACTIVITY" -> operationsAnswer(answer,q,key);
+      case "SPEAK_NUMBER" -> answer.put("transcript",key.path("value").asText());
+      case "WRITE_NUMBER" -> answer.put("recognizedValue",key.path("value").asText());
+      default -> throw new AssertionError("Unsupported test exercise");
+    }
+    return answer;
+  }
+
+  private void operationsAnswer(ObjectNode answer, com.fasterxml.jackson.databind.JsonNode q, com.fasterxml.jackson.databind.JsonNode key) {
+    var config=q.path("operations"); String mode=config.path("mode").asText(); int left=config.path("left").asInt(), right=config.path("right").asInt();
+    var selected=answer.putArray("selectedIds"); if(List.of("ADD_OBJECTS","REMOVE_OBJECTS","GROUP_SPLIT").contains(mode)) for(int i=1;i<=right;i++) selected.add("item-"+i);
+    var cells=answer.putArray("cells"); for(int i=0;i<10;i++) { if("TEN_FRAME".equals(mode) && i<left) cells.add("A"); else if("TEN_FRAME".equals(mode) && i<left+right) cells.add("B"); else cells.addNull(); }
+    int value=key.path("value").asInt(); answer.put("position","NUMBER_LINE".equals(mode) ? value : left); answer.put("jumps","NUMBER_LINE".equals(mode) ? right : 0);
+    if("CHOICE".equals(mode)) for(int i=0;i<q.path("options").size();i++) if(q.path("options").get(i).path("id").asText().equals(key.path("optionId").asText())) value=i;
+    answer.put("value",value);
   }
 }

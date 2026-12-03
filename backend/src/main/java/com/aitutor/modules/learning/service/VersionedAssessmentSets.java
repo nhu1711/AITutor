@@ -36,4 +36,10 @@ final class VersionedAssessmentSets {
     if (sets.isEmpty() || previous < 0) throw new IllegalArgumentException("Bộ câu hỏi không khả dụng.");
     return sets.get(previous % sets.size());
   }
+
+  /** Resolve set A when an explicit selection is unavailable. */
+  static Definition defaultSet(List<Definition> sets) {
+    return sets.stream().filter(item -> "A".equals(item.set().get("set_code"))).findFirst()
+        .orElseThrow(() -> new IllegalStateException("Bộ câu hỏi mặc định chưa được công bố."));
+  }
 }

@@ -1,4 +1,4 @@
-import { BookOpenCheck, ClipboardCheck, Flag } from "lucide-react";
+import { BookOpenCheck, Check, ClipboardCheck, Flag } from "lucide-react";
 import type { ReactNode } from "react";
 
 type SessionMode = "PRACTICE" | "ASSESSMENT";
@@ -11,6 +11,7 @@ export function ExerciseSessionFrame({
   children,
   navigation,
   flaggedQuestionIndexes,
+  completedQuestionIndexes,
   onGoToQuestion,
   onToggleCurrentFlag,
 }: {
@@ -21,6 +22,7 @@ export function ExerciseSessionFrame({
   children: ReactNode;
   navigation: ReactNode;
   flaggedQuestionIndexes: Set<number>;
+  completedQuestionIndexes?: Set<number>;
   onGoToQuestion: (index: number) => void;
   onToggleCurrentFlag: () => void;
 }) {
@@ -49,7 +51,7 @@ export function ExerciseSessionFrame({
           </span>
           <div
             className="exercise-session-progress-bar"
-            aria-label={`Đã hoàn thành ${percent}%`}
+            aria-label={`Vị trí câu hỏi ${percent}%`}
           >
             <i style={{ width: `${percent}%` }} />
           </div>
@@ -66,8 +68,11 @@ export function ExerciseSessionFrame({
             Câu {current} trên {total}
           </strong>
           <span>
-            {practice ? "Cứ từ từ và đếm thật kỹ." : "Hãy tự tin chọn đáp án."}
+            {practice ? "Cứ từ từ và làm thật kỹ." : "Hãy tự tin chọn đáp án."}
           </span>
+          {practice && completedQuestionIndexes ? (
+            <span className="exercise-session-completed-count">Đã làm {completedQuestionIndexes.size}/{total} câu</span>
+          ) : null}
           <div
             className="exercise-session-question-list"
             aria-label="Chuyển đến câu hỏi"
@@ -75,16 +80,18 @@ export function ExerciseSessionFrame({
             {Array.from({ length: total }, (_, index) => {
               const active = index === current - 1;
               const flagged = flaggedQuestionIndexes.has(index);
+              const completed = practice && completedQuestionIndexes?.has(index);
               return (
                 <button
-                  className={`exercise-session-question ${active ? "is-current" : ""} ${flagged ? "is-flagged" : ""}`}
+                  className={`exercise-session-question ${active ? "is-current" : ""} ${flagged ? "is-flagged" : ""} ${completed ? "is-completed" : ""}`}
                   type="button"
                   key={index}
                   onClick={() => onGoToQuestion(index)}
                   aria-current={active ? "step" : undefined}
-                  aria-label={`Câu ${index + 1}${flagged ? ", đã đánh dấu" : ""}`}
+                  aria-label={`Câu ${index + 1}${completed ? ", đã làm" : ""}${flagged ? ", đã đánh dấu" : ""}`}
                 >
                   {index + 1}
+                  {completed ? <Check className="exercise-session-completed-icon" aria-hidden="true" size={12} /> : null}
                   {flagged ? <Flag aria-hidden="true" size={11} /> : null}
                 </button>
               );

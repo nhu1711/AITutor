@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { learningApi } from "../api/learningApi";
+import { lessonSource } from "../api/learningSource";
+import { useAuth } from "../../../app/auth";
+import { getMockLearningStudentId } from "../../../api/mockLearningIdentity";
 
 export const useGrades = () =>
   useQuery({
@@ -56,6 +59,16 @@ export const usePracticeExercises = (lessonId: string) =>
     enabled: Boolean(lessonId),
   });
 
+export const useCompletedPractice = (lessonId: string) => {
+  const { profile } = useAuth();
+  const studentId = profile?.id ?? getMockLearningStudentId() ?? "anonymous";
+  return useQuery({
+    queryKey: ["learning", "completed-practice", studentId, lessonId],
+    queryFn: () => learningApi.getCompletedPractice(lessonId),
+    enabled: Boolean(lessonId),
+  });
+};
+
 export const useAssessment = (lessonId: string) =>
   useQuery({
     queryKey: ["learning", "assessment", lessonId],
@@ -74,6 +87,6 @@ export const useLatestAssessmentResult = (lessonId: string) =>
   useQuery({
     queryKey: ["learning", "latest-assessment-result", lessonId],
     queryFn: () => learningApi.getLatestAssessmentResult(lessonId),
-    enabled: import.meta.env.VITE_API_MODE === "real" && lessonId === "lesson-num-count",
+    enabled: Boolean(lessonId) && lessonSource(lessonId) === "real",
     retry: false,
   });

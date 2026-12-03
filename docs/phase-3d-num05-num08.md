@@ -1,5 +1,7 @@
 # Phase 3D — NUM-05 đến NUM-08
 
+> Cập nhật: NUM-05–08 đã có code tích hợp database và migration V16; xem [tài liệu tích hợp NUM-04–08](phase-num04-num08-database-integration.md). Các mô tả mock bên dưới là trạng thái Phase 3D trước tích hợp.
+
 Catemy có topic `TOP-NUM20` với NUM-05–07; NUM-08 nằm trong topic `TOP-TENS-UNITS` (Chục và đơn vị – Làm quen với số có hai chữ số). NUM-06 có 10 câu đọc thành tiếng với thứ tự không có hai số liền kề; NUM-07 có 8 câu xen kẽ viết tay hai chữ số và nối hình với số. Các lesson còn lại có 8 câu Practice; mỗi lesson có học liệu văn bản/TTS, video `NONE`, bốn Hint tuần tự và hai bộ Assessment.
 
 Các dạng mới `MATCHING` và `SORTING` là dữ liệu-driven; sorting chỉ nộp khi học sinh nhấn **Kiểm tra**. NUM-08 drag-to-zone xác nhận đúng mười que nằm trong vùng `1 chục`. Recognition và handwriting tái dùng adapter Phase 3B; số hai chữ số tiếp tục dùng hai canvas. Assessment không có Hint và vẫn lưu draft/snapshot qua MSW mock store.
@@ -34,3 +36,9 @@ Giao diện nối NUM-07 có hai cột, điểm nối, đường SVG, thao tác 
 - `frontend/src/mocks/handlers.ts`, `learningStore.ts` và `domain/mastery.ts`: API mock, chấm điểm, session và mastery.
 
 Phase này không thêm migration, lưu dữ liệu học vào PostgreSQL hay thay đổi authentication.
+
+## Chuẩn bị tích hợp database
+
+Bộ chấm backend nhận cả `matchingLeftCards` / `matchingRightCards` theo hợp đồng hiển thị của frontend và các trường legacy `leftCards` / `rightCards`. Đáp án nối nằm riêng trong answer key phía server.
+
+Các policy backend `num05-v1`–`num08-v1` là ngưỡng thử nghiệm cho đề đủ năm câu: từ 4/5 là ứng viên MASTERED, 3/5 NEARLY_MASTERED, còn lại DEVELOPING. NUM-05 yêu cầu ít nhất một tương tác kéo đúng; NUM-07 yêu cầu ít nhất hai representation; NUM-08 yêu cầu cả hai điều kiện. Backend xác thực cấu trúc đề trước khi bắt đầu: tổng hợp representation đếm toàn bộ câu, và tương tác kéo không chứng minh trẻ đếm thành tiếng. NUM-06/07 sử dụng nhận diện do client báo, chưa được xác minh.

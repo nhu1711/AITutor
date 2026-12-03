@@ -1,5 +1,7 @@
 # Phase 3C — NUM-04: Sắp thứ tự số trong phạm vi 10
 
+> Cập nhật: NUM-04 đã có code tích hợp database và migration V16; xem [tài liệu tích hợp NUM-04–08](phase-num04-num08-database-integration.md). Các mô tả mock bên dưới là trạng thái Phase 3C trước tích hợp.
+
 ## Phạm vi
 
 NUM-04 thuộc Toán lớp 1 → Các số từ 0 đến 10. Bài học `lesson-num-order` gắn với kỹ năng `skill-num-04`, yêu cầu cần đạt `M1-N01`; kỹ năng tiên quyết là `NUM-02`. Nội dung gồm số đứng trước/sau, số còn thiếu và sắp xếp tăng hoặc giảm trong phạm vi 0–10.
@@ -25,6 +27,8 @@ Vì MSW chạy trong trình duyệt, việc tách grading khỏi React không b�
 ## Kiểm thử và giới hạn
 
 Frontend hiện vượt qua 85 kiểm thử tự động, typecheck, lint và production build. Kiểm thử NUM-04 bao gồm học liệu, tia số, đầu vào, di chuyển thẻ, grading, Hint, hai bộ đề và mastery 4/5. Các nút đổi vị trí dùng được qua sự kiện chuột, chạm và bàn phím theo thiết kế; giao diện chưa được kiểm tra trực quan trên thiết bị thật trong lượt này. Nút mũi tên là cách đổi vị trí được hỗ trợ, chưa triển khai kéo-thả cho dạng này. Build hiện cảnh báo bundle TensorFlow.js lớn.
+
+Backend có policy thử nghiệm `num04-v1`: đủ 5 câu, đúng từ 4 câu và ít nhất 2 representation thì MASTERED; 3 câu đúng là NEARLY_MASTERED. Backend xác thực cấu trúc bộ đề và cấm hint trước khi bắt đầu phiên. Xem tài liệu tích hợp để biết giới hạn và điều kiện triển khai V16.
 
 ## Tệp chính
 

@@ -1,0 +1,21 @@
+# NUM-04–08 database integration
+
+With `VITE_API_MODE=real`, NUM-04–08 use the learning backend for lesson materials, practice, hints, assessment sessions and progress. V16 seeds the existing mock content into PostgreSQL: NUM-04/05/07/08 each have eight practice questions; NUM-06 has ten. Each skill has one published five-question assessment set A. V16 is additive, rejects conflicting skill/lesson/exercise codes, and does not update existing attempts, sessions, exercise versions or mastery records. The `database` profile runs pending Flyway migrations automatically on backend startup.
+
+The user explicitly authorized V16 on the development database. A read-only preflight found no NUM-04–08 skill, lesson or exercise-code conflicts. A custom-format backup was created at `D:\TLCN\aitutor\aitutor-before-v16-20261203-084457.dump` (195602 bytes) and `pg_restore --list` read 412 entries. Flyway validated the applied migrations and applied only V16 on 3 December 2026; read-only verification confirmed one published set and the expected practice/assessment counts for each skill. There were 18 attempts after migration; the pre-migration count was not measured. The backup is outside the Git repository and must not be committed.
+
+Student responses expose question content only. Answer keys remain in `exercise_versions.answer_key`. Matching cards use separate presentation identifiers and sorting mappings are kept server-side. Practice persists submitted attempts and hints; it does not update mastery. Assessment resumes the student's existing session, pins the published question-set and exercise versions, disallows hints, and updates mastery and the immutable result snapshot only upon successful completion. Existing ownership checks and Teacher read paths remain in use.
+
+## Provisional mastery
+
+All five policies require a completed five-question assessment. Four or five correct are eligible for MASTERED; three are NEARLY_MASTERED; fewer are DEVELOPING. NUM-04 also requires at least two representations. NUM-05 requires at least one correct direct interaction. NUM-07 requires at least two representations. NUM-08 requires both a correct direct interaction and at least two representations. If the additional evidence requirement is not met, a score of four or five is NEARLY_MASTERED. Backend validation checks the approved composition and private keys of each published set before starting a session.
+
+These are provisional product rules, not educator-validated measures. Representation counts cover questions presented, not correctness by representation. The fixed compositions mean NUM-04, NUM-07 and NUM-08 cannot reach four correct without correctness across their two question types; this reasoning must be revisited if the composition changes. NUM-05's drag interaction does not establish that a child counted aloud. NUM-06/07 recognition values are client-reported and unverified; snapshots record `CLIENT_REPORTED_UNVERIFIED`, and the UI result warns about recognition uncertainty. Practice and assessment reuse related mock-derived content; this is not independent assessment evidence.
+
+## Rollout and limitations
+
+- Review database backups, existing codes and migration privileges before V16 runs; no previously applied migration is edited.
+- NUM-09–16 were subsequently migrated in V17; see [their integration notes](phase-num09-num16-database-integration.md). Mock-only progress for other skills is held in memory and does not survive reload.
+- The admin can select published, validated sets for NUM-04–08; content editing remains limited to reordering questions in a draft. NUM-01 legacy sets need registration before appearing in the admin list.
+- Teacher/Parent use existing tables and contracts; coordinate the meaning of provisional mastery and unverified recognition before using it in consequential reports.
+- A browser check against a disposable PostgreSQL database submitted and reloaded NUM-04, NUM-05, NUM-07 matching and NUM-08 classification; NUM-07 progress also survived sign-out and sign-in. A full NUM-04 assessment was saved, resumed after reload and completed. NUM-06 loaded, but real microphone recognition was not tested. Real-device handwriting accuracy, accessibility across devices and production deployment remain unverified.
