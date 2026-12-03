@@ -5,6 +5,7 @@ import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
 import com.aitutor.modules.learning.repository.TeacherLearningRepository;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceStudent;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ExerciseChoice;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
@@ -70,6 +71,21 @@ public class TeacherInsightsService {
       return new EvidenceGroup(skill, error, text(row.get("error_name")), number(row.get("occurrences")),
           number(row.get("affected_students")), students);
     }).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<EvidenceOccurrence> evidenceOccurrences(HttpSession session, long classroomId,
+      String skillCode, String errorCode, long studentId) {
+    authorizedTeacher(session, classroomId);
+    if (!repo.studentInClass(classroomId, studentId))
+      throw new AccountAccessDeniedException("Student data is unavailable");
+    return repo.evidenceOccurrences(classroomId, studentId, skillCode, errorCode).stream().map(row ->
+        new EvidenceOccurrence(longValue(row.get("evidence_id")), longValue(row.get("attempt_id")),
+            text(row.get("skill_code")), text(row.get("error_code")), text(row.get("error_name")),
+            (String) row.get("description"), (java.math.BigDecimal) row.get("confidence"),
+            instant(row.get("observed_at")), text(row.get("exercise_code")), text(row.get("exercise_title")),
+            number(row.get("exercise_version")), text(row.get("context")), number(row.get("attempt_number")),
+            instant(row.get("started_at")), instant(row.get("submitted_at")))).toList();
   }
 
   @Transactional

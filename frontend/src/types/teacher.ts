@@ -11,6 +11,7 @@ import type {
   teacherContentSchema,
   teacherCurriculumLessonSchema,
   teacherEvidenceGroupSchema,
+  teacherEvidenceOccurrenceSchema,
   teacherGradeSchema,
   teacherLearningSnapshotSchema,
   teacherRecommendationReviewResultSchema,
@@ -31,6 +32,7 @@ export type AssignmentStudentStatus = Infer<typeof assignmentStudentStatusSchema
 export type TeacherClassProgress = Infer<typeof teacherClassProgressSchema>;
 export type TeacherStudentProgress = TeacherClassProgress["students"][number];
 export type TeacherEvidenceGroup = Infer<typeof teacherEvidenceGroupSchema>;
+export type TeacherEvidenceOccurrence = Infer<typeof teacherEvidenceOccurrenceSchema>;
 export type TeacherRecommendation = Infer<typeof teacherRecommendationSchema>;
 export type TeacherLearningSnapshot = Infer<typeof teacherLearningSnapshotSchema>;
 export type TeacherSkillHistory = Infer<typeof teacherSkillHistorySchema>;

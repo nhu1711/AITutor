@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { teacherApi } from "../api/teacherApi";
-import type { TeacherRecommendation } from "../../../types/teacher";
+import type { TeacherEvidenceGroup, TeacherEvidenceOccurrence, TeacherRecommendation } from "../../../types/teacher";
 import "./teacherAnalytics.css";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Không thể tải dữ liệu.";
@@ -27,6 +27,32 @@ function SkillProfile({ studentId, skillCode }: { studentId: number; skillCode: 
     <span>{value?.practice.length ?? 0} lượt luyện tập · {value?.assessments.length ?? 0} Assessment</span>
     {value?.evidencedErrors.length ? <ul>{value.evidencedErrors.map((error) => <li key={error.code}>{error.name}: {error.count} lần quan sát</li>)}</ul> : <small>Chưa có Error Evidence đủ điều kiện phân loại.</small>}
   </div>;
+}
+
+function EvidenceOccurrenceDetails({ classroomId, group, student }: {
+  classroomId: number;
+  group: TeacherEvidenceGroup;
+  student: TeacherEvidenceGroup["students"][number];
+}) {
+  const [open, setOpen] = useState(false);
+  const occurrences = useQuery({
+    queryKey: ["teacher", "evidence-occurrences", classroomId, group.skillCode, group.errorCode, student.studentId],
+    queryFn: () => teacherApi.evidenceOccurrences(classroomId, group.skillCode, group.errorCode, student.studentId),
+    enabled: open,
+  });
+  return <details className="teacher-evidence-student" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>{student.fullName} · {student.occurrences} lần quan sát từ {student.attemptCount} lượt làm riêng biệt
+      {student.attemptCount < 2 ? " — quan sát đơn lẻ" : " — ngưỡng nhóm tạm thời đạt"}</summary>
+    {open && (occurrences.isLoading ? <p role="status">Đang tải các lần làm…</p>
+      : occurrences.error ? <p role="alert">{errorMessage(occurrences.error)}</p>
+      : !occurrences.data?.length ? <p>Không có occurrence phù hợp trong lớp này.</p>
+      : <ol className="teacher-evidence-occurrences">{occurrences.data.map((item: TeacherEvidenceOccurrence) => <li key={item.evidenceId}>
+        <strong>Attempt #{item.attemptId} · {item.exerciseCode} · v{item.exerciseVersion}</strong>
+        <span>{item.context} · lượt {item.attemptNumber} · {when(item.observedAt)}</span>
+        <small>{item.description || "Không có mô tả phân loại."}{item.confidence === null ? "" : ` · độ tin cậy ghi nhận ${Math.round(item.confidence * 100)}%`}</small>
+        <small>Bắt đầu {when(item.startedAt)} · nộp {when(item.submittedAt)}</small>
+      </li>)}</ol>)}
+  </details>;
 }
 
 function RecommendationCard({ item, onReview, busy }: { item: TeacherRecommendation; onReview: (id: number, body: { decision: "ACCEPTED" | "MODIFIED" | "REJECTED"; exerciseId?: number; title?: string }) => void; busy: boolean }) {
@@ -77,8 +103,8 @@ export function TeacherAnalyticsPage() {
       <section className="card teacher-panel"><h2>Tiến độ lớp</h2>
         {progress.isLoading ? <p>Đang tải…</p> : progress.error ? <p role="alert">{errorMessage(progress.error)}</p> : !progress.data?.students.length ? <p>Lớp chưa có học sinh.</p> : <div className="teacher-progress-table-wrap"><table className="teacher-progress-table"><thead><tr><th>Học sinh</th><th>Mastered</th><th>Đang phát triển</th><th>Đã đánh giá</th><th>Bài hoàn thành</th><th>Assessment đúng</th></tr></thead><tbody>{progress.data.students.map((student) => <tr key={student.studentId}><td><details><summary>{student.fullName}</summary><StudentProfile studentId={student.studentId} /></details></td><td>{student.masteredSkills}</td><td>{student.developingSkills}</td><td>{student.assessedSkills}</td><td>{student.completedWork}/{student.assignedWork}</td><td>{student.assessmentAccuracyPercent === null ? "Chưa có" : `${student.assessmentAccuracyPercent}%`}</td></tr>)}</tbody></table></div>}
       </section>
-      <section className="card teacher-panel"><h2>Nhóm theo Error Evidence</h2><p>Một quan sát trên một lượt làm chỉ là ghi nhận đơn lẻ; không kết luận học sinh có khó khăn lặp lại.</p>
-        {groups.isLoading ? <p>Đang tải…</p> : groups.error ? <p role="alert">{errorMessage(groups.error)}</p> : !groups.data?.length ? <p>Chưa có Error Evidence để nhóm học sinh.</p> : <ul className="teacher-list">{groups.data.map((group) => <li key={`${group.skillCode}-${group.errorCode}`}><span><strong>{group.skillCode} · {group.errorName}</strong><small>{group.occurrences} lần quan sát · {group.affectedStudents} học sinh · {group.students.map((student) => `${student.fullName} (${student.occurrences} quan sát / ${student.attemptCount} lượt làm${student.attemptCount < 2 ? " — quan sát đơn lẻ" : ""})`).join(", ")}</small></span></li>)}</ul>}
+      <section className="card teacher-panel"><h2>Nhóm theo Error Evidence</h2><p>Ngưỡng kỹ thuật tạm thời: cùng Error Type xuất hiện trong ít nhất 2 Attempt khác nhau. Đây chưa phải Business Rule đã được duyệt; một lỗi đơn lẻ không chứng minh khó khăn lặp lại.</p>
+        {groups.isLoading ? <p>Đang tải…</p> : groups.error ? <p role="alert">{errorMessage(groups.error)}</p> : !groups.data?.length ? <p>Chưa có Error Evidence để nhóm học sinh.</p> : <ul className="teacher-list">{groups.data.map((group) => <li key={`${group.skillCode}-${group.errorCode}`}><div><strong>{group.skillCode} · {group.errorName}</strong><small>{group.occurrences} lần quan sát · {group.affectedStudents} học sinh</small><ul className="teacher-evidence-students">{group.students.map((student) => <li key={student.studentId}><EvidenceOccurrenceDetails classroomId={classroomId} group={group} student={student} /></li>)}</ul></div></li>)}</ul>}
       </section>
       <section className="card teacher-panel"><div className="teacher-analytics-heading"><h2>Đề xuất ôn tập có giải thích</h2><button className="button" type="button" disabled={busy} onClick={() => refresh.mutate()}>Cập nhật từ dữ liệu thật</button></div><p>Giáo viên duyệt, chỉnh sửa hoặc từ chối; hệ thống không tự giao bài.</p>
         {recommendations.isLoading ? <p>Đang tải…</p> : recommendations.error ? <p role="alert">{errorMessage(recommendations.error)}</p> : !recommendations.data?.length ? <p>Chưa có đề xuất. Cập nhật để tìm Error Evidence mới.</p> : <div className="teacher-recommendations">{recommendations.data.map((item) => <RecommendationCard key={item.id} item={item} busy={busy} onReview={(id, body) => review.mutate({ id, body })} />)}</div>}

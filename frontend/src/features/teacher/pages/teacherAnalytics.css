@@ -10,6 +10,11 @@
 .teacher-profile-skills { display: grid; gap: .5rem; min-width: min(560px,80vw); padding: .5rem; }
 .teacher-profile-skill { display: grid; gap: .3rem; padding: .65rem; border-radius: 12px; background: #f2fbff; }
 .teacher-profile-skill span, .teacher-profile-skill small { color: var(--muted); }
+.teacher-evidence-students { display: grid; gap: .35rem; margin: .55rem 0 0; padding-left: 1rem; }
+.teacher-evidence-student summary { min-height: 44px; padding: .55rem .2rem; cursor: pointer; font-weight: 700; }
+.teacher-evidence-occurrences { display: grid; gap: .5rem; padding-left: 1.4rem; }
+.teacher-evidence-occurrences li { display: grid; gap: .2rem; padding: .6rem; border-radius: 10px; background: #f2fbff; }
+.teacher-evidence-occurrences span, .teacher-evidence-occurrences small, .teacher-analytics .teacher-list small { color: var(--muted); }
 .teacher-analytics-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; }
 .teacher-analytics-heading h2 { margin: 0; }
 .teacher-recommendations { display: grid; gap: .75rem; }

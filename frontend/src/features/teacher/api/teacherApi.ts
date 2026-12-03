@@ -21,6 +21,7 @@ import {
   teacherContentSchema,
   teacherCurriculumLessonSchema,
   teacherEvidenceGroupSchema,
+  teacherEvidenceOccurrenceSchema,
   teacherGradeSchema,
   teacherLearningSnapshotSchema,
   teacherRecommendationReviewResultSchema,
@@ -56,6 +57,9 @@ export const teacherApi = {
     parsed(`${root}/assessments`, teacherAssignmentSchema, { method: "POST", body: createTeacherAssessmentSchema.parse(body) }),
   classProgress: (id: number) => parsed(`${root}/classes/${id}/progress`, teacherClassProgressSchema),
   evidenceGroups: (id: number) => parsed(`${root}/classes/${id}/evidence-groups`, z.array(teacherEvidenceGroupSchema)),
+  evidenceOccurrences: (classroomId: number, skillCode: string, errorCode: string, studentId: number) =>
+    parsed(`${root}/classes/${classroomId}/evidence-groups/${encodeURIComponent(skillCode)}/${encodeURIComponent(errorCode)}/students/${studentId}/occurrences`,
+      z.array(teacherEvidenceOccurrenceSchema)),
   recommendations: (id: number) => parsed(`${root}/classes/${id}/recommendations`, z.array(teacherRecommendationSchema)),
   refreshRecommendations: (id: number) => parsed(`${root}/classes/${id}/recommendations/refresh`, z.array(teacherRecommendationSchema), { method: "POST" }),
   reviewRecommendation: async (id: number, body: ReviewTeacherRecommendationRequest) =>

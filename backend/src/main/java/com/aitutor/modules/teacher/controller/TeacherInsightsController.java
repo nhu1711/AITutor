@@ -2,6 +2,7 @@ package com.aitutor.modules.teacher.controller;
 
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReview;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReviewResult;
@@ -35,6 +36,13 @@ public class TeacherInsightsController {
   @GetMapping("/classes/{classroomId}/evidence-groups")
   public List<EvidenceGroup> evidenceGroups(@PathVariable long classroomId, HttpSession session) {
     return service.evidenceGroups(session, classroomId);
+  }
+
+  @GetMapping("/classes/{classroomId}/evidence-groups/{skillCode}/{errorCode}/students/{studentId}/occurrences")
+  public List<EvidenceOccurrence> evidenceOccurrences(@PathVariable long classroomId,
+      @PathVariable String skillCode, @PathVariable String errorCode, @PathVariable long studentId,
+      HttpSession session) {
+    return service.evidenceOccurrences(session, classroomId, skillCode, errorCode, studentId);
   }
 
   @PostMapping("/classes/{classroomId}/recommendations/refresh")

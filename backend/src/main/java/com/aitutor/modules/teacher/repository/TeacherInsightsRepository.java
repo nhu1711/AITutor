@@ -69,6 +69,30 @@ public class TeacherInsightsRepository {
         + "group by u.id,u.full_name order by occurrences desc,u.full_name", errorCode, skillCode, classroomId);
   }
 
+  public boolean studentInClass(long classroomId, long studentId) {
+    return !db.queryForList("select 1 from aitutor.classroom_students cs join aitutor.users u on u.id=cs.student_id "
+        + "where cs.classroom_id=? and cs.student_id=? and u.role='STUDENT'", classroomId, studentId).isEmpty();
+  }
+
+  public List<Map<String, Object>> evidenceOccurrences(long classroomId, long studentId,
+      String skillCode, String errorCode) {
+    return db.queryForList("select ee.id evidence_id,a.id attempt_id,sk.code skill_code,et.code error_code,"
+        + "et.name error_name,ee.description,ee.confidence,ee.detected_at observed_at,e.code exercise_code,"
+        + "e.title exercise_title,v.version_number exercise_version,a.context,a.attempt_number,a.started_at,a.submitted_at "
+        + "from aitutor.classroom_students cs join aitutor.users student on student.id=cs.student_id "
+        + "and student.role='STUDENT' join aitutor.attempts a on a.student_id=cs.student_id "
+        + "and a.status='SUBMITTED' join aitutor.error_evidences ee on ee.attempt_id=a.id "
+        + "join aitutor.error_types et on et.id=ee.error_type_id "
+        + "left join aitutor.assessment_sessions x on x.id=a.assessment_session_id "
+        + "left join aitutor.exercise_skills es on es.exercise_id=a.exercise_id and a.context='PRACTICE' "
+        + "join aitutor.skills sk on sk.id=case when a.context='ASSESSMENT' then x.skill_id else es.skill_id end "
+        + "join aitutor.exercises e on e.id=a.exercise_id "
+        + "join aitutor.exercise_versions v on v.id=a.exercise_version_id and v.exercise_id=a.exercise_id "
+        + "where cs.classroom_id=? and cs.student_id=? and sk.code=? and et.code=? "
+        + "and (a.context='PRACTICE' or (a.context='ASSESSMENT' and x.status='COMPLETED')) "
+        + "order by ee.detected_at desc,ee.id desc", classroomId, studentId, skillCode, errorCode);
+  }
+
   public List<Map<String, Object>> recommendationSignals(long classroomId) {
     return db.queryForList("select cs.classroom_id,cs.student_id,u.full_name,s.id skill_id,s.code skill_code,s.name skill_name,"
         + "coalesce(m.mastery_level,'NOT_STARTED') mastery_level,coalesce(ev.evidence_attempt_count,0) evidence_attempt_count,"

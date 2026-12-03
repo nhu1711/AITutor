@@ -23,6 +23,12 @@ public final class TeacherInsightDtos {
   public record EvidenceStudent(long studentId, String fullName, int occurrences,
       int attemptCount, String lastObservedAt) {}
 
+  public record EvidenceOccurrence(
+      long evidenceId, long attemptId, String skillCode, String errorCode, String errorName,
+      String description, java.math.BigDecimal confidence, String observedAt,
+      String exerciseCode, String exerciseTitle, int exerciseVersion, String context,
+      int attemptNumber, String startedAt, String submittedAt) {}
+
   public record ExerciseChoice(long id, String title) {}
 
   public record Recommendation(

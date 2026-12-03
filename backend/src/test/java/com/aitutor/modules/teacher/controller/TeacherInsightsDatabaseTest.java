@@ -322,6 +322,64 @@ class TeacherInsightsDatabaseTest {
         .content(rejectBody)).andExpect(status().isBadRequest());
   }
 
+  @Test
+  void teacherCanDrillDownFromEvidenceToItsAttemptWithoutReceivingAnswerData() throws Exception {
+    String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    long gradeId = db.queryForObject("select min(id) from aitutor.grades", Long.class);
+    long teacherId = db.queryForObject("insert into aitutor.users(username,full_name,role,status,email_verified_at,teacher_approval_status) "
+        + "values(?,?,'TEACHER','ACTIVE',now(),'APPROVED') returning id", Long.class,
+        "teacher-evidence-detail-" + suffix, "Evidence detail teacher");
+    long otherTeacherId = db.queryForObject("insert into aitutor.users(username,full_name,role,status,email_verified_at,teacher_approval_status) "
+        + "values(?,?,'TEACHER','ACTIVE',now(),'APPROVED') returning id", Long.class,
+        "teacher-evidence-other-" + suffix, "Other evidence teacher");
+    long studentId = db.queryForObject("insert into aitutor.users(username,full_name,role,status,grade_id,email_verified_at) "
+        + "values(?,?,'STUDENT','ACTIVE',?,now()) returning id", Long.class,
+        "student-evidence-detail-" + suffix, "Evidence detail student", gradeId);
+    long unlinkedStudentId = db.queryForObject("insert into aitutor.users(username,full_name,role,status,grade_id,email_verified_at) "
+        + "values(?,?,'STUDENT','ACTIVE',?,now()) returning id", Long.class,
+        "student-evidence-unlinked-" + suffix, "Unlinked evidence student", gradeId);
+    long classId = db.queryForObject("insert into aitutor.classrooms(name,class_code,grade_id,teacher_id) "
+        + "values(?,?,?,?) returning id", Long.class, "Evidence detail class", "EVIDENCE-" + suffix,
+        gradeId, teacherId);
+    db.update("insert into aitutor.classroom_students(classroom_id,student_id) values(?,?)", classId, studentId);
+
+    var exercise = db.queryForMap("select e.id exercise_id,e.code exercise_code,e.title exercise_title,"
+        + "v.id version_id,v.version_number,es.skill_id,s.code skill_code "
+        + "from aitutor.exercises e join aitutor.exercise_versions v on v.exercise_id=e.id "
+        + "join aitutor.exercise_skills es on es.exercise_id=e.id join aitutor.skills s on s.id=es.skill_id "
+        + "where s.grade_id=? and s.review_status='APPROVED' and e.status='APPROVED' "
+        + "order by e.id,v.version_number desc limit 1", gradeId);
+    long attemptId = db.queryForObject("insert into aitutor.attempts(student_id,exercise_id,exercise_version_id,"
+        + "context,status,is_correct,answer_data,attempt_number,started_at,submitted_at) "
+        + "values(?,?,?,'PRACTICE','SUBMITTED',false,'{\"studentResponse\":\"private response\"}'::jsonb,2,"
+        + "now()-interval '2 minutes',now()-interval '1 minute') returning id", Long.class,
+        studentId, exercise.get("exercise_id"), exercise.get("version_id"));
+    long evidenceId = db.queryForObject("insert into aitutor.error_evidences(attempt_id,error_type_id,description,confidence) "
+        + "select ?,id,'Observed incomplete object selection',0.9 from aitutor.error_types "
+        + "where code='OBJECT_SELECTION_INCOMPLETE' returning id", Long.class, attemptId);
+
+    String path = "/api/v1/teacher/classes/{classroomId}/evidence-groups/{skillCode}/{errorCode}/students/{studentId}/occurrences";
+    mvc.perform(get(path, classId, exercise.get("skill_code"), "OBJECT_SELECTION_INCOMPLETE", studentId)
+        .session(session(teacherId))).andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].evidenceId").value(evidenceId))
+        .andExpect(jsonPath("$[0].attemptId").value(attemptId))
+        .andExpect(jsonPath("$[0].skillCode").value(exercise.get("skill_code")))
+        .andExpect(jsonPath("$[0].errorCode").value("OBJECT_SELECTION_INCOMPLETE"))
+        .andExpect(jsonPath("$[0].description").value("Observed incomplete object selection"))
+        .andExpect(jsonPath("$[0].exerciseCode").value(exercise.get("exercise_code")))
+        .andExpect(jsonPath("$[0].exerciseVersion").value(exercise.get("version_number")))
+        .andExpect(jsonPath("$[0].context").value("PRACTICE"))
+        .andExpect(jsonPath("$[0].attemptNumber").value(2))
+        .andExpect(jsonPath("$[0].answerData").doesNotExist())
+        .andExpect(jsonPath("$[0].answerKey").doesNotExist());
+    mvc.perform(get(path, classId, exercise.get("skill_code"), "OBJECT_SELECTION_INCOMPLETE", studentId)
+        .session(session(otherTeacherId))).andExpect(status().isForbidden());
+    mvc.perform(get(path, classId, exercise.get("skill_code"), "OBJECT_SELECTION_INCOMPLETE", unlinkedStudentId)
+        .session(session(teacherId))).andExpect(status().isForbidden());
+    mvc.perform(get(path, classId, exercise.get("skill_code"), "OBJECT_SELECTION_INCOMPLETE", studentId))
+        .andExpect(status().isUnauthorized());
+  }
+
   private JsonNode pendingRecommendation(String response, ObjectMapper mapper) throws Exception {
     for (JsonNode recommendation : mapper.readTree(response)) {
       if ("PENDING".equals(recommendation.path("status").asText())) return recommendation;

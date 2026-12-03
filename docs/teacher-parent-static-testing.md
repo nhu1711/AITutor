@@ -15,17 +15,17 @@ Không reset hoặc xóa dữ liệu; database fixtures dùng transaction rollba
 
 | Lệnh / nhóm | Kết quả |
 | --- | --- |
-| `mvn test` với `TEACHER_DB_TEST=true`, `DB_CONNECTION_TEST=true` | 43 test, 0 failure, 0 error, 0 skipped; BUILD SUCCESS |
+| `mvn test` với `TEACHER_DB_TEST=true`, `DB_CONNECTION_TEST=true`, database đích `ai_tutor_num01_test` | 44 test, 0 failure, 0 error, 0 skipped; BUILD SUCCESS |
 | `TeacherCoreDatabaseTest` | 3/3: role/ownership/CSRF; dữ liệu curriculum/content khớp bản ghi PostgreSQL; sửa lớp, chặn rút học sinh khi còn Assignment mở, sau hoàn tất rút được mà Attempt/Assignment history còn nguyên |
 | `AssignmentFlowDatabaseTest` | 2/2: Practice Attempt/HintUsage, hạn bài, người nhận, submit lặp và completion; Assessment tạo bởi Teacher, Session pin Exercise Version kể cả khi có version mới, complete lặp không nhân đôi Attempt/Mastery |
-| `TeacherInsightsDatabaseTest` | 3/3: chỉ số lớp trên fixtures có thật; profile/history Student có Practice, Assessment, HintUsage, Mastery và Error Evidence; quyền Teacher; một Attempt có nhiều Evidence và hai Error Type khác nhau trên hai Attempt không tạo recommendation; cùng Error Type ở hai Attempt riêng tạo recommendation; Accept/Modify/Reject, từ chối không tạo Assignment và xử lý lặp bị chặn |
+| `TeacherInsightsDatabaseTest` | 4/4: lớp/progress và quyền; profile Practice/Assessment/Hint/Mastery/Evidence; recommendation guard + Accept/Modify/Reject; PostgreSQL drill-down Evidence→Attempt/Exercise version/timestamp, chặn Teacher khác và học sinh ngoài lớp, không trả answer data |
 | `ParentDatabaseTest` | 1/1: mã liên kết một lần chỉ lưu hash, Parent chỉ đọc con đã liên kết, Assignment được giới hạn theo Student, số liệu báo cáo và khoảng ngày đúng, Mastery không bị thay đổi, unlink không xóa lịch sử |
 | `npm run lint` | Pass |
 | `npm run typecheck` | Pass |
-| `npm test -- --run` | 34 files, 147 tests pass |
+| `npm test -- --run` | 34 files, 149 tests pass |
 | `npm run build` | Pass; còn cảnh báo vendor chunk khoảng 1.9 MB, không phát sinh lỗi build |
 
-Lần chạy frontend song song trước đó có một test timeout khi nhiều lệnh nặng chạy đồng thời. Full suite cuối được chạy tuần tự và pass 147/147; không phát hiện lỗi ứng dụng từ lần timeout.
+Frontend lint, typecheck, toàn bộ tests và build được chạy tuần tự. Production build pass với cảnh báo vendor chunk hiện có (khoảng 1.9 MB).
 
 ## Kết quả theo UC
 
@@ -37,24 +37,25 @@ Lần chạy frontend song song trước đó có một test timeout khi nhiều
 | UC-13 | DONE cho luồng API hiện tại | Tạo Assessment từ 5 Exercise đã duyệt, giao cho học sinh thuộc lớp; Session lưu bản chụp Exercise Version và Attempt dùng đúng version đã pin. Không sửa Exercise gốc. Builder hiện chỉ xác minh với dữ liệu NUM-01. |
 | UC-14 | DONE cho chỉ số lớp hiện có | Fixture có Mastery, Assessment và Assignment completed; API trả chính xác mastered/assessed/assigned/completed và assessment accuracy. |
 | UC-15 | DONE cho API hồ sơ/lịch sử hiện có | PostgreSQL fixture có Practice, AssessmentSession/Attempt, HintUsage, Mastery và ErrorEvidence; snapshot/history trả số lượng, kết quả, Attempt ID, version và Hint đúng; Teacher không sở hữu lớp bị 403. |
-| UC-16 | PARTIAL | Nhóm Error Evidence trả tần suất, số học sinh bị ảnh hưởng và Student; history trả Attempt ID và loại lỗi tổng hợp; FK của evidence trỏ tới Attempt được kiểm tra. API hiện chưa trả liên kết từng occurrence/error trực tiếp tới Attempt ID cho giao diện drill-down. Ngưỡng phân loại chưa có BR chính thức. |
-| UC-17 | PARTIAL | Regression test PostgreSQL xác nhận nhiều Evidence trên cùng Attempt và hai Error Type khác nhau trên hai Attempt không tạo recommendation. Cùng Error Type trên ít nhất 2 Attempt khác nhau mới qua guard kỹ thuật tạm thời; Mastery `MASTERED` vẫn không sinh đề xuất. Ngưỡng 2 Attempt chưa được nhóm phê duyệt thành Business Rule, nên chức năng gợi ý chưa coi là hoàn tất nghiệp vụ. |
+| UC-16 | DONE cho drill-down theo dữ liệu hiện có | API trả từng Evidence ID gắn Attempt ID, Skill/Error Type, mô tả/độ tin cậy, timestamp, Exercise version và context; UI Teacher tải khi mở Student. PostgreSQL test xác nhận ownership, membership và không trả answer data. Không có lịch sử tương tác ngoài metadata hiện lưu trong schema. |
+| UC-17 | PARTIAL | PostgreSQL test xác nhận một Attempt dù có nhiều Evidence, và hai Error Type khác nhau ở hai Attempt, đều không tạo pattern. Cùng Error Type trên ít nhất hai Attempt riêng mới qua guard; UI hiển thị số bằng chứng và ghi rõ đây là ngưỡng tạm thời. Mastery `MASTERED` vẫn không sinh đề xuất. Nhóm chưa duyệt ngưỡng thành Business Rule. |
 | UC-18 | DONE theo API hiện có | Đã chạy Accept, Modify, Reject; Accept/Modify tạo assignment, Reject trả `assignmentId=null` và không tạo assignment; review lặp bị từ chối. |
 | UC-19 | DONE theo kiểm thử hiện hữu | Giữ luồng phát hành mã từ Student, redeem bởi Parent, lưu hash, không lộ mã gốc trong DB; không thay đổi chức năng. |
 | UC-20 | DONE cho progress/Mastery hiện có | Parent đọc được skill NUM-01 với Mastery, Practice, Hint, Assessment count/kết quả thật; Teacher profile cũng đã có dữ liệu thực. |
 | UC-21 | DONE cho quyền API hiện có | Parent đọc assignment của Student đã liên kết; Parent khác hoặc Parent chưa liên kết bị chặn khỏi hồ sơ. Không có màn hình tra cứu assignment tổng hợp đa trẻ trong phạm vi test. |
-| UC-22 | PARTIAL | Report trong khoảng ngày tính đúng Practice accuracy, Hint, Assessment accuracy, Assignment và trạng thái hoàn thành; truy vấn khoảng rỗng trả số 0/tỷ lệ null; đọc report không sửa Mastery. Schema chỉ lưu Mastery hiện tại, chưa có snapshot theo thời điểm nên không thể dựng Mastery lịch sử cho ngày cũ. |
+| UC-22 | DONE cho report theo khoảng ngày và Mastery hiện tại | PostgreSQL test đối chiếu Practice, Hint, Assessment, Assignment và trạng thái hoàn thành theo khoảng ngày; khoảng rỗng trả số 0/tỷ lệ null; đọc report không sửa Mastery. API/UI ghi rõ Mastery là mức hiện tại khi đọc, không phải giá trị lịch sử. Snapshot chưa được triển khai vì chưa có yêu cầu chính thức. |
 
 ## Giới hạn kiểm thử và nghiệp vụ
 
-- Không chạy browser automation với phiên Teacher/Parent trong lượt này. Các kết quả end-to-end trên PostgreSQL là HTTP MockMvc, không phải thao tác giao diện Chrome; UI/đáp ứng tương tác thực tế vẫn cần người dùng kiểm tra.
+- Không chạy browser automation với phiên Teacher/Parent trong lượt này. UC-16 UI được kiểm tra bằng Vitest với API boundary mock; endpoint và phân quyền được kiểm tra bằng MockMvc trên PostgreSQL thật. Các luồng giao diện khác vẫn chưa được thao tác thủ công trong trình duyệt ở lượt này.
 - Không có BR/FR/NFR đã phê duyệt đầy đủ trong repository. Ghi chú Google Docs chưa được coi là Business Rule chính thức, đặc biệt là quy tắc thu hồi bài đang làm, ngưỡng Error Pattern và lịch sử Mastery. UC-17 dùng guard kỹ thuật tạm thời khi cùng Error Type xuất hiện ở ít nhất 2 Attempt riêng biệt; cần nhóm xác nhận ngưỡng, không dùng như kết luận học lực.
-- Teacher API chưa xuất liên kết từng Error Evidence tới Attempt để giao diện có thể mở chi tiết lỗi theo lần làm. Muốn hoàn thiện UC-16 drill-down cần chốt API contract nhỏ với nhóm.
-- UC-22 chỉ cho xem Mastery hiện tại trong report có lọc ngày; API docs và giao diện nêu rõ đây không phải Mastery tại cuối khoảng ngày. Chưa có historical snapshot.
+- UC-16 không lưu raw answer hay tương tác đầy đủ; drill-down chỉ hiển thị metadata và mô tả/Error Evidence có sẵn, tránh suy đoán nguyên nhân.
+- UC-17 threshold cùng Error Type trên >=2 Attempt là guard tạm thời; nhóm cần xác nhận chính sách trước khi coi recommendation là nghiệp vụ hoàn chỉnh.
+- UC-22 chưa có historical Mastery snapshot. Parent chỉ thấy Mastery hiện tại và không thể truy vấn trạng thái mastery lịch sử; UI/API nói rõ giới hạn.
 - Không kết luận đã tích hợp toàn bộ 59 Skill. Các bài kiểm thử nội dung Assessment tập trung NUM-01; các Skill khác chưa được xác minh đầy đủ trên database.
 
 ## Thay đổi trong lượt này
 
-- Mở rộng `TeacherCoreDatabaseTest`, `TeacherInsightsDatabaseTest`, `AssignmentFlowDatabaseTest` và `ParentDatabaseTest` bằng fixture rollback trên PostgreSQL.
+- Thay đổi lượt này: thêm UC-16 PostgreSQL test cho occurrence→Attempt, version, quyền và lọc answer data; thêm frontend test cho disclosure và API adapter. Các fixture rollback; không thêm migration và không sửa V1–V13.
 - Cập nhật báo cáo kiểm thử này theo kết quả cuối; không thêm migration và không sửa V1–V13.
 - UC-17 regression test bao gồm cùng và khác Error Type giữa các Attempt trên PostgreSQL; Parent UI date-range/Mastery notice có test giao diện. Kết quả bảng trên là lần chạy cuối sau các thay đổi này.

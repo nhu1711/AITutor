@@ -10,6 +10,7 @@ Các API dưới đây dùng prefix `/api/v1`, session cookie của ứng dụng
 | `GET` | `/teacher/students/{studentId}/learning` | Hồ sơ tiến độ theo kỹ năng đã có từ learning-data module |
 | `GET` | `/teacher/students/{studentId}/skills/{skillCode}/history` | Lịch sử Practice, Assessment, Hint và Error Evidence |
 | `GET` | `/teacher/classes/{classroomId}/evidence-groups` | Tổng hợp Error Evidence theo kỹ năng/lỗi, kèm số lần quan sát và số Attempt riêng biệt mỗi học sinh |
+| `GET` | `/teacher/classes/{classroomId}/evidence-groups/{skillCode}/{errorCode}/students/{studentId}/occurrences` | Drill-down từng occurrence tới Attempt thuộc học sinh trong lớp |
 | `POST` | `/teacher/classes/{classroomId}/recommendations/refresh` | Tạo/làm mới đề xuất ôn tập dựa trên Error Evidence |
 | `GET` | `/teacher/classes/{classroomId}/recommendations` | Danh sách đề xuất trong lớp |
 | `POST` | `/teacher/recommendations/{recommendationId}/review` | Giáo viên duyệt, đổi bài được duyệt, hoặc từ chối |
@@ -30,7 +31,9 @@ Ví dụ review:
 
 Chỉ `TEACHER` đã xác thực, email đã xác minh, trạng thái được duyệt và sở hữu lớp mới đọc được dữ liệu. Recommendation hiện dùng `evidenceAttemptCount` cho cùng một Error Type, là số Attempt khác nhau ghi nhận loại lỗi đó. Guard tạm thời yêu cầu ít nhất 2 Attempt khác nhau có cùng Error Type, Mastery chưa là `MASTERED`, và có Exercise được duyệt thuộc Skill đó. Đây là ngưỡng kỹ thuật phòng tránh kết luận từ một lỗi đơn lẻ hoặc hai lỗi khác loại; nhóm chưa phê duyệt nó thành Business Rule. Nó không phải chẩn đoán về khó khăn hoặc năng lực học sinh. Nội dung giải thích nêu dữ liệu đã ghi. Đề xuất không tự giao bài. Khi duyệt/sửa, hệ thống dùng Teacher assignment service để tạo Practice assignment cho đúng học sinh/lớp và chỉ chọn Exercise đã duyệt cùng Skill. Quyết định và assignment ID được lưu trên hàng `recommendations`.
 
-UC-16 hiện **PARTIAL**: `evidence-groups` trả tổng hợp theo lỗi, với số occurrence và `attemptCount` riêng biệt cho từng học sinh. API chưa trả ánh xạ từng occurrence cụ thể sang `attemptId`, nên giao diện chưa drill-down trực tiếp từ một Error Evidence tới lần làm tương ứng. `skill history` có danh sách Attempt và tổng hợp loại lỗi, nhưng hai dữ liệu đó chưa được nối theo từng Evidence.
+UC-16: mở rộng một nhóm tại `/teacher/analytics` để xem từng occurrence cùng `evidenceId`, `attemptId`, loại Skill/lỗi, mô tả và độ tin cậy đã ghi, thời điểm phát hiện, Exercise/version, context, số lượt làm, thời điểm bắt đầu và nộp. API chỉ trả attempt đã nộp và Assessment đã hoàn tất. Teacher phải sở hữu lớp và Student vẫn phải là thành viên lớp đó; request cho lớp/học sinh ngoài phạm vi bị từ chối. Response không chứa `answer_data`, `answer_key`, hay answer/grading rule. Số lần và số Attempt riêng biệt vẫn được lấy từ `evidence-groups`.
+
+UC-17 dùng ngưỡng kỹ thuật tạm thời: chỉ tạo đề xuất lặp lại khi cùng Error Type có Evidence trên ít nhất hai Attempt khác nhau, chưa MASTERED và còn Exercise được duyệt cùng Skill. UI phân biệt quan sát đơn lẻ với số Attempt và ghi rõ ngưỡng này chưa được phê duyệt thành Business Rule. Đây là gợi ý có căn cứ, không phải kết luận về năng lực hay nguyên nhân lỗi.
 
 ## Parent
 
@@ -44,7 +47,7 @@ UC-16 hiện **PARTIAL**: `evidence-groups` trả tổng hợp theo lỗi, với
 | `GET` | `/parent/children/{studentId}/activities?from=YYYY-MM-DD&to=YYYY-MM-DD` | Practice và Assessment đã hoàn tất |
 | `GET` | `/parent/children/{studentId}/report?from=YYYY-MM-DD&to=YYYY-MM-DD` | Tổng hợp đúng, Hint, Assessment và bài giao |
 
-Nếu bỏ `from`/`to`, API dùng 30 ngày gần nhất theo UTC. Khoảng thời gian tối đa 365 ngày. Tỷ lệ không có dữ liệu trả `null`, không bị biến thành 0%. Các số liệu hoạt động được lọc theo khoảng ngày; Mastery trả về là mức hiện tại tại thời điểm đọc API. Schema chưa lưu snapshot Mastery theo từng thời điểm, vì vậy không được hiểu Mastery đó là mức tại ngày cuối của khoảng lọc. Parent UI cũng hiển thị lưu ý này. UC-22 còn **PARTIAL** cho tới khi có dữ liệu snapshot nếu nghiệp vụ yêu cầu xem Mastery lịch sử. Parent phải có role `PARENT`, trạng thái active và email đã xác minh. Backend kiểm tra bảng `parent_student_links` trước mọi lần đọc/xóa hồ sơ học sinh. Mã gốc không được lưu; database chỉ lưu SHA-256. Parent chỉ thấy lịch sử học tập và Assignment, không thấy answer key hoặc Recommendation đang chờ Teacher duyệt.
+Nếu bỏ `from`/`to`, API dùng 30 ngày gần nhất theo UTC. Khoảng thời gian tối đa 365 ngày. Tỷ lệ không có dữ liệu trả `null`, không bị biến thành 0%. Số Practice, Hint, Assessment và Assignment trong report được lọc theo khoảng ngày; kiểm thử PostgreSQL đối chiếu các chỉ số với fixture và xác nhận thao tác đọc không làm thay đổi Mastery. Mastery trả về là **mức hiện tại tại thời điểm đọc API**, không phải mức ở ngày cuối khoảng lọc. UI cũng hiển thị lưu ý này. Schema không lưu snapshot lịch sử; chưa xây tính năng đó khi chưa có yêu cầu nghiệp vụ chính thức. Parent phải có role `PARENT`, trạng thái active và email đã xác minh. Backend kiểm tra bảng `parent_student_links` trước mọi lần đọc/xóa hồ sơ học sinh. Mã gốc không được lưu; database chỉ lưu SHA-256. Parent chỉ thấy lịch sử học tập và Assignment, không thấy answer key hoặc Recommendation đang chờ Teacher duyệt.
 
 ## Luồng liên kết
 
