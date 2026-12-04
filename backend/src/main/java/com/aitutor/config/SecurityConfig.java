@@ -64,8 +64,7 @@ public class SecurityConfig {
                         "/api/v1/teacher/**",
                         "/api/v1/parent/**",
                         "/api/v1/auth/**",
-                        "/api/v1/admin/auth/**",
-                        "/api/v1/admin/assessment-sets/**")
+                        "/api/v1/admin/**")
                     .permitAll()
                     .anyRequest()
                     .denyAll())

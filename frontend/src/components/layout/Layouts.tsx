@@ -10,11 +10,12 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { authApi } from "../../features/auth/api/authApi";
 import { StudentAvatarMenu } from "./StudentAvatarMenu";
 import { useQueryClient } from "@tanstack/react-query";
+import "./teacherLayout.css";
 function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
   const teacher = kind === "Không gian giáo viên";
   const parent = kind === "Không gian phụ huynh";
@@ -166,9 +167,115 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
 export const StudentLayout = ({ children }: PropsWithChildren) => (
   <Shell kind="Không gian học sinh">{children}</Shell>
 );
-export const TeacherLayout = ({ children }: PropsWithChildren) => (
-  <Shell kind="Không gian giáo viên">{children}</Shell>
-);
+export function TeacherLayout({ children }: PropsWithChildren) {
+  const { profile, setRole } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  async function logout() {
+    if (import.meta.env.VITE_API_MODE === "real") {
+      await authApi.logout();
+    }
+    queryClient.removeQueries({ queryKey: ["student-profile"] });
+    queryClient.removeQueries({ queryKey: ["teacher"] });
+    setRole(null);
+    navigate("/login");
+  }
+
+  const displayName = profile?.username || profile?.email || "Giáo viên";
+
+  return (
+    <div className="teacher-shell">
+      <header className="teacher-mobile-bar">
+        <Link className="teacher-brand" to="/teacher">
+          <img className="teacher-brand-logo" src="/images/catemy-logov2.png" alt="Catemy" />
+          <span className="teacher-role-badge">Giáo viên</span>
+        </Link>
+        <button
+          type="button"
+          className="teacher-menu-toggle"
+          aria-label={sidebarOpen ? "Đóng menu" : "Mở menu"}
+          aria-expanded={sidebarOpen}
+          onClick={() => setSidebarOpen((open) => !open)}
+        >
+          {sidebarOpen ? <X aria-hidden="true" size={20} /> : <Menu aria-hidden="true" size={20} />}
+        </button>
+      </header>
+
+      {sidebarOpen && (
+        <div
+          className="teacher-sidebar-backdrop"
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <aside className={`teacher-sidebar ${sidebarOpen ? "is-open" : ""}`}>
+        <div className="teacher-sidebar-top">
+          <Link className="teacher-brand" to="/teacher" onClick={() => setSidebarOpen(false)}>
+            <img className="teacher-brand-logo" src="/images/catemy-logov2.png" alt="Catemy" />
+            <span className="teacher-role-badge">Giáo viên</span>
+          </Link>
+          <button
+            type="button"
+            className="teacher-sidebar-close"
+            aria-label="Đóng thanh điều hướng"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X aria-hidden="true" size={18} />
+          </button>
+        </div>
+
+        <nav className="teacher-sidebar-nav" aria-label="Điều hướng giáo viên">
+          <p className="teacher-nav-group-label">Giảng dạy</p>
+          <NavLink
+            end
+            to="/teacher"
+            className={({ isActive }) => `teacher-nav-link ${isActive ? "is-active" : ""}`}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Home aria-hidden="true" size={18} />
+            <span>Lớp học</span>
+          </NavLink>
+          <NavLink
+            to="/teacher/analytics"
+            className={({ isActive }) => `teacher-nav-link ${isActive ? "is-active" : ""}`}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <BookOpen aria-hidden="true" size={18} />
+            <span>Tiến độ</span>
+          </NavLink>
+
+          <p className="teacher-nav-group-label">Tài khoản</p>
+          <NavLink
+            to="/change-password"
+            className={({ isActive }) => `teacher-nav-link ${isActive ? "is-active" : ""}`}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <KeyRound aria-hidden="true" size={18} />
+            <span>Đổi mật khẩu</span>
+          </NavLink>
+        </nav>
+
+        <div className="teacher-sidebar-footer">
+          <div className="teacher-account-card">
+            <small>Không gian giáo viên</small>
+            <strong title={displayName}>{displayName}</strong>
+          </div>
+          <button type="button" className="teacher-sidebar-logout" onClick={logout}>
+            <LogOut aria-hidden="true" size={17} />
+            <span>Đăng xuất</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="teacher-main">
+        <div className="learning-shell-content">{children}</div>
+      </main>
+    </div>
+  );
+}
 export const ParentLayout = ({ children }: PropsWithChildren) => (
   <Shell kind="Không gian phụ huynh">{children}</Shell>
 );

@@ -1,0 +1,175 @@
+import { createContext, useContext, useEffect, useState, type PropsWithChildren } from "react";
+import {
+  AlertTriangle,
+  ClipboardCheck,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  Users,
+  X,
+} from "lucide-react";
+import { NavLink, useNavigate } from "react-router-dom";
+import { adminAuthApi } from "../api/adminAuthApi";
+import "../pages/admin.css";
+
+export type AdminSession = {
+  id: number;
+  email: string;
+  role: "ADMIN";
+};
+
+const AdminSessionContext = createContext<AdminSession | null>(null);
+
+export function useAdminSession() {
+  return useContext(AdminSessionContext);
+}
+
+export function AdminLayout({ children }: PropsWithChildren) {
+  const navigate = useNavigate();
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    adminAuthApi
+      .me()
+      .then((me) => {
+        if (active) setSession(me);
+      })
+      .catch(() => {
+        if (active) navigate("/admin/login", { replace: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+
+  async function logout() {
+    await adminAuthApi.logout();
+    navigate("/admin/login", { replace: true });
+  }
+
+  if (!session) {
+    return (
+      <main className="auth-session-loading">
+        Đang kiểm tra phiên quản trị…
+      </main>
+    );
+  }
+
+  return (
+    <AdminSessionContext.Provider value={session}>
+      <div className="admin-shell">
+        <header className="admin-mobile-bar">
+          <div className="admin-brand">
+            <img
+              className="admin-brand-logo"
+              src="/images/catemy-logov2.png"
+              alt="Catemy Quản trị"
+            />
+            <span className="admin-mfa-badge">
+              <ShieldCheck aria-hidden="true" size={14} />
+              MFA
+            </span>
+          </div>
+          <button
+            type="button"
+            className="admin-menu-toggle"
+            aria-label={sidebarOpen ? "Đóng menu quản trị" : "Mở menu quản trị"}
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            {sidebarOpen ? <X aria-hidden="true" size={20} /> : <Menu aria-hidden="true" size={20} />}
+          </button>
+        </header>
+
+        {sidebarOpen && (
+          <div
+            className="admin-sidebar-backdrop"
+            aria-hidden="true"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
+        <aside className={`admin-sidebar ${sidebarOpen ? "is-open" : ""}`}>
+          <div className="admin-sidebar-top">
+            <div className="admin-brand">
+              <img
+                className="admin-brand-logo"
+                src="/images/catemy-logov2.png"
+                alt="Catemy Quản trị"
+              />
+              <span className="admin-mfa-badge">
+                <ShieldCheck aria-hidden="true" size={14} />
+                Quản trị · MFA
+              </span>
+            </div>
+            <button
+              type="button"
+              className="admin-sidebar-close"
+              aria-label="Đóng thanh điều hướng"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <X aria-hidden="true" size={18} />
+            </button>
+          </div>
+
+          <nav aria-label="Điều hướng quản trị" className="admin-sidebar-nav">
+            <p className="admin-nav-group-label">Hệ thống</p>
+            <NavLink
+              end
+              to="/admin"
+              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <LayoutDashboard aria-hidden="true" size={18} />
+              <span>Tổng quan</span>
+            </NavLink>
+            <NavLink
+              to="/admin/users"
+              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <Users aria-hidden="true" size={18} />
+              <span>Tài khoản & Phân quyền</span>
+            </NavLink>
+
+            <p className="admin-nav-group-label">Nội dung & Chẩn đoán</p>
+            <NavLink
+              to="/admin/errors"
+              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <AlertTriangle aria-hidden="true" size={18} />
+              <span>Danh mục lỗi</span>
+            </NavLink>
+            <NavLink
+              to="/admin/assessment-sets"
+              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <ClipboardCheck aria-hidden="true" size={18} />
+              <span>Bộ đề đánh giá</span>
+            </NavLink>
+          </nav>
+
+          <div className="admin-sidebar-footer">
+            <div className="admin-account-card">
+              <small>Đang đăng nhập</small>
+              <strong title={session.email}>{session.email}</strong>
+            </div>
+            <button type="button" className="admin-logout-btn" onClick={logout}>
+              <LogOut aria-hidden="true" size={17} />
+              <span>Đăng xuất</span>
+            </button>
+          </div>
+        </aside>
+
+        <div className="admin-main">
+          <main className="admin-content">{children}</main>
+        </div>
+      </div>
+    </AdminSessionContext.Provider>
+  );
+}

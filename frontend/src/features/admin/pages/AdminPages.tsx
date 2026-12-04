@@ -6,6 +6,7 @@ import { Input } from "../../../components/ui/Input";
 import { AuthPageLayout } from "../../auth/components/AuthPageLayout";
 import { adminAuthApi } from "../api/adminAuthApi";
 import { AdminAssessmentSets } from "../components/AdminAssessmentSets";
+import { AdminLayout } from "../components/AdminLayout";
 
 function errorMessage(error: unknown) {
   return error instanceof Error
@@ -244,36 +245,41 @@ export function AdminRecoveryPage() {
 }
 
 export function AdminDashboardPage() {
-  const navigate = useNavigate();
-  const [authorized, setAuthorized] = useState(false);
-
-  useEffect(() => {
-    adminAuthApi
-      .me()
-      .then(() => setAuthorized(true))
-      .catch(() => navigate("/admin/login", { replace: true }));
-  }, [navigate]);
-
-  if (!authorized)
-    return (
-      <main className="auth-session-loading">
-        Checking administrator session...
-      </main>
-    );
-
   return (
-    <main className="shell">
-      <h1>Quản trị AI Tutor</h1>
-      <p>Phiên quản trị đã được xác thực bằng MFA.</p>
-      <AdminAssessmentSets />
-      <Button
-        onClick={async () => {
-          await adminAuthApi.logout();
-          navigate("/admin/login");
-        }}
-      >
-        Đăng xuất
-      </Button>
-    </main>
+    <AdminLayout>
+      <section className="admin-hero">
+        <div>
+          <h1>Quản trị AI Tutor</h1>
+          <p>Phiên quản trị đã được xác thực bằng MFA. Chọn phân hệ cần quản lý bên dưới.</p>
+        </div>
+      </section>
+      <section className="admin-overview-grid" aria-label="Các phân hệ quản trị">
+        <Link className="admin-overview-card" to="/admin/users">
+          <h2>Tài khoản & Phân quyền</h2>
+          <p>Duyệt giáo viên chờ phê duyệt, phân vai trò và khóa/mở khóa tài khoản.</p>
+        </Link>
+        <Link className="admin-overview-card" to="/admin/errors">
+          <h2>Danh mục lỗi & Ánh xạ kỹ năng</h2>
+          <p>Quản lý danh mục lỗi quan sát được và ánh xạ với từng kỹ năng chương trình.</p>
+        </Link>
+        <Link className="admin-overview-card" to="/admin/assessment-sets">
+          <h2>Quản lý bộ đề đánh giá</h2>
+          <p>Xem câu hỏi, nhân bản nháp, sắp xếp thứ tự, công bố và chọn bộ đề đang áp dụng.</p>
+        </Link>
+      </section>
+      <section className="admin-panel">
+        <AdminAssessmentSets />
+      </section>
+    </AdminLayout>
+  );
+}
+
+export function AdminAssessmentSetsPage() {
+  return (
+    <AdminLayout>
+      <section className="admin-panel">
+        <AdminAssessmentSets />
+      </section>
+    </AdminLayout>
   );
 }

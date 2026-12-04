@@ -28,7 +28,7 @@ export function AdminAssessmentSets() {
   return <section className="admin-sets" aria-labelledby="admin-sets-title">
     <h2 id="admin-sets-title">Quản lý bộ đề</h2>
     <p>Mỗi bài kiểm tra dùng một bộ đang chọn. Những bài đang làm dở vẫn giữ bộ đề ban đầu.</p>
-    <p>Hiển thị bộ đề đã đăng ký cho NUM-01–08. Sao chép bộ đã công bố để tạo bản nháp và sắp xếp câu hỏi.</p>
+    <p>Hiển thị bộ đề đã đăng ký cho NUM-01–16 và OPS-01–09. Sao chép bộ đã công bố để tạo bản nháp và sắp xếp câu hỏi.</p>
     {notice && <p role="status">{notice}</p>}
     {sets.isLoading && <p>Đang tải bộ đề…</p>}
     {sets.isError && <p role="alert">Không tải được bộ đề. Kiểm tra kết nối backend và migration.</p>}

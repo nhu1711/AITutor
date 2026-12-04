@@ -11,12 +11,15 @@ import {
   OAuthErrorPage,
 } from "../features/auth/pages/OAuthPages";
 import {
+  AdminAssessmentSetsPage,
   AdminDashboardPage,
   AdminLoginPage,
   AdminMfaSetupPage,
   AdminMfaVerifyPage,
   AdminRecoveryPage,
 } from "../features/admin/pages/AdminPages";
+import { AdminUsersPage } from "../features/admin/pages/AdminUsersPage";
+import { AdminErrorTypesPage } from "../features/admin/pages/AdminErrorTypesPage";
 import {
   RegisterPage,
   VerifyEmailPage,
@@ -75,6 +78,9 @@ export function AppRoutes() {
       <Route path="/admin/mfa/verify" element={<AdminMfaVerifyPage />} />
       <Route path="/admin/recovery" element={<AdminRecoveryPage />} />
       <Route path="/admin" element={<AdminDashboardPage />} />
+      <Route path="/admin/users" element={<AdminUsersPage />} />
+      <Route path="/admin/errors" element={<AdminErrorTypesPage />} />
+      <Route path="/admin/assessment-sets" element={<AdminAssessmentSetsPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
