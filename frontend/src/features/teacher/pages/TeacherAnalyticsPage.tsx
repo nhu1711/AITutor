@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../../../app/auth";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { teacherApi } from "../api/teacherApi";
 import type { TeacherEvidenceGroup, TeacherEvidenceOccurrence, TeacherRecommendation } from "../../../types/teacher";
@@ -76,14 +77,21 @@ function RecommendationCard({ item, onReview, busy }: { item: TeacherRecommendat
 }
 
 export function TeacherAnalyticsPage() {
+  const { profile } = useAuth();
+  const pendingApproval =
+    Boolean(profile?.teacherApprovalStatus) && profile?.teacherApprovalStatus !== "APPROVED";
   const cache = useQueryClient();
   const [classroomId, setClassroomId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
-  const classes = useQuery({ queryKey: ["teacher", "classes"], queryFn: teacherApi.classes });
+  const classes = useQuery({
+    queryKey: ["teacher", "classes"],
+    queryFn: teacherApi.classes,
+    enabled: !pendingApproval,
+  });
   useEffect(() => { if (classroomId === null && classes.data?.length) setClassroomId(classes.data[0].id); }, [classroomId, classes.data]);
-  const progress = useQuery({ queryKey: ["teacher", "class-progress", classroomId], queryFn: () => teacherApi.classProgress(classroomId ?? 0), enabled: classroomId !== null });
-  const groups = useQuery({ queryKey: ["teacher", "evidence-groups", classroomId], queryFn: () => teacherApi.evidenceGroups(classroomId ?? 0), enabled: classroomId !== null });
-  const recommendations = useQuery({ queryKey: ["teacher", "recommendations", classroomId], queryFn: () => teacherApi.recommendations(classroomId ?? 0), enabled: classroomId !== null });
+  const progress = useQuery({ queryKey: ["teacher", "class-progress", classroomId], queryFn: () => teacherApi.classProgress(classroomId ?? 0), enabled: !pendingApproval && classroomId !== null });
+  const groups = useQuery({ queryKey: ["teacher", "evidence-groups", classroomId], queryFn: () => teacherApi.evidenceGroups(classroomId ?? 0), enabled: !pendingApproval && classroomId !== null });
+  const recommendations = useQuery({ queryKey: ["teacher", "recommendations", classroomId], queryFn: () => teacherApi.recommendations(classroomId ?? 0), enabled: !pendingApproval && classroomId !== null });
   const refresh = useMutation({ mutationFn: () => teacherApi.refreshRecommendations(classroomId ?? 0), onSuccess: async () => {
     setNotice("Đã cập nhật đề xuất theo Error Evidence đã lưu."); await cache.invalidateQueries({ queryKey: ["teacher", "recommendations", classroomId] });
   }, onError: (error) => setNotice(errorMessage(error)) });
@@ -95,7 +103,15 @@ export function TeacherAnalyticsPage() {
 
   return <TeacherLayout><div className="teacher-analytics">
     <header><h1>Tiến độ và cá nhân hóa</h1><p>Chỉ dùng Attempt, Assessment, Mastery và Error Evidence đã được ghi nhận.</p></header>
+    {pendingApproval ? (
+      <section className="card teacher-panel" role="alert">
+        <h2>Tài khoản giáo viên đang chờ phê duyệt</h2>
+        <p>Quản trị viên cần duyệt tài khoản giáo viên trước khi bạn có thể xem tiến độ lớp và đề xuất học tập.</p>
+      </section>
+    ) : <>
     {notice && <p role="status" className="teacher-notice">{notice}</p>}
+    {classes.isLoading && <p>Đang tải danh sách lớp…</p>}
+    {classes.error && <p role="alert">{errorMessage(classes.error)}</p>}
     <section className="card teacher-panel"><label>Chọn lớp<select value={classroomId ?? ""} onChange={(event) => setClassroomId(Number(event.target.value))}>
       {!classes.data?.length && <option value="">Chưa có lớp</option>}{classes.data?.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
     </select></label></section>
@@ -109,6 +125,7 @@ export function TeacherAnalyticsPage() {
       <section className="card teacher-panel"><div className="teacher-analytics-heading"><h2>Đề xuất ôn tập có giải thích</h2><button className="button" type="button" disabled={busy} onClick={() => refresh.mutate()}>Cập nhật từ dữ liệu thật</button></div><p>Giáo viên duyệt, chỉnh sửa hoặc từ chối; hệ thống không tự giao bài.</p>
         {recommendations.isLoading ? <p>Đang tải…</p> : recommendations.error ? <p role="alert">{errorMessage(recommendations.error)}</p> : !recommendations.data?.length ? <p>Chưa có đề xuất. Cập nhật để tìm Error Evidence mới.</p> : <div className="teacher-recommendations">{recommendations.data.map((item) => <RecommendationCard key={item.id} item={item} busy={busy} onReview={(id, body) => review.mutate({ id, body })} />)}</div>}
       </section>
+    </>}
     </>}
   </div></TeacherLayout>;
 }

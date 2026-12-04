@@ -58,6 +58,18 @@ public class CurriculumLearningService {
   static AddedSkill addedSkill(String lesson) {
     return ADDED_SKILLS.stream().filter(s -> s.publicLesson().equals(lesson)).findFirst().orElse(null);
   }
+
+  public String publicLessonIdForCode(String lessonCode) {
+    if (lessonCode == null) return null;
+    if (NUM01_LESSON_CODE.equals(lessonCode)) return NUM01_LESSON_ID;
+    if (NUM02_LESSON_CODE.equals(lessonCode)) return NUM02_LESSON_ID;
+    if (NUM03_LESSON_CODE.equals(lessonCode)) return NUM03_LESSON_ID;
+    return ADDED_SKILLS.stream()
+        .filter(skill -> skill.lessonCode().equals(lessonCode))
+        .map(AddedSkill::publicLesson)
+        .findFirst()
+        .orElse(null);
+  }
   private final LearningRepository repo;
 
   public CurriculumLearningService(LearningRepository repo) {

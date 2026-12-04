@@ -674,7 +674,9 @@ public class StudentLearningService {
     }
     var evidence = new MasteryEvidenceSummary(attempts.size(), attempts.size(), correct, correctDirect, representations.size());
     String skillCode = String.valueOf(repo.one(Sql.SKILL_CODE_BY_ID, session.get("skill_id")).get("code"));
-    String version = session.get("policy_version") == null ? NUM01_POLICY_VERSION : String.valueOf(session.get("policy_version"));
+    String version = session.get("policy_version") == null
+        ? MasteryPolicyRegistry.defaultVersionForSkill(skillCode)
+        : String.valueOf(session.get("policy_version"));
     var evaluation = policies.evaluate(skillCode, version, evidence);
     String level = evaluation.level();
     if (session.get("question_set_id") == null) repo.update(Sql.COMPLETE_SESSION, correct, sessionId);

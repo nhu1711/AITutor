@@ -220,6 +220,8 @@ public class TeacherCoreService {
       if (!repo.supportedAssessmentExercise(exerciseId, gradeId))
         throw new IllegalArgumentException("Câu hỏi chưa được duyệt hoặc chưa được hỗ trợ.");
     }
+    if (repo.distinctSkillCount(request.exerciseIds()) != 1)
+      throw new IllegalArgumentException("5 câu hỏi của bài đánh giá phải thuộc cùng một kỹ năng.");
     String code = "assessment-teacher-" + UUID.randomUUID().toString().replace("-", "");
     long assessmentId = repo.createAssessment(teacherId, request.title().trim(),
         request.description(), code, request.availableFrom(), request.dueAt());

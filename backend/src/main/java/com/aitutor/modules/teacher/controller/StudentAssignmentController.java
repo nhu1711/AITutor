@@ -35,6 +35,12 @@ public class StudentAssignmentController {
     return learning.detail(session, assignmentId);
   }
 
+  @GetMapping("/{assignmentId}/exercises")
+  public List<Map<String, Object>> practiceExercises(@PathVariable long assignmentId,
+      HttpSession session) {
+    return learning.practiceExercises(session, assignmentId);
+  }
+
   @PostMapping("/{assignmentId}/practice/exercises/{exerciseId}/runs")
   public Map<String, Object> openPractice(@PathVariable long assignmentId,
       @PathVariable String exerciseId, HttpSession session) {

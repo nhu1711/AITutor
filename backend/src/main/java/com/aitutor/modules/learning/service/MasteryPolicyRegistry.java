@@ -17,6 +17,15 @@ public class MasteryPolicyRegistry {
         throw new IllegalStateException("Duplicate mastery policy");
     this.policies = Map.copyOf(entries);
   }
+  public static String defaultVersionForSkill(String skillCode) {
+    if (skillCode == null || skillCode.isBlank()) return "";
+    return skillCode.toLowerCase(java.util.Locale.ROOT).replace("-", "") + "-v1";
+  }
+
+  public boolean supports(String skill, String version) {
+    return policies.containsKey(new Key(skill, version));
+  }
+
   public Evaluation evaluate(String skill, String version, MasteryEvidenceSummary evidence) {
     var policy = policies.get(new Key(skill, version));
     if (policy == null) throw new IllegalStateException("Chính sách kiểm tra chưa được hỗ trợ.");

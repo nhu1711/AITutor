@@ -43,4 +43,29 @@ class AuthServiceTest {
         .sendOtp(eq("student@example.test"), anyString(), eq("EMAIL_VERIFICATION"), eq(5));
     verify(database, times(3)).update(anyString(), any(Object[].class));
   }
+
+  @Test
+  void registerSetsTeacherApprovalStatusToPendingForTeacherRole() {
+    when(database.queryForObject(anyString(), eq(Integer.class), any(), any())).thenReturn(0);
+    when(database.queryForList(anyString(), eq(Long.class), anyString())).thenReturn(List.of(77L));
+    when(database.queryForObject(anyString(), eq(Integer.class), anyLong(), anyString(), anyInt()))
+        .thenReturn(0);
+    when(passwordEncoder.encode("LongPassword123")).thenReturn("encoded-password");
+
+    AuthService service =
+        new AuthService(database, passwordEncoder, mailService, "test-hmac-secret", 300, 60, 5);
+    service.register(
+        new Register(
+            "TEACHER", "teacher01", "teacher@example.test", "LongPassword123", "LongPassword123"));
+
+    verify(database)
+        .update(
+            anyString(),
+            eq("teacher01"),
+            eq("teacher@example.test"),
+            eq("encoded-password"),
+            eq("TEACHER"),
+            eq("INACTIVE"),
+            eq("PENDING"));
+  }
 }

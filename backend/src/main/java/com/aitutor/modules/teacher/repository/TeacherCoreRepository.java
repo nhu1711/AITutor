@@ -146,13 +146,26 @@ public class TeacherCoreRepository {
         + "join aitutor.exercise_skills es on es.exercise_id=e.id "
         + "join aitutor.skills s on s.id=es.skill_id "
         + "join aitutor.exercise_versions v on v.exercise_id=e.id "
-        + "where e.id=? and e.status='APPROVED' and s.grade_id=? and s.code='NUM-01' "
+        + "where e.id=? and e.status='APPROVED' and s.grade_id=? "
         + "and v.version_number=(select max(version_number) from aitutor.exercise_versions "
         + "where exercise_id=e.id) "
-        + "and v.question_data->>'type' in ('MULTIPLE_CHOICE','TAP_TO_COUNT','DRAG_DROP') "
+        + "and v.question_data->>'type' in ("
+        + "'MULTIPLE_CHOICE','TAP_TO_COUNT','DRAG_DROP','FILL_BLANK','MATCHING',"
+        + "'SORTING','ORDERING','PLACE_VALUE','OPS_ACTIVITY','SPEAK_NUMBER','WRITE_NUMBER') "
         + "and exists (select 1 from aitutor.lesson_skills ls join aitutor.lessons l "
         + "on l.id=ls.lesson_id where ls.skill_id=s.id and l.status='PUBLISHED')",
         exerciseId, gradeId).isEmpty();
+  }
+
+  public int distinctSkillCount(List<Long> exerciseIds) {
+    if (exerciseIds == null || exerciseIds.isEmpty()) return 0;
+    String placeholders = String.join(",", java.util.Collections.nCopies(exerciseIds.size(), "?"));
+    Integer count = db.queryForObject(
+        "select count(distinct es.skill_id) from aitutor.exercise_skills es where es.exercise_id in ("
+            + placeholders + ")",
+        Integer.class,
+        exerciseIds.toArray());
+    return count == null ? 0 : count;
   }
 
   public long createAssessment(long teacherId, String title, String description,

@@ -76,7 +76,8 @@ public class GoogleOAuthService {
     Map<String, Object> state = states.get(0);
     Integer existing = database.queryForObject("select count(*) from aitutor.users where lower(username)=lower(?) or lower(email)=?", Integer.class, username, state.get("provider_email"));
     if (existing != null && existing > 0) throw new IllegalArgumentException("Username or email is unavailable");
-    database.update("insert into aitutor.users(username,email,role,status,email_verified_at,teacher_approval_status) values(?,?,?,'ACTIVE',now(),'NOT_APPLICABLE')", username, state.get("provider_email"), role);
+    String approvalStatus = "TEACHER".equals(role) ? "PENDING" : "NOT_APPLICABLE";
+    database.update("insert into aitutor.users(username,email,role,status,email_verified_at,teacher_approval_status) values(?,?,?,'ACTIVE',now(),?)", username, state.get("provider_email"), role, approvalStatus);
     Long userId = database.queryForObject("select id from aitutor.users where lower(email)=?", Long.class, state.get("provider_email"));
     database.update("insert into aitutor.auth_identities(user_id,provider,provider_user_id,provider_email) values(?,'GOOGLE',?,?)", userId, state.get("provider_user_id"), state.get("provider_email"));
     database.update("update aitutor.oauth_registration_states set used_at=now() where id=?", state.get("id"));

@@ -3,6 +3,8 @@ package com.aitutor.modules.teacher.service;
 import com.aitutor.modules.auth.exception.AccountAccessDeniedException;
 import com.aitutor.modules.learning.repository.LearningRepository;
 import com.aitutor.modules.learning.repository.LearningRepository.Sql;
+import com.aitutor.modules.learning.service.CurriculumLearningService;
+import com.aitutor.modules.learning.service.MasteryPolicyRegistry;
 import com.aitutor.modules.learning.service.StudentLearningService;
 import com.aitutor.modules.teacher.dto.TeacherResponses.StudentAssignment;
 import com.aitutor.modules.teacher.repository.AssignmentLearningRepository;
@@ -11,6 +13,7 @@ import jakarta.servlet.http.HttpSession;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.annotation.Profile;
@@ -24,14 +27,19 @@ public class AssignmentLearningService {
   private final TeacherCoreRepository teacherContent;
   private final StudentLearningService learning;
   private final LearningRepository learningRepo;
+  private final CurriculumLearningService curriculum;
+  private final MasteryPolicyRegistry policies;
 
   public AssignmentLearningService(AssignmentLearningRepository assignments,
       TeacherCoreRepository teacherContent, StudentLearningService learning,
-      LearningRepository learningRepo) {
+      LearningRepository learningRepo, CurriculumLearningService curriculum,
+      MasteryPolicyRegistry policies) {
     this.assignments = assignments;
     this.teacherContent = teacherContent;
     this.learning = learning;
     this.learningRepo = learningRepo;
+    this.curriculum = curriculum;
+    this.policies = policies;
   }
 
   private Map<String, Object> assigned(long studentId, long assignmentId, String kind,
@@ -65,12 +73,38 @@ public class AssignmentLearningService {
 
   private Instant time(Object value) { return value instanceof Date date ? date.toInstant() : null; }
 
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> practiceExercises(HttpSession session, long assignmentId) {
+    long studentId = learning.student(session);
+    var row = assigned(studentId, assignmentId, "PRACTICE", false, false);
+    if (!"PUBLISHED".equals(row.get("status")))
+      throw new IllegalArgumentException("Bài được giao đã đóng.");
+    if (row.get("available_from") instanceof Date start && Instant.now().isBefore(start.toInstant()))
+      throw new IllegalArgumentException("Bài được giao chưa bắt đầu.");
+    return assignments.practiceExercises(assignmentId, studentId).stream().map(item -> {
+      var entry = new LinkedHashMap<String, Object>();
+      entry.put("exerciseId", String.valueOf(item.get("public_id")));
+      entry.put("lessonId", curriculum.publicLessonIdForCode(String.valueOf(item.get("lesson_code"))));
+      entry.put("lessonTitle", item.get("lesson_title"));
+      entry.put("skillCode", item.get("skill_code"));
+      entry.put("skillName", item.get("skill_name"));
+      entry.put("completed", Boolean.TRUE.equals(item.get("completed")));
+      entry.put("latestCorrect", item.get("latest_correct"));
+      entry.put("activeRunId", item.get("active_attempt_id") instanceof Number id ? "attempt-" + id.longValue() : null);
+      entry.put("exercise", learningRepo.object(item.get("question")));
+      return (Map<String, Object>) entry;
+    }).toList();
+  }
+
   @Transactional
   public Map<String, Object> openPractice(HttpSession session, long assignmentId, String exerciseId) {
     long studentId = learning.student(session);
     assigned(studentId, assignmentId, "PRACTICE", true, true);
     var item = assignments.practiceItem(assignmentId, exerciseId);
-    if (item == null || !"L-NUM-COUNT".equals(item.get("lesson_code")))
+    String publicLessonId = item == null
+        ? null
+        : curriculum.publicLessonIdForCode(String.valueOf(item.get("lesson_code")));
+    if (publicLessonId == null)
       throw new IllegalArgumentException("Bài tập chưa được hỗ trợ trong luồng được giao.");
     var active = assignments.activePractice(studentId, ((Number) item.get("exercise_id")).longValue());
     if (active != null) {
@@ -80,7 +114,7 @@ public class AssignmentLearningService {
       return Map.of("assignmentId", assignmentId,
           "run", learning.run(studentId, "attempt-" + active.get("id")));
     }
-    var opened = learning.openPractice(studentId, exerciseId, "lesson-num-count", true);
+    var opened = learning.openPractice(studentId, exerciseId, publicLessonId, true);
     var run = (Map<?, ?>) opened.get("run");
     if (run == null) throw new IllegalStateException("Không mở được lượt làm bài.");
     String runId = String.valueOf(run.get("id"));
@@ -94,7 +128,9 @@ public class AssignmentLearningService {
   @Transactional
   public Map<String, Object> startAssessment(HttpSession session, long assignmentId) {
     long studentId = learning.student(session);
-    assigned(studentId, assignmentId, "ASSESSMENT", true, true);
+    var assignedRow = assigned(studentId, assignmentId, "ASSESSMENT", true, true);
+    if ("COMPLETED".equals(assignedRow.get("student_status")))
+      throw new IllegalArgumentException("Em đã hoàn thành bài đánh giá được giao này rồi.");
     var assessment = assignments.assessmentItem(assignmentId);
     if (assessment == null || !List.of("PUBLISHED", "ASSIGNED").contains(assessment.get("status")))
       throw new IllegalArgumentException("Bài đánh giá không còn khả dụng.");
@@ -112,10 +148,17 @@ public class AssignmentLearningService {
     String prefix = "assessment-num-01-a".equals(assessment.get("code"))
         ? (previous % 2 == 0 ? "ASMT-N01-0%" : "ASMT-N01-B-0%") : "";
     var questions = assignments.assessmentQuestions(assessmentId, prefix);
-    if (questions.size() != 5) throw new IllegalArgumentException("Bài đánh giá cần đúng 5 câu khả dụng.");
+    if (questions.isEmpty())
+      throw new IllegalArgumentException("Bài đánh giá không có câu hỏi khả dụng.");
     long skillId = ((Number) questions.get(0).get("skill_id")).longValue();
     long lessonId = ((Number) questions.get(0).get("lesson_id")).longValue();
-    if (!"NUM-01".equals(questions.get(0).get("skill_code")) || questions.stream().anyMatch(q ->
+    String skillCode = String.valueOf(questions.get(0).get("skill_code"));
+    String policyVersion = MasteryPolicyRegistry.defaultVersionForSkill(skillCode);
+    int expectedCount = assessment.get("created_by_teacher_id") == null
+        && ("NUM-02".equals(skillCode) || "NUM-03".equals(skillCode)) ? 11 : 5;
+    if (questions.size() != expectedCount)
+      throw new IllegalArgumentException("Bài đánh giá cần đúng " + expectedCount + " câu khả dụng.");
+    if (!policies.supports(skillCode, policyVersion) || questions.stream().anyMatch(q ->
         ((Number) q.get("skill_id")).longValue() != skillId
             || ((Number) q.get("lesson_id")).longValue() != lessonId))
       throw new IllegalArgumentException("Bài đánh giá chưa được hỗ trợ trong luồng hiện tại.");

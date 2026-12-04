@@ -63,6 +63,8 @@ public class AuthService {
             email);
     if (existing != null && existing > 0)
       throw new IllegalArgumentException("Username or email is unavailable");
+    String approvalStatus =
+        "TEACHER".equals(request.role()) ? "PENDING" : "NOT_APPLICABLE";
     database.update(
         "insert into"
             + " aitutor.users(username,email,password_hash,role,status,teacher_approval_status)"
@@ -72,7 +74,7 @@ public class AuthService {
         passwordEncoder.encode(request.password()),
         request.role(),
         "INACTIVE",
-        "NOT_APPLICABLE");
+        approvalStatus);
     issueOtp(email, "EMAIL_VERIFICATION");
   }
 

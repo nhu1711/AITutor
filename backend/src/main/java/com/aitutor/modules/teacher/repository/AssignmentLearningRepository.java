@@ -56,8 +56,34 @@ public class AssignmentLearningRepository {
         + "where assignment_id=? and student_id=? and status='ASSIGNED'", assignmentId, studentId);
   }
 
+  public List<Map<String, Object>> practiceExercises(long assignmentId, long studentId) {
+    return db.queryForList("select e.id exercise_id,v.question_data->>'id' public_id,"
+        + "v.question_data::text question,l.code lesson_code,l.title lesson_title,"
+        + "s.code skill_code,s.name skill_name,"
+        + "exists (select 1 from aitutor.attempts a where a.assignment_id=i.assignment_id "
+        + "and a.student_id=? and a.exercise_id=e.id and a.context='PRACTICE' "
+        + "and a.status='SUBMITTED') completed,"
+        + "(select a.is_correct from aitutor.attempts a where a.assignment_id=i.assignment_id "
+        + "and a.student_id=? and a.exercise_id=e.id and a.context='PRACTICE' "
+        + "and a.status='SUBMITTED' order by a.submitted_at desc,a.id desc limit 1) latest_correct,"
+        + "(select a.id from aitutor.attempts a where a.assignment_id=i.assignment_id "
+        + "and a.student_id=? and a.exercise_id=e.id and a.context='PRACTICE' "
+        + "and a.status='IN_PROGRESS' order by a.id desc limit 1) active_attempt_id "
+        + "from aitutor.assignment_items i join aitutor.exercises e on e.id=i.exercise_id "
+        + "join lateral (select ev.id,ev.question_data from aitutor.exercise_versions ev "
+        + "where ev.exercise_id=e.id order by ev.version_number desc limit 1) v on true "
+        + "join lateral (select x.id,x.code,x.title from aitutor.lesson_exercises le "
+        + "join aitutor.lessons x on x.id=le.lesson_id and x.status='PUBLISHED' "
+        + "where le.exercise_id=e.id order by x.id limit 1) l on true "
+        + "left join lateral (select sk.code,sk.name from aitutor.exercise_skills es "
+        + "join aitutor.skills sk on sk.id=es.skill_id where es.exercise_id=e.id "
+        + "order by sk.id limit 1) s on true "
+        + "where i.assignment_id=? and e.status='APPROVED' "
+        + "order by i.order_index,e.id", studentId, studentId, studentId, assignmentId);
+  }
+
   public Map<String, Object> assessmentItem(long assignmentId) {
-    var rows = db.queryForList("select a.id assessment_id,a.code,a.status "
+    var rows = db.queryForList("select a.id assessment_id,a.code,a.status,a.created_by_teacher_id "
         + "from aitutor.assignment_items i join aitutor.assessments a on a.id=i.assessment_id "
         + "where i.assignment_id=?", assignmentId);
     return rows.size() == 1 ? rows.get(0) : null;

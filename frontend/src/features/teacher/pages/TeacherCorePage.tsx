@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "../../../app/auth";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { teacherApi } from "../api/teacherApi";
 import { useTeacherData } from "../hooks/useTeacher";
@@ -17,6 +18,9 @@ function AssignmentStatus({ id }: { id: number }) {
 }
 
 export function TeacherCorePage() {
+  const { profile } = useAuth();
+  const pendingApproval =
+    Boolean(profile?.teacherApprovalStatus) && profile?.teacherApprovalStatus !== "APPROVED";
   const cache = useQueryClient();
   const [classId, setClassId] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -34,7 +38,7 @@ export function TeacherCorePage() {
   const [dueAt, setDueAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const data = useTeacherData(classId);
+  const data = useTeacherData(classId, !pendingApproval);
   const selectedClass = data.classes.data?.find((item) => item.id === classId);
   const selectable = data.content.data?.filter((item) => item.kind === (kind === "PRACTICE" || newAssessment ? "EXERCISE" : "ASSESSMENT")) ?? [];
 
@@ -97,6 +101,12 @@ export function TeacherCorePage() {
 
   return <TeacherLayout><div className="teacher-core">
     <section className="hero"><h1>Lớp học của tôi</h1><p>Quản lý lớp, xem học liệu và giao bài từ nội dung đã được duyệt.</p></section>
+    {pendingApproval ? (
+      <section className="card teacher-panel" role="alert">
+        <h2>Tài khoản giáo viên đang chờ phê duyệt</h2>
+        <p>Quản trị viên cần duyệt tài khoản giáo viên trước khi bạn có thể quản lý lớp học hoặc giao bài.</p>
+      </section>
+    ) : <>
     {notice && <p role="status" className="teacher-notice">{notice}</p>}
     {data.classes.isLoading && <p>Đang tải lớp học…</p>}
     {data.classes.error && <p role="alert">{message(data.classes.error)}</p>}
@@ -148,7 +158,7 @@ export function TeacherCorePage() {
           <label>Loại bài<select value={kind} onChange={(event) => { setKind(event.target.value as "PRACTICE" | "ASSESSMENT"); setContentIds([]); }}><option value="PRACTICE">Luyện tập</option><option value="ASSESSMENT">Đánh giá</option></select></label>
           {kind === "ASSESSMENT" && <label className="teacher-check"><input type="checkbox" checked={newAssessment} onChange={(event) => { setNewAssessment(event.target.checked); setContentIds([]); }} />Tạo bài đánh giá mới từ 5 câu hỏi đã duyệt</label>}
           <label>Tiêu đề<input required maxLength={150} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-          <fieldset><legend>Chọn nội dung {kind === "ASSESSMENT" ? newAssessment ? "(đúng 5 câu NUM-01)" : "(một bài đánh giá)" : ""}</legend>
+          <fieldset><legend>Chọn nội dung {kind === "ASSESSMENT" ? newAssessment ? "(đúng 5 câu cùng 1 kỹ năng)" : "(một bài đánh giá)" : ""}</legend>
             {!selectable.length && <p>Chưa có nội dung khả dụng.</p>}
             {selectable.map((item) => <label className="teacher-check" key={item.id}><input type={kind === "ASSESSMENT" && !newAssessment ? "radio" : "checkbox"} name="content" checked={contentIds.includes(item.id)} onChange={() => kind === "ASSESSMENT" && !newAssessment ? setContentIds([item.id]) : toggle(contentIds, item.id, setContentIds)} />{item.title}</label>)}
           </fieldset>
@@ -164,6 +174,7 @@ export function TeacherCorePage() {
         {data.assignments.isLoading ? <p>Đang tải bài giao…</p> : !data.assignments.data?.length ? <p>Chưa giao bài nào.</p> :
           <ul className="teacher-list">{data.assignments.data.map((item) => <li key={item.id}><span><strong>{item.title}</strong> <small>{item.kind === "PRACTICE" ? "Luyện tập" : "Đánh giá"} · {item.studentIds.length} học sinh · {item.status}</small><AssignmentStatus id={item.id} /></span></li>)}</ul>}
       </section>
+    </>}
     </>}
   </div></TeacherLayout>;
 }

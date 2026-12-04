@@ -12,6 +12,7 @@ import com.aitutor.modules.auth.exception.AccountAccessDeniedException;
 import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
 import com.aitutor.modules.learning.repository.TeacherLearningRepository;
 import com.aitutor.modules.learning.service.CurriculumLearningService;
+import com.aitutor.modules.teacher.dto.TeacherRequests.CreateAssessmentAssignment;
 import com.aitutor.modules.teacher.dto.TeacherRequests.CreateAssignment;
 import com.aitutor.modules.teacher.dto.TeacherRequests.CreateClass;
 import com.aitutor.modules.teacher.repository.TeacherCoreRepository;
@@ -100,5 +101,20 @@ class TeacherCoreServiceTest {
     when(repo.hasOpenAssignment(11L, 42L)).thenReturn(true);
     assertThrows(IllegalArgumentException.class, () -> service.removeStudent(session, 11L, 42L));
     verify(repo, never()).removeStudent(11L, 42L);
+  }
+
+  @Test
+  void teacherAssessmentRequiresFiveExercisesFromSingleSkill() {
+    var session = teacher();
+    when(repo.classroom(7L, 11L, true)).thenReturn(Map.of("id", 11L, "grade_id", 1L));
+    for (long id : List.of(1L, 2L, 3L, 4L, 5L)) {
+      when(repo.supportedAssessmentExercise(id, 1L)).thenReturn(true);
+    }
+    when(repo.distinctSkillCount(List.of(1L, 2L, 3L, 4L, 5L))).thenReturn(2);
+
+    assertThrows(IllegalArgumentException.class, () -> service.createTeacherAssessment(session,
+        new CreateAssessmentAssignment(11L, "Kiểm tra hỗn hợp", null,
+            List.of(1L, 2L, 3L, 4L, 5L), List.of(42L), null, Instant.now().plusSeconds(3600))));
+    verify(repo, never()).createAssessment(any(Long.class), any(), any(), any(), any(), any());
   }
 }
