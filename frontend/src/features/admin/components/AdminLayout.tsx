@@ -4,6 +4,7 @@ import {
   BookOpen,
   ClipboardCheck,
   FileText,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -153,6 +154,14 @@ export function AdminLayout({ children }: PropsWithChildren) {
             >
               <FileText aria-hidden="true" size={18} />
               <span>Quản lý học liệu</span>
+            </NavLink>
+            <NavLink
+              to="/admin/exercises"
+              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <Layers aria-hidden="true" size={18} />
+              <span>Ngân hàng bài tập</span>
             </NavLink>
             <NavLink
               to="/admin/errors"

@@ -22,6 +22,7 @@ import { AdminUsersPage } from "../features/admin/pages/AdminUsersPage";
 import { AdminErrorTypesPage } from "../features/admin/pages/AdminErrorTypesPage";
 import { AdminCurriculumPage } from "../features/admin/pages/AdminCurriculumPage";
 import { AdminMaterialsPage } from "../features/admin/pages/AdminMaterialsPage";
+import { AdminExercisesPage } from "../features/admin/pages/AdminExercisesPage";
 import {
   RegisterPage,
   VerifyEmailPage,
@@ -83,6 +84,7 @@ export function AppRoutes() {
       <Route path="/admin/users" element={<AdminUsersPage />} />
       <Route path="/admin/curriculum" element={<AdminCurriculumPage />} />
       <Route path="/admin/materials" element={<AdminMaterialsPage />} />
+      <Route path="/admin/exercises" element={<AdminExercisesPage />} />
       <Route path="/admin/errors" element={<AdminErrorTypesPage />} />
       <Route path="/admin/assessment-sets" element={<AdminAssessmentSetsPage />} />
       <Route path="/register" element={<RegisterPage />} />

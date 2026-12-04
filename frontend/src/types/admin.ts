@@ -3,6 +3,15 @@ import type {
   adminCurriculumOverviewSchema,
   adminCurriculumSkillSchema,
   adminErrorTypeSchema,
+  adminExerciseHintSchema,
+  adminExerciseLessonLinkSchema,
+  adminExerciseLessonOptionSchema,
+  adminExerciseReferencesSchema,
+  adminExerciseSchema,
+  adminExerciseSkillLinkSchema,
+  adminExerciseSkillOptionSchema,
+  adminExerciseValidationResultSchema,
+  adminExerciseVersionSchema,
   adminGradeSchema,
   adminLessonSchema,
   adminLessonSkillLinkSchema,
@@ -18,7 +27,11 @@ import type {
   adminTopicSchema,
   adminUserStatusSchema,
   adminUserSummarySchema,
+  authorableExerciseTypeSchema,
   createAdminErrorTypeSchema,
+  exerciseDifficultySchema,
+  exerciseHintTypeSchema,
+  exerciseStatusSchema,
   lessonSkillRoleSchema,
   mappedSkillSchema,
   materialComponentTypeSchema,
@@ -71,3 +84,17 @@ export type AdminMaterialLessonRef = Infer<typeof adminMaterialLessonRefSchema>;
 export type AdminMaterialSkillRef = Infer<typeof adminMaterialSkillRefSchema>;
 export type AdminMaterial = Infer<typeof adminMaterialSchema>;
 export type AdminMaterialReferences = Infer<typeof adminMaterialReferencesSchema>;
+
+export type ExerciseDifficulty = Infer<typeof exerciseDifficultySchema>;
+export type ExerciseStatus = Infer<typeof exerciseStatusSchema>;
+export type ExerciseHintType = Infer<typeof exerciseHintTypeSchema>;
+export type AuthorableExerciseType = Infer<typeof authorableExerciseTypeSchema>;
+export type AdminExerciseHint = Infer<typeof adminExerciseHintSchema>;
+export type AdminExerciseVersion = Infer<typeof adminExerciseVersionSchema>;
+export type AdminExerciseSkillLink = Infer<typeof adminExerciseSkillLinkSchema>;
+export type AdminExerciseLessonLink = Infer<typeof adminExerciseLessonLinkSchema>;
+export type AdminExercise = Infer<typeof adminExerciseSchema>;
+export type AdminExerciseSkillOption = Infer<typeof adminExerciseSkillOptionSchema>;
+export type AdminExerciseLessonOption = Infer<typeof adminExerciseLessonOptionSchema>;
+export type AdminExerciseReferences = Infer<typeof adminExerciseReferencesSchema>;
+export type AdminExerciseValidationResult = Infer<typeof adminExerciseValidationResultSchema>;

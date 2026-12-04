@@ -249,3 +249,111 @@ export const adminMaterialReferencesSchema = z.object({
   lessons: z.array(adminMaterialLessonRefSchema),
   skills: z.array(adminMaterialSkillRefSchema),
 });
+
+// UC-26: Exercise bank management
+export const exerciseDifficultySchema = z.enum(["EASY", "MEDIUM", "HARD"]);
+export const exerciseStatusSchema = z.enum(["DRAFT", "APPROVED", "ARCHIVED"]);
+export const exerciseOriginSchema = z.enum(["EDITORIAL", "AI"]);
+export const exerciseHintTypeSchema = z.enum([
+  "TEXT",
+  "AUDIO",
+  "VISUAL",
+  "ACTION",
+  "MULTIMODAL",
+]);
+export const authorableExerciseTypeSchema = z.enum([
+  "MULTIPLE_CHOICE",
+  "TAP_TO_COUNT",
+  "DRAG_DROP",
+  "FILL_BLANK",
+  "ORDERING",
+  "MATCHING",
+  "SORTING",
+  "PLACE_VALUE",
+]);
+
+export const adminExerciseHintSchema = z.object({
+  id: positiveId,
+  level: z.number().int().min(1).max(5),
+  hintType: z.string(),
+  text: z.string(),
+  source: z.string(),
+  status: z.string(),
+});
+
+export const adminExerciseVersionSchema = z.object({
+  id: positiveId,
+  versionNumber: positiveId,
+  questionData: z.record(z.string(), z.unknown()),
+  answerKey: z.record(z.string(), z.unknown()),
+  gradingRule: z.record(z.string(), z.unknown()),
+  createdAt: nullableText,
+  published: z.boolean(),
+  currentPublication: z.boolean(),
+  publishedAt: nullableText,
+  attemptCount: z.number().int().nonnegative(),
+  assessmentSetCount: z.number().int().nonnegative(),
+  hints: z.array(adminExerciseHintSchema),
+});
+
+export const adminExerciseSkillLinkSchema = z.object({
+  skillId: positiveId,
+  skillCode: z.string(),
+  skillName: z.string(),
+  weight: z.number(),
+});
+
+export const adminExerciseLessonLinkSchema = z.object({
+  lessonId: positiveId,
+  lessonCode: z.string(),
+  lessonTitle: z.string(),
+  topicName: nullableText,
+  orderIndex: z.number().int().nonnegative(),
+});
+
+export const adminExerciseSchema = z.object({
+  id: positiveId,
+  code: z.string(),
+  title: z.string(),
+  exerciseType: z.string(),
+  interactionType: z.string(),
+  difficulty: exerciseDifficultySchema,
+  status: exerciseStatusSchema,
+  origin: exerciseOriginSchema,
+  instructionAudioText: nullableText,
+  createdAt: nullableText,
+  lockedForInPlaceEdit: z.boolean(),
+  lockReason: nullableText,
+  latestVersionNumber: z.number().int().nonnegative(),
+  hasPublishedVersion: z.boolean(),
+  totalAttempts: z.number().int().nonnegative(),
+  skills: z.array(adminExerciseSkillLinkSchema),
+  lessons: z.array(adminExerciseLessonLinkSchema),
+  versions: z.array(adminExerciseVersionSchema),
+});
+
+export const adminExerciseSkillOptionSchema = z.object({
+  id: positiveId,
+  code: z.string(),
+  name: z.string(),
+});
+
+export const adminExerciseLessonOptionSchema = z.object({
+  id: positiveId,
+  code: z.string(),
+  title: z.string(),
+  topicName: nullableText,
+});
+
+export const adminExerciseReferencesSchema = z.object({
+  skills: z.array(adminExerciseSkillOptionSchema),
+  lessons: z.array(adminExerciseLessonOptionSchema),
+  authorableTypes: z.array(z.string()),
+  publisherWorkflowAvailable: z.boolean(),
+  publisherBlockedReason: z.string(),
+});
+
+export const adminExerciseValidationResultSchema = z.object({
+  valid: z.boolean(),
+  errors: z.array(z.string()),
+});

@@ -266,6 +266,10 @@ export function AdminDashboardPage() {
           <h2>Quản lý học liệu</h2>
           <p>Soạn học liệu đa thành phần, gắn bài học/kỹ năng và phê duyệt phát hành.</p>
         </Link>
+        <Link className="admin-overview-card" to="/admin/exercises">
+          <h2>Ngân hàng bài tập</h2>
+          <p>Soạn bản nháp, xem lịch sử phiên bản, kiểm định đề/đáp án và nhân bản an toàn.</p>
+        </Link>
         <Link className="admin-overview-card" to="/admin/errors">
           <h2>Danh mục lỗi & Ánh xạ kỹ năng</h2>
           <p>Quản lý danh mục lỗi quan sát được và ánh xạ với từng kỹ năng chương trình.</p>
