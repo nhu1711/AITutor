@@ -42,7 +42,8 @@ public class GoogleOAuthSuccessHandler implements AuthenticationSuccessHandler {
     }
     if (outcome.startsWith("existing:")) {
       String role = outcome.substring("existing:".length());
-      response.sendRedirect(frontendOrigin + ("STUDENT".equals(role) ? "/student" : "/teacher"));
+      response.sendRedirect(frontendOrigin + ("STUDENT".equals(role) ? "/student"
+          : "PARENT".equals(role) ? "/parent" : "/teacher"));
     } else if ("register".equals(outcome)) {
       response.sendRedirect(frontendOrigin + "/oauth/complete-registration");
     } else {

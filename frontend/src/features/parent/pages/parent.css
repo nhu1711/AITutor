@@ -1,0 +1,27 @@
+.parent-shell { display: grid; gap: 1rem; max-width: 1100px; margin: 0 auto; color: var(--auth-navy); }
+.parent-hero h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2rem); font-weight: 900; }
+.parent-hero p, .parent-panel p { color: var(--muted); }
+.parent-panel { display: grid; gap: .8rem; }
+.parent-panel h2 { margin: 0; font-size: 1.2rem; }
+.parent-link-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.parent-link-form label { flex-basis: 100%; font-weight: 800; }
+.parent-link-form input, .parent-date-filter input { min-height: 44px; padding: .55rem .7rem; border: 1px solid #9fd3ec; border-radius: 12px; background: #f2fbff; font: inherit; }
+.parent-link-form input { flex: 1 1 240px; }
+.parent-children { display: flex; flex-wrap: wrap; gap: .6rem; }
+.parent-child { display: grid; gap: .2rem; min-width: 170px; padding: .75rem 1rem; border: 1px solid #9fd3ec; border-radius: 14px; background: #fff; color: var(--auth-navy); text-align: left; font: inherit; cursor: pointer; }
+.parent-child span, .parent-list small { color: var(--muted); }
+.parent-child.is-selected { border: 2px solid var(--brand); background: #f2fbff; }
+.parent-panel-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; }
+.parent-unlink { min-height: 44px; padding: .5rem .8rem; border: 1px solid #b34b4b; border-radius: 10px; background: #fff; color: #8f3030; font: inherit; cursor: pointer; }
+.parent-date-filter { display: flex; flex-wrap: wrap; gap: .75rem; }
+.parent-date-filter label { display: grid; gap: .3rem; font-weight: 800; }
+.parent-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: .75rem; }
+.parent-metrics p { display: grid; gap: .25rem; margin: 0; padding: .8rem; border-radius: 14px; background: #f2fbff; }
+.parent-metrics strong { font-size: 1.35rem; color: var(--brand); }
+.parent-list { list-style: none; padding: 0; margin: 0; display: grid; }
+.parent-list li { display: flex; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.parent-list li span { display: grid; gap: .25rem; }
+.parent-code { display: grid; gap: .4rem; width: fit-content; padding: 1rem; border-radius: 14px; background: #fff0ad; }
+.parent-code strong { font-size: clamp(1.15rem,4vw,1.6rem); overflow-wrap: anywhere; letter-spacing: .04em; }
+.parent-notice { padding: .75rem 1rem; border-radius: 12px; background: #f2fbff; }
+@media(max-width:480px) { .parent-link-form .button { width: 100%; } .parent-date-filter label { flex: 1 1 130px; } }

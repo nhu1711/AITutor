@@ -1,7 +1,10 @@
 import { Route, Routes, Link, Navigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { RoleGuard } from "./Guard";
-import { StudentLayout, TeacherLayout } from "../components/layout/Layouts";
+import { StudentLayout } from "../components/layout/Layouts";
+import { TeacherCorePage } from "../features/teacher/pages/TeacherCorePage";
+import { TeacherAnalyticsPage } from "../features/teacher/pages/TeacherAnalyticsPage";
+import { ParentDashboardPage, StudentParentLinkPage } from "../features/parent/pages/ParentPages";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import {
   OAuthCompleteRegistrationPage,
@@ -33,15 +36,13 @@ import {
   SubjectsPage,
   TopicsPage,
 } from "../features/learning/pages/LearningPages";
-import { StudentProfileLayout, StudentPersonalInfoPage, StudentResultsPage, StudentProgressPage, StudentSkillProgressPage } from "../features/student-profile/StudentProfilePages";
-const Teacher = () => (
-  <TeacherLayout>
-    <section className="hero">
-      <h1>Trang giáo viên</h1>
-      <p>Dashboard sẽ được phát triển trong các phase tiếp theo.</p>
-    </section>
-  </TeacherLayout>
-);
+import {
+  StudentPersonalInfoPage,
+  StudentProfileLayout,
+  StudentProgressPage,
+  StudentResultsPage,
+  StudentSkillProgressPage,
+} from "../features/student-profile/StudentProfilePages";
 const NotFound = () => (
   <main className="shell">
     <h1>Không tìm thấy trang</h1>
@@ -82,6 +83,7 @@ export function AppRoutes() {
         <Route path="progress" element={<StudentProgressPage />} />
         <Route path="progress/:code" element={<StudentSkillProgressPage />} />
       </Route>
+      <Route path="/parent" element={<RoleGuard role="PARENT"><ParentDashboardPage /></RoleGuard>} />
       <Route
         path="/student"
         element={
@@ -90,6 +92,7 @@ export function AppRoutes() {
           </Student>
         }
       />
+      <Route path="/student/parent-link" element={<Student><StudentParentLinkPage /></Student>} />
       <Route
         path="/student/grades"
         element={
@@ -158,10 +161,11 @@ export function AppRoutes() {
         path="/teacher"
         element={
           <RoleGuard role="TEACHER">
-            <Teacher />
+            <TeacherCorePage />
           </RoleGuard>
         }
       />
+      <Route path="/teacher/analytics" element={<RoleGuard role="TEACHER"><TeacherAnalyticsPage /></RoleGuard>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { BarChart3, ClipboardList, LogOut, UserRound } from "lucide-react";
+import { BarChart3, ClipboardList, Link2, LogOut, UserRound } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 export function StudentAvatarMenu({
@@ -133,6 +133,10 @@ export function StudentAvatarMenu({
           <Link to="/student/profile/progress" onClick={() => setOpen(false)}>
             <BarChart3 aria-hidden="true" size={18} />
             <span>Tiến độ học tập</span>
+          </Link>
+          <Link to="/student/parent-link" onClick={() => setOpen(false)}>
+            <Link2 aria-hidden="true" size={18} />
+            <span>Liên kết phụ huynh</span>
           </Link>
           <button
             type="button"

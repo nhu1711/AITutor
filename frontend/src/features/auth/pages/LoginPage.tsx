@@ -40,7 +40,8 @@ export function LoginPage() {
           try {
             const user = await authApi.login(values);
             setProfile(user);
-            navigate(user.role === "STUDENT" ? "/student" : "/teacher");
+            navigate(user.role === "STUDENT" ? "/student"
+              : user.role === "PARENT" ? "/parent" : "/teacher");
           } catch (reason) {
             setError(
               reason instanceof Error ? reason.message : "Không thể đăng nhập.",

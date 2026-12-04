@@ -36,9 +36,11 @@ it("opens the student menu, supports keyboard navigation, and closes on Escape a
   const infoLink = screen.getByRole("link", { name: "Thông tin cá nhân" });
   const resultsLink = screen.getByRole("link", { name: "Kết quả bài làm" });
   const progressLink = screen.getByRole("link", { name: "Tiến độ học tập" });
+  const parentLink = screen.getByRole("link", { name: "Liên kết phụ huynh" });
   const logoutButton = screen.getByRole("button", { name: "Đăng xuất" });
   expect(resultsLink).toHaveAttribute("href", "/student/profile/results");
   expect(progressLink).toHaveAttribute("href", "/student/profile/progress");
+  expect(parentLink).toHaveAttribute("href", "/student/parent-link");
 
   infoLink.focus();
   fireEvent.keyDown(infoLink, { key: "ArrowDown" });

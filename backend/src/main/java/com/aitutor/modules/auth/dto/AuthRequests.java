@@ -6,7 +6,7 @@ public final class AuthRequests {
   private AuthRequests() {}
 
   public record Register(
-      @NotBlank @Pattern(regexp = "STUDENT|TEACHER") String role,
+      @NotBlank @Pattern(regexp = "STUDENT|TEACHER|PARENT") String role,
       @NotBlank @Pattern(regexp = "[A-Za-z0-9_.-]{3,80}") String username,
       @NotBlank @Email String email,
       @NotBlank
@@ -41,6 +41,6 @@ public final class AuthRequests {
       @NotBlank String confirmPassword) {}
 
   public record OAuthCompleteRegistration(
-      @NotBlank @Pattern(regexp = "STUDENT|TEACHER") String role,
+      @NotBlank @Pattern(regexp = "STUDENT|TEACHER|PARENT") String role,
       @NotBlank @Pattern(regexp = "[A-Za-z0-9_.-]{3,80}") String username) {}
 }

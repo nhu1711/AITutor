@@ -1,4 +1,4 @@
-export type Role = "STUDENT" | "TEACHER";
+export type Role = "STUDENT" | "TEACHER" | "PARENT";
 export type Subject = {
   id: string;
   name: string;

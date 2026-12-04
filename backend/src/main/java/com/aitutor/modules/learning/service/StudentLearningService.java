@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Date;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
@@ -92,6 +94,13 @@ public class StudentLearningService {
         lessonNumericId, exerciseNumeric).isEmpty()) throw new IllegalArgumentException("Bài tập không thuộc bài học.");
     repo.one(Sql.LOCK_STUDENT_OPEN, student);
     var existing = repo.rows(Sql.ACTIVE_PRACTICE, student, exerciseNumeric);
+    if (!existing.isEmpty()) {
+      var current = ownedAttempt(student, "attempt-" + existing.get(0).get("id"));
+      if (current.get("assignment_id") != null) {
+        if (restart) throw new IllegalArgumentException("Hãy hoàn tất bài được giao trước.");
+        checkAssignedWindow(current.get("assignment_id"));
+      }
+    }
     if (restart && !existing.isEmpty()) {
       repo.update(Sql.ABANDON_PRACTICE, existing.get(0).get("id"));
       existing = List.of();
@@ -138,6 +147,15 @@ public class StudentLearningService {
         "feedback", correct ? "Chính xác." : "Sai rồi, em thử lại nhé.");
   }
 
+  private void checkAssignedWindow(Object assignmentId) {
+    if (!(assignmentId instanceof Number number)) return;
+    var gate = repo.one(Sql.ASSIGNMENT_GATE, number.longValue());
+    if (!"PUBLISHED".equals(gate.get("status")))
+      throw new IllegalArgumentException("Bài được giao không còn khả dụng.");
+    if (gate.get("due_at") instanceof Date due && !due.toInstant().isAfter(Instant.now()))
+      throw new IllegalArgumentException("Bài được giao đã hết hạn.");
+  }
+
   @Transactional
   public Map<String, Object> submitPractice(long student, String runId, JsonNode answer) {
     repo.one(Sql.LOCK_PRACTICE_SUBMIT, numeric(runId, "attempt-"), student);
@@ -148,10 +166,13 @@ public class StudentLearningService {
         throw new IllegalArgumentException("Lượt luyện tập đã kết thúc.");
       return result(attempt);
     }
+    checkAssignedWindow(attempt.get("assignment_id"));
     var result = grade(attempt, answer);
     repo.update(Sql.SUBMIT_PRACTICE, answer.toString(), result.correct(), result.score(),
         result.directInteraction(), repo.encode(result.evidence()), attempt.get("id"));
     if (!result.correct()) recordErrors(((Number) attempt.get("id")).longValue(), result);
+    if (attempt.get("assignment_id") instanceof Number assigned)
+      repo.update(Sql.UPDATE_ASSIGNMENT_PRACTICE_PROGRESS, assigned.longValue(), student);
     return result(ownedAttempt(student, runId));
   }
 
@@ -234,10 +255,12 @@ public class StudentLearningService {
     var attempt = ownedAttempt(student, runId);
     if (!"PRACTICE".equals(attempt.get("context")) || !"IN_PROGRESS".equals(attempt.get("status")))
       throw new IllegalArgumentException("Gợi ý không khả dụng.");
+    checkAssignedWindow(attempt.get("assignment_id"));
     repo.one(Sql.LOCK_HINT_ATTEMPT, attempt.get("id"));
     attempt = ownedAttempt(student, runId);
     if (!"PRACTICE".equals(attempt.get("context")) || !"IN_PROGRESS".equals(attempt.get("status")))
       throw new IllegalArgumentException("Gợi ý không khả dụng.");
+    checkAssignedWindow(attempt.get("assignment_id"));
     int level = ((Number) repo.one(Sql.HINT_COUNT, attempt.get("id")).get("n")).intValue() + 1;
     var hint = repo.one(Sql.NEXT_HINT, attempt.get("exercise_version_id"), level);
     long id = repo.id(Sql.INSERT_HINT_USAGE, attempt.get("id"), hint.get("id"), level, hint.get("content"));
@@ -253,7 +276,11 @@ public class StudentLearningService {
     if (!"assessment-num-01-a".equals(publicAssessmentId)) throw new IllegalArgumentException("Không tìm thấy bài kiểm tra.");
     repo.one(Sql.LOCK_STUDENT_ASSESS, student);
     var existing = repo.rows(Sql.ACTIVE_ASSESS, student, assessmentId());
-    if (!existing.isEmpty()) return sessionStart(student, ((Number) existing.get(0).get("id")).longValue());
+    if (!existing.isEmpty()) {
+      long existingId = ((Number) existing.get(0).get("id")).longValue();
+      checkAssignedWindow(ownedSession(student, existingId).get("assignment_id"));
+      return sessionStart(student, existingId);
+    }
     int previous = ((Number) repo.one(Sql.SESSION_COUNT, student, assessmentId()).get("n")).intValue();
     var sets = verifiedNum01Sets(assessmentId(), skillId(), lessonId());
     if (!sets.isEmpty()) {
@@ -534,6 +561,10 @@ public class StudentLearningService {
     return repo.one(Sql.OWNED_SESSION, sessionId, student);
   }
 
+  public Map<String, Object> resumeSession(long student, long sessionId) {
+    return sessionStart(student, sessionId);
+  }
+
   private Map<String, Object> sessionStart(long student, long sessionId) {
     var session = ownedSession(student, sessionId);
     var questions = repo.rows(Sql.SESSION_QUESTIONS, sessionId);
@@ -542,12 +573,18 @@ public class StudentLearningService {
         .stream().map(row -> String.valueOf(row.get("exercise_id"))).toList();
     var result = new LinkedHashMap<String, Object>();
     result.put("id", "session-" + sessionId);
-    boolean num02 = isNum02(session);
-    boolean num03 = "num03-v1".equals(session.get("policy_version"));
-    var added = addedForPolicy(session.get("policy_version"));
-    result.put("assessmentId", added != null ? added.assessmentId() : num03 ? "assessment-skill-num-03" : num02 ? "assessment-skill-num-02" : "assessment-num-01-a");
-    result.put("studentId", String.valueOf(student));
-    result.put("skillId", added != null ? added.publicSkill() : num03 ? "skill-num-03" : num02 ? "skill-num-02" : "skill-num-01");
+    if (session.get("assignment_id") != null) {
+      result.put("assessmentId", publicAssessmentId(session));
+      result.put("studentId", String.valueOf(student));
+      result.put("skillId", publicSkillId(session));
+    } else {
+      boolean num02 = isNum02(session);
+      boolean num03 = "num03-v1".equals(session.get("policy_version"));
+      var added = addedForPolicy(session.get("policy_version"));
+      result.put("assessmentId", added != null ? added.assessmentId() : num03 ? "assessment-skill-num-03" : num02 ? "assessment-skill-num-02" : "assessment-num-01-a");
+      result.put("studentId", String.valueOf(student));
+      result.put("skillId", added != null ? added.publicSkill() : num03 ? "skill-num-03" : num02 ? "skill-num-02" : "skill-num-01");
+    }
     result.put("startedAt", timestamp(session.get("started_at")));
     result.put("status", session.get("status"));
     result.put("questionSetVersion", session.get("question_set_version"));
@@ -565,13 +602,15 @@ public class StudentLearningService {
     repo.one(Sql.LOCK_SESSION_ATTEMPT, sessionId, student);
     var session = ownedSession(student, sessionId);
     if (!"IN_PROGRESS".equals(session.get("status"))) throw new IllegalArgumentException("Phiên kiểm tra đã kết thúc.");
+    checkAssignedWindow(session.get("assignment_id"));
     var q = repo.one(Sql.SESSION_QUESTION, sessionId, exerciseId);
     var existing = repo.rows(Sql.EXISTING_SESSION_ATTEMPT, sessionId, q.get("exercise_id"));
     long id;
     String draft = null;
     if (existing.isEmpty()) {
       id = repo.id(Sql.INSERT_ASSESS_ATTEMPT, student, q.get("exercise_id"), q.get("exercise_version_id"),
-          session.get("lesson_id"), session.get("assessment_id"), sessionId, repo.object(q.get("question")).get("representationId"));
+          session.get("lesson_id"), session.get("assessment_id"), sessionId,
+          session.get("assignment_id"), repo.object(q.get("question")).get("representationId"));
     } else {
       id = ((Number) existing.get(0).get("id")).longValue();
       draft = (String) existing.get(0).get("answer_data");
@@ -593,6 +632,7 @@ public class StudentLearningService {
     repo.one(Sql.LOCK_SESSION_DRAFT, sessionId, student);
     var session = ownedSession(student, sessionId);
     if (!"IN_PROGRESS".equals(session.get("status"))) throw new IllegalArgumentException("Phiên kiểm tra đã kết thúc.");
+    checkAssignedWindow(session.get("assignment_id"));
     if (session.get("question_set_id") != null
         && ((Number) repo.one(Sql.VERSIONED_ATTEMPT_MISMATCH, sessionId).get("n")).longValue() != 0)
       throw new IllegalArgumentException("Phiên kiểm tra không hợp lệ.");
@@ -611,6 +651,7 @@ public class StudentLearningService {
     if (!"IN_PROGRESS".equals(session.get("status")) || (session.get("question_set_id") != null
         && ((Number) repo.one(Sql.VERSIONED_ATTEMPT_MISMATCH, sessionId).get("n")).longValue() != 0))
       throw new IllegalArgumentException("Phiên kiểm tra không hợp lệ.");
+    checkAssignedWindow(session.get("assignment_id"));
     if (attempts.size() != ((Number) session.get("total_count")).intValue()
         || attempts.stream().anyMatch(a -> a.get("answer_data") == null))
       throw new IllegalArgumentException("Em hãy lưu câu trả lời cho tất cả câu hỏi trước khi nộp bài.");
@@ -644,6 +685,8 @@ public class StudentLearningService {
             ? "{\"summaryVersion\":1,\"recognition\":\"CLIENT_REPORTED_UNVERIFIED\"}" : "{\"summaryVersion\":1}", sessionId);
     repo.update(Sql.UPSERT_MASTERY,
         student, session.get("skill_id"), level, evidence.normalizedScore(), attempts.size(), correctDirect);
+    if (session.get("assignment_id") instanceof Number assigned)
+      repo.update(Sql.UPDATE_ASSIGNMENT_ASSESSMENT_PROGRESS, assigned.longValue(), student);
     return assessmentResult(ownedSession(student, sessionId),
         repo.rows(Sql.SESSION_ATTEMPTS_RESULT, sessionId));
   }
@@ -664,7 +707,10 @@ public class StudentLearningService {
       var added = addedForPolicy(snapshot.get("policy_version"));
       boolean speech = num02 || (added != null && "NUM-06".equals(added.skillCode()));
       boolean writing = num03 || (added != null && ("NUM-07".equals(added.skillCode()) || "NUM-13".equals(added.skillCode())));
-      return Map.of("sessionId", "session-" + session.get("id"), "assessmentId", added != null ? added.assessmentId() : num03 ? "assessment-skill-num-03" : num02 ? "assessment-skill-num-02" : "assessment-num-01-a",
+      String publicAssessment = session.get("assignment_id") != null
+          ? publicAssessmentId(session)
+          : added != null ? added.assessmentId() : num03 ? "assessment-skill-num-03" : num02 ? "assessment-skill-num-02" : "assessment-num-01-a";
+      return Map.of("sessionId", "session-" + session.get("id"), "assessmentId", publicAssessment,
           "correctCount", correct, "total", snapshot.get("question_count"), "countedEvidence", independent >= 2,
           "mastery", snapshot.get("mastery_level"), "recommendation", writing
               ? "Kết quả dựa trên nhận diện chữ viết, có thể chưa chính xác."
@@ -682,10 +728,21 @@ public class StudentLearningService {
         }).count();
     int representations = (int) attempts.stream().map(a -> repo.object(a.get("question")).get("representationId")).distinct().count();
     String level = masteryPolicy.evaluate(correct, attempts.size(), correctDirect, representations);
-    return Map.of("sessionId", "session-" + session.get("id"), "assessmentId", "assessment-num-01-a",
+    return Map.of("sessionId", "session-" + session.get("id"), "assessmentId", publicAssessmentId(session),
         "correctCount", correct, "total", session.get("total_count"),
         "countedEvidence", correctDirect >= 2,
         "mastery", level, "recommendation", correct >= 4 ? "Em đã hoàn thành bài kiểm tra!" : "Em hãy luyện thêm rồi thử lại nhé.");
+  }
+
+  private String publicAssessmentId(Map<String, Object> session) {
+    if (session.get("assignment_id") == null) return "assessment-num-01-a";
+    return String.valueOf(repo.one(Sql.ASSESSMENT_CODE, session.get("assessment_id")).get("code"));
+  }
+
+  private String publicSkillId(Map<String, Object> session) {
+    if (session.get("assignment_id") == null) return "skill-num-01";
+    return "skill-" + String.valueOf(repo.one(Sql.SKILL_CODE_BY_ID, session.get("skill_id")).get("code"))
+        .toLowerCase(java.util.Locale.ROOT);
   }
 
   public Map<String, Object> latestAssessmentResult(long student, String lessonId) {

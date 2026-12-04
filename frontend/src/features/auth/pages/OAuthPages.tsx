@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../../app/auth";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { authApi } from "../api/authApi";
 import { AuthPageLayout } from "../components/AuthPageLayout";
 
 export function OAuthCompleteRegistrationPage() {
+  const { setProfile, setRole: setAuthRole } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
-  const [role, setRole] = useState<"STUDENT" | "TEACHER">("STUDENT");
+  const [role, setRole] = useState<"STUDENT" | "TEACHER" | "PARENT">("STUDENT");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
 
@@ -29,7 +31,14 @@ export function OAuthCompleteRegistrationPage() {
         username,
         role,
       });
-      navigate(result.role === "STUDENT" ? "/student" : "/teacher");
+      try {
+        const profile = await authApi.me();
+        setProfile(profile);
+      } catch {
+        setAuthRole(result.role);
+      }
+      navigate(result.role === "STUDENT" ? "/student"
+        : result.role === "PARENT" ? "/parent" : "/teacher");
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -63,6 +72,11 @@ export function OAuthCompleteRegistrationPage() {
             <span>
               <strong>Học sinh</strong>
             </span>
+          </label>
+          <label>
+            <input type="radio" checked={role === "PARENT"}
+              onChange={() => setRole("PARENT")} />
+            <span><strong>Phụ huynh</strong></span>
           </label>
           <label>
             <input

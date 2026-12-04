@@ -67,7 +67,8 @@ public class GoogleOAuthService {
 
   @Transactional
   public String completeRegistration(String username, String role, HttpSession session) {
-    if (!("STUDENT".equals(role) || "TEACHER".equals(role))) throw new IllegalArgumentException("Invalid role");
+    if (!("STUDENT".equals(role) || "TEACHER".equals(role) || "PARENT".equals(role)))
+      throw new IllegalArgumentException("Invalid role");
     Object rawToken = session.getAttribute("oauthRegistrationToken");
     if (!(rawToken instanceof String token)) throw new IllegalArgumentException("OAuth registration expired");
     var states = database.queryForList("select id,provider_user_id,provider_email from aitutor.oauth_registration_states where state_token_hash=? and used_at is null and expires_at>now() for update", hmac(token));

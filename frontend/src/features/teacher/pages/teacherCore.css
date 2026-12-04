@@ -1,0 +1,22 @@
+.teacher-core { display: grid; gap: 1.25rem; color: var(--auth-navy); }
+.teacher-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1.25rem; }
+.teacher-panel { display: grid; gap: 1rem; }
+.teacher-panel h2 { margin: 0; font-size: 1.25rem; }
+.teacher-form { display: grid; gap: 1rem; }
+.teacher-form label, .teacher-inline label { display: grid; gap: .35rem; font-weight: 800; }
+.teacher-form input:not([type=checkbox]):not([type=radio]), .teacher-form select, .teacher-inline input { width: 100%; min-height: 44px; padding: .6rem .75rem; font: inherit; color: var(--auth-navy); border: 1px solid #9fd3ec; border-radius: 12px; background: #f2fbff; }
+.teacher-form input:focus-visible, .teacher-form select:focus-visible, .teacher-inline input:focus-visible, .teacher-class-list button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.teacher-form fieldset { display: grid; gap: .5rem; min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
+.teacher-form legend { font-weight: 800; }
+.teacher-form .teacher-check { display: flex; align-items: center; gap: .65rem; font-weight: 600; }
+.teacher-check input { width: 20px; height: 20px; }
+.teacher-inline { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.teacher-inline label { flex: 1 1 220px; }
+.teacher-class-list { display: grid; gap: .5rem; }
+.teacher-class-list button { display: grid; gap: .25rem; text-align: left; padding: .75rem; border-radius: 12px; border: 1px solid #9fd3ec; background: #fff; color: var(--auth-navy); font: inherit; cursor: pointer; }
+.teacher-class-list button.is-selected { border: 2px solid var(--brand); background: #f2fbff; }
+.teacher-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.teacher-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; border-bottom: 1px solid var(--line); padding: .5rem 0; }
+.teacher-list small, .teacher-class-list span { display: block; color: var(--muted); }
+.teacher-list button { min-height: 44px; border: 1px solid var(--brand); border-radius: 10px; background: white; color: var(--auth-navy); font: inherit; cursor: pointer; }
+.teacher-notice { padding: .75rem 1rem; border-radius: 12px; background: #f2fbff; }

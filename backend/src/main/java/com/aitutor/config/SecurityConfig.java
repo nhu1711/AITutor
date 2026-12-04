@@ -61,7 +61,8 @@ public class SecurityConfig {
                         "/api/v1/catalog/**",
                         "/api/v1/curriculum/**",
                         "/api/v1/learning/**",
-                        "/api/v1/teacher/students/**",
+                        "/api/v1/teacher/**",
+                        "/api/v1/parent/**",
                         "/api/v1/auth/**",
                         "/api/v1/admin/auth/**",
                         "/api/v1/admin/assessment-sets/**")
