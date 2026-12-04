@@ -41,7 +41,8 @@ public class ParentRepository {
     long studentId = ((Number) rows.get(0).get("student_id")).longValue();
     db.update("insert into aitutor.parent_student_links(parent_id,student_id) values(?,?) "
         + "on conflict(parent_id,student_id) do nothing", parentId, studentId);
-    return db.queryForMap("select u.id student_id,u.full_name,g.name grade_name,psl.linked_at "
+    return db.queryForMap("select u.id student_id,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,"
+        + "coalesce(g.name,'Chưa gán khối') grade_name,psl.linked_at "
         + "from aitutor.parent_student_links psl join aitutor.users u on u.id=psl.student_id "
         + "left join aitutor.grades g on g.id=u.grade_id where psl.parent_id=? and psl.student_id=?",
         parentId, studentId);
@@ -53,10 +54,11 @@ public class ParentRepository {
   }
 
   public List<Map<String, Object>> children(long parentId) {
-    return db.queryForList("select u.id student_id,u.full_name,g.name grade_name,l.linked_at "
+    return db.queryForList("select u.id student_id,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,"
+        + "coalesce(g.name,'Chưa gán khối') grade_name,l.linked_at "
         + "from aitutor.parent_student_links l join aitutor.users u on u.id=l.student_id "
         + "left join aitutor.grades g on g.id=u.grade_id where l.parent_id=? and u.role='STUDENT' "
-        + "and u.status='ACTIVE' and u.email_verified_at is not null order by u.full_name,u.id", parentId);
+        + "and u.status='ACTIVE' and u.email_verified_at is not null order by coalesce(nullif(btrim(u.full_name),''),u.username),u.id", parentId);
   }
 
   public boolean unlink(long parentId, long studentId) {
@@ -65,7 +67,8 @@ public class ParentRepository {
   }
 
   public Map<String, Object> child(long studentId) {
-    var rows = db.queryForList("select u.id,u.full_name,g.name grade_name from aitutor.users u "
+    var rows = db.queryForList("select u.id,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,"
+        + "coalesce(g.name,'Chưa gán khối') grade_name from aitutor.users u "
         + "left join aitutor.grades g on g.id=u.grade_id where u.id=? and u.role='STUDENT' "
         + "and u.status='ACTIVE' and u.email_verified_at is not null",
         studentId);
@@ -94,7 +97,9 @@ public class ParentRepository {
         + "and x.status='COMPLETED' and x.completed_at>=? and x.completed_at<? order by x.completed_at desc limit 1) latest_total,"
         + "(select x.completed_at from aitutor.assessment_sessions x where x.student_id=u.id and x.skill_id=s.id "
         + "and x.status='COMPLETED' and x.completed_at>=? and x.completed_at<? order by x.completed_at desc limit 1) latest_at "
-        + "from aitutor.users u join aitutor.skills s on s.grade_id=u.grade_id and s.review_status='APPROVED' "
+        + "from aitutor.users u join aitutor.skills s on s.review_status='APPROVED' "
+        + "and (s.grade_id=u.grade_id or exists (select 1 from aitutor.classroom_students cs "
+        + "join aitutor.classrooms c on c.id=cs.classroom_id where cs.student_id=u.id and c.grade_id=s.grade_id)) "
         + "left join aitutor.mastery m on m.student_id=u.id and m.skill_id=s.id where u.id=? order by s.code",
         fromTimestamp, toTimestamp, fromTimestamp, toTimestamp, fromTimestamp, toTimestamp,
         fromTimestamp, toTimestamp, fromTimestamp, toTimestamp, fromTimestamp, toTimestamp,

@@ -117,4 +117,34 @@ class TeacherCoreServiceTest {
             List.of(1L, 2L, 3L, 4L, 5L), List.of(42L), null, Instant.now().plusSeconds(3600))));
     verify(repo, never()).createAssessment(any(Long.class), any(), any(), any(), any(), any());
   }
+
+  @Test
+  void teacherAssessmentRejectsElevenQuestionRecognitionSkills() {
+    var session = teacher();
+    when(repo.classroom(7L, 11L, true)).thenReturn(Map.of("id", 11L, "grade_id", 1L));
+    when(repo.hasElevenQuestionSkill(List.of(1L, 2L, 3L, 4L, 5L))).thenReturn(true);
+
+    assertThrows(IllegalArgumentException.class, () -> service.createTeacherAssessment(session,
+        new CreateAssessmentAssignment(11L, "Kiểm tra đọc số 5 câu", null,
+            List.of(1L, 2L, 3L, 4L, 5L), List.of(42L), null, Instant.now().plusSeconds(3600))));
+    verify(repo, never()).createAssessment(any(Long.class), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void enrollAllowsActiveStudentWithoutGradeId() {
+    var session = teacher();
+    when(repo.classroom(7L, 11L, true)).thenReturn(Map.of("id", 11L, "grade_id", 1L));
+    var studentRow = new java.util.HashMap<String, Object>();
+    studentRow.put("id", 55L);
+    studentRow.put("username", "new_student");
+    studentRow.put("full_name", "new_student");
+    studentRow.put("grade_id", null);
+    when(repo.activeStudent("new_student")).thenReturn(studentRow);
+
+    var enrolled = service.enroll(session, 11L, " new_student ");
+    assertEquals(55L, enrolled.id());
+    assertEquals("new_student", enrolled.username());
+    org.junit.jupiter.api.Assertions.assertNull(enrolled.gradeId());
+    verify(repo).enroll(11L, 55L);
+  }
 }

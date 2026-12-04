@@ -87,6 +87,19 @@ class VersionedAssessmentMigrationTest {
   private String text(Connection c, String sql) throws SQLException { try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) { assertTrue(r.next()); return r.getString(1); } }
 
   @Test
+  void backfillsOnlyMissingSystemAssessmentCodes() throws Exception {
+    String url = database();
+    flyway(url, "21").migrate();
+    try (Connection c = connect(url)) {
+      assertEquals(24, number(c, "select count(*) from aitutor.assessments where code is null"));
+      flyway(url, "22").migrate();
+      assertEquals(24, number(c, "select count(*) from aitutor.assessments where code ~ '^assessment-skill-(num-(0[2-9]|1[0-6])|ops-0[1-9])$'"));
+      assertEquals(1, number(c, "select count(*) from aitutor.assessments where code='assessment-num-01-a'"));
+      assertEquals(0, number(c, "select count(*) from aitutor.assessments where code is null"));
+    }
+  }
+
+  @Test
   void studentProfileIsOwnedBoundedAndAssessmentSummaryOnly() throws Exception {
     String url = database();
     flyway(url, "18").migrate();

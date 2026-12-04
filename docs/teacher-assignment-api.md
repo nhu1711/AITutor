@@ -1,5 +1,11 @@
 # Teacher Core assignment API contract (database profile)
 
+## NUM/OPS assessment public codes (V22)
+
+V22 backfills missing `assessment-skill-num-02` through `assessment-skill-num-16` and `assessment-skill-ops-01` through `assessment-skill-ops-09` codes on matching system assessments. It preserves existing codes and teacher-created assessments and stops on ambiguous matches or code collisions. NUM-01 keeps `assessment-num-01-a`. A published assessment must also meet the existing teacher, grade, exercise approval and version checks before it can be assigned. V22 was verified on a disposable PostgreSQL database; deployment database status must be checked separately. The database profile automatically applies pending Flyway migrations on backend startup.
+
+For system assessments (`created_by_teacher_id IS NULL`), `AssignmentLearningService.startAssessment` resolves and validates the admin-selected published question set (`assessment_set_selections` / `assessment_question_sets` / `assessment_set_questions`, defaulting to Set A v1 when no explicit selection exists) and pins `question_set_id`, `policy_version`, `max_score`, and exact published `exercise_version_id` entries onto the assigned session. Teacher-authored 5-question assessments (`POST /teacher/assessments`) exclude 11-question recognition skills (`NUM-02`, `NUM-03`) and select published exercise versions where available. `V23` approves the 24 seeded `NUM-02`–`NUM-16` and `OPS-01`–`OPS-09` skills so teacher progress, recommendations, and parent views align with class metrics.
+
 All paths start with `/api/v1`. Requests use the existing HttpOnly login session. Every POST requires the existing `X-XSRF-TOKEN` from `GET /auth/csrf`. The backend takes Student identity from that session; the client must not send `studentId`. Use `VITE_API_MODE=real` for NUM-01. The current Student UI has not yet wired these calls.
 
 ## Student UI sequence for Như

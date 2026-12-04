@@ -47,14 +47,14 @@ public class TeacherCoreRepository {
   }
 
   public List<Map<String, Object>> students(long classroomId) {
-    return db.queryForList("select u.id,u.username,u.full_name,u.grade_id "
+    return db.queryForList("select u.id,u.username,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,u.grade_id "
         + "from aitutor.classroom_students cs join aitutor.users u on u.id=cs.student_id "
-        + "where cs.classroom_id=? order by u.full_name,u.id", classroomId);
+        + "where cs.classroom_id=? order by coalesce(nullif(btrim(u.full_name),''),u.username),u.id", classroomId);
   }
 
   public Map<String, Object> activeStudent(String username) {
-    var rows = db.queryForList("select id,username,full_name,grade_id from aitutor.users "
-        + "where username=? and role='STUDENT' and status='ACTIVE' "
+    var rows = db.queryForList("select id,username,coalesce(nullif(btrim(full_name),''),username) full_name,grade_id "
+        + "from aitutor.users where lower(username)=lower(?) and role='STUDENT' and status='ACTIVE' "
         + "and email_verified_at is not null", username);
     return rows.isEmpty() ? null : rows.get(0);
   }
@@ -82,25 +82,62 @@ public class TeacherCoreRepository {
   }
 
   public List<Map<String, Object>> content(long gradeId) {
-    return db.queryForList("select l.id,'LESSON' kind,l.code,l.title,g.id grade_id "
+    return db.queryForList("select l.id,'LESSON' kind,l.code,l.title,g.id grade_id,"
+        + "sub.name subject_name,t.name topic_name,l.code lesson_code,l.title lesson_title,"
+        + "sk.code skill_code,sk.name skill_name,cast(null as text) exercise_type,"
+        + "cast(null as text) active_set_code,cast(null as int) active_set_version "
         + "from aitutor.lessons l join aitutor.topics t on t.id=l.topic_id "
-        + "join aitutor.grades g on g.id=t.grade_id where l.status='PUBLISHED' and g.id=? "
-        + "union all select m.id,'MATERIAL',m.code,m.title,s.id "
+        + "join aitutor.subjects sub on sub.id=t.subject_id "
+        + "join aitutor.grades g on g.id=t.grade_id "
+        + "left join lateral (select s.code,s.name from aitutor.lesson_skills ls "
+        + "join aitutor.skills s on s.id=ls.skill_id where ls.lesson_id=l.id order by s.code limit 1) sk on true "
+        + "where l.status='PUBLISHED' and g.id=? "
+        + "union all select m.id,'MATERIAL',m.code,m.title,g.id,"
+        + "sub.name,t.name,l.code,l.title,sk.code,sk.name,cast(null as text),"
+        + "cast(null as text),cast(null as int) "
         + "from aitutor.learning_materials m join aitutor.lesson_materials lm on lm.material_id=m.id "
         + "join aitutor.lessons l on l.id=lm.lesson_id join aitutor.topics t on t.id=l.topic_id "
-        + "join aitutor.grades s on s.id=t.grade_id "
-        + "where m.status='APPROVED' and l.status='PUBLISHED' and s.id=? "
-        + "union all select e.id,'EXERCISE',e.code,e.title,s.grade_id "
+        + "join aitutor.subjects sub on sub.id=t.subject_id "
+        + "join aitutor.grades g on g.id=t.grade_id "
+        + "left join lateral (select s.code,s.name from aitutor.lesson_skills ls "
+        + "join aitutor.skills s on s.id=ls.skill_id where ls.lesson_id=l.id order by s.code limit 1) sk on true "
+        + "where m.status='APPROVED' and l.status='PUBLISHED' and g.id=? "
+        + "union all select e.id,'EXERCISE',e.code,e.title,s.grade_id,"
+        + "les.subject_name,les.topic_name,les.lesson_code,les.lesson_title,"
+        + "s.code,s.name,ver.exercise_type,"
+        + "cast(null as text),cast(null as int) "
         + "from aitutor.exercises e join aitutor.exercise_skills es on es.exercise_id=e.id "
-        + "join aitutor.skills s on s.id=es.skill_id where e.status='APPROVED' and s.grade_id=? "
-        + "and exists (select 1 from aitutor.lesson_exercises le join aitutor.lessons l "
-        + "on l.id=le.lesson_id where le.exercise_id=e.id and l.status='PUBLISHED') "
-        + "union all select a.id,'ASSESSMENT',a.code,a.title,s.grade_id "
-        + "from aitutor.assessments a join aitutor.assessment_exercises ae on ae.assessment_id=a.id "
-        + "join aitutor.exercise_skills es on es.exercise_id=ae.exercise_id "
         + "join aitutor.skills s on s.id=es.skill_id "
-        + "where a.status in ('PUBLISHED','ASSIGNED') and a.code is not null and s.grade_id=? "
-        + "group by a.id,s.grade_id order by kind,code", gradeId, gradeId, gradeId, gradeId);
+        + "join lateral (select sub.name subject_name,t.name topic_name,l.code lesson_code,l.title lesson_title "
+        + "from aitutor.lesson_exercises le join aitutor.lessons l on l.id=le.lesson_id "
+        + "join aitutor.topics t on t.id=l.topic_id join aitutor.subjects sub on sub.id=t.subject_id "
+        + "where le.exercise_id=e.id and l.status='PUBLISHED' order by t.order_index,l.order_index,l.id limit 1) les on true "
+        + "left join lateral (select v.question_data->>'type' exercise_type from aitutor.exercise_versions v "
+        + "where v.exercise_id=e.id order by v.version_number desc limit 1) ver on true "
+        + "where e.status='APPROVED' and s.grade_id=? "
+        + "union all select a.id,'ASSESSMENT',a.code,a.title,meta.grade_id,"
+        + "meta.subject_name,meta.topic_name,meta.lesson_code,meta.lesson_title,"
+        + "meta.skill_code,meta.skill_name,cast(null as text),"
+        + "active_set.set_code,active_set.version_number "
+        + "from aitutor.assessments a "
+        + "join lateral (select s.grade_id,s.code skill_code,s.name skill_name,"
+        + "sub.name subject_name,t.name topic_name,l.code lesson_code,l.title lesson_title "
+        + "from aitutor.assessment_exercises ae join aitutor.exercise_skills es on es.exercise_id=ae.exercise_id "
+        + "join aitutor.skills s on s.id=es.skill_id "
+        + "left join aitutor.lesson_skills ls on ls.skill_id=s.id "
+        + "left join aitutor.lessons l on l.id=ls.lesson_id and l.status='PUBLISHED' "
+        + "left join aitutor.topics t on t.id=l.topic_id "
+        + "left join aitutor.subjects sub on sub.id=t.subject_id "
+        + "where ae.assessment_id=a.id and s.grade_id=? order by ae.order_index,s.code limit 1) meta on true "
+        + "left join lateral (select qs.set_code,qs.version_number "
+        + "from aitutor.assessment_question_sets qs "
+        + "left join aitutor.assessment_set_selections sel "
+        + "on sel.question_set_id=qs.id and sel.assessment_id=qs.assessment_id "
+        + "where qs.assessment_id=a.id and qs.status='PUBLISHED' "
+        + "order by (sel.question_set_id is not null) desc,"
+        + "(qs.set_code='A' and qs.version_number=1) desc,qs.set_code,qs.version_number desc limit 1) active_set on true "
+        + "where a.status in ('PUBLISHED','ASSIGNED') and a.code is not null "
+        + "order by kind,skill_code nulls last,code", gradeId, gradeId, gradeId, gradeId);
   }
 
   public List<Map<String, Object>> curriculum(long gradeId) {
@@ -147,6 +184,7 @@ public class TeacherCoreRepository {
         + "join aitutor.skills s on s.id=es.skill_id "
         + "join aitutor.exercise_versions v on v.exercise_id=e.id "
         + "where e.id=? and e.status='APPROVED' and s.grade_id=? "
+        + "and s.code not in ('NUM-02','NUM-03') "
         + "and v.version_number=(select max(version_number) from aitutor.exercise_versions "
         + "where exercise_id=e.id) "
         + "and v.question_data->>'type' in ("
@@ -155,6 +193,15 @@ public class TeacherCoreRepository {
         + "and exists (select 1 from aitutor.lesson_skills ls join aitutor.lessons l "
         + "on l.id=ls.lesson_id where ls.skill_id=s.id and l.status='PUBLISHED')",
         exerciseId, gradeId).isEmpty();
+  }
+
+  public boolean hasElevenQuestionSkill(List<Long> exerciseIds) {
+    if (exerciseIds == null || exerciseIds.isEmpty()) return false;
+    String placeholders = String.join(",", java.util.Collections.nCopies(exerciseIds.size(), "?"));
+    return !db.queryForList(
+        "select 1 from aitutor.exercise_skills es join aitutor.skills s on s.id=es.skill_id "
+            + "where es.exercise_id in (" + placeholders + ") and s.code in ('NUM-02','NUM-03') limit 1",
+        exerciseIds.toArray()).isEmpty();
   }
 
   public int distinctSkillCount(List<Long> exerciseIds) {

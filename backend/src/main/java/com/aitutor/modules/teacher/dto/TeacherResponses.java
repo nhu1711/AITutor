@@ -10,9 +10,23 @@ public final class TeacherResponses {
   public record Classroom(long id, String name, String classCode, long gradeId,
       String schoolYear, int studentCount) {}
 
-  public record Student(long id, String username, String fullName, long gradeId) {}
+  public record Student(long id, String username, String fullName, Long gradeId) {}
 
-  public record Content(long id, String kind, String code, String title, long gradeId) {}
+  public record Content(
+      long id,
+      String kind,
+      String code,
+      String title,
+      long gradeId,
+      String subjectName,
+      String topicName,
+      String lessonCode,
+      String lessonTitle,
+      String skillCode,
+      String skillName,
+      String exerciseType,
+      String activeSetCode,
+      Integer activeSetVersion) {}
   public record CurriculumLesson(long id, String code, String title,
       String subjectName, String topicName) {}
 

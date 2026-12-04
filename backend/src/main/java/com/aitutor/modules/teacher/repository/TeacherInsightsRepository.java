@@ -32,12 +32,12 @@ public class TeacherInsightsRepository {
         + "assessment_by_student as (select x.student_id,round(100.0*sum(x.correct_count)::numeric/nullif(sum(x.total_count),0)) accuracy "
         + "from aitutor.assessment_sessions x join aitutor.skills sk on sk.id=x.skill_id "
         + "join aitutor.classrooms scope on scope.grade_id=sk.grade_id where x.status='COMPLETED' and scope.id=? group by x.student_id) "
-        + "select u.id student_id,u.username,u.full_name,coalesce(m.mastered,0) mastered,"
+        + "select u.id student_id,u.username,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,coalesce(m.mastered,0) mastered,"
         + "coalesce(m.developing,0) developing,coalesce(m.assessed,0) assessed,"
         + "coalesce(w.assigned,0) assigned,coalesce(w.completed,0) completed,x.accuracy "
         + "from aitutor.classroom_students cs join aitutor.users u on u.id=cs.student_id "
         + "left join mastery_by_student m on m.student_id=u.id left join work_by_student w on w.student_id=u.id "
-        + "left join assessment_by_student x on x.student_id=u.id where cs.classroom_id=? order by u.full_name,u.id",
+        + "left join assessment_by_student x on x.student_id=u.id where cs.classroom_id=? order by coalesce(nullif(btrim(u.full_name),''),u.username),u.id",
         classroomId, classroomId, classroomId, classroomId);
   }
 
@@ -56,7 +56,8 @@ public class TeacherInsightsRepository {
   }
 
   public List<Map<String, Object>> evidenceStudents(long classroomId, String skillCode, String errorCode) {
-    return db.queryForList("select u.id student_id,u.full_name,count(*) occurrences,count(distinct a.id) attempt_count,"
+    return db.queryForList("select u.id student_id,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,"
+        + "count(*) occurrences,count(distinct a.id) attempt_count,"
         + "max(ee.detected_at) last_observed_at "
         + "from aitutor.classroom_students cs join aitutor.users u on u.id=cs.student_id "
         + "join aitutor.attempts a on a.student_id=u.id and a.status='SUBMITTED' "
@@ -66,7 +67,8 @@ public class TeacherInsightsRepository {
         + "left join aitutor.exercise_skills es on es.exercise_id=a.exercise_id and a.context='PRACTICE' "
         + "join aitutor.skills sk on sk.id=case when a.context='ASSESSMENT' then x.skill_id else es.skill_id end and sk.code=? "
         + "where cs.classroom_id=? and (a.context='PRACTICE' or (a.context='ASSESSMENT' and x.status='COMPLETED')) "
-        + "group by u.id,u.full_name order by occurrences desc,u.full_name", errorCode, skillCode, classroomId);
+        + "group by u.id,coalesce(nullif(btrim(u.full_name),''),u.username) "
+        + "order by occurrences desc,coalesce(nullif(btrim(u.full_name),''),u.username),u.id", errorCode, skillCode, classroomId);
   }
 
   public boolean studentInClass(long classroomId, long studentId) {
@@ -94,24 +96,28 @@ public class TeacherInsightsRepository {
   }
 
   public List<Map<String, Object>> recommendationSignals(long classroomId) {
-    return db.queryForList("select cs.classroom_id,cs.student_id,u.full_name,s.id skill_id,s.code skill_code,s.name skill_name,"
+    return db.queryForList("select cs.classroom_id,cs.student_id,"
+        + "coalesce(nullif(btrim(u.full_name),''),u.username) full_name,s.id skill_id,s.code skill_code,s.name skill_name,"
         + "coalesce(m.mastery_level,'NOT_STARTED') mastery_level,coalesce(ev.evidence_attempt_count,0) evidence_attempt_count,"
-        + "ev.last_observed_at,coalesce(ev.error_codes,'') error_codes,ex.id exercise_id,ex.title exercise_title "
+        + "ev.last_observed_at,coalesce(ev.error_codes,'') error_codes,coalesce(ev.error_name,'') error_name,"
+        + "ex.id exercise_id,ex.title exercise_title "
         + "from aitutor.classroom_students cs join aitutor.classrooms c on c.id=cs.classroom_id "
         + "join aitutor.users u on u.id=cs.student_id join aitutor.skills s on s.review_status='APPROVED' "
         + "and s.grade_id=c.grade_id left join aitutor.mastery m on m.student_id=u.id and m.skill_id=s.id "
         + "left join lateral (select pattern.attempt_count evidence_attempt_count,pattern.last_observed_at,"
-        + "pattern.error_code error_codes from (select et.code error_code,count(distinct a.id) attempt_count,"
+        + "pattern.error_code error_codes,pattern.error_name from (select et.code error_code,et.name error_name,"
+        + "count(distinct a.id) attempt_count,"
         + "max(ee.detected_at) last_observed_at from aitutor.error_evidences ee "
         + "join aitutor.error_types et on et.id=ee.error_type_id join aitutor.attempts a on a.id=ee.attempt_id "
         + "left join aitutor.assessment_sessions x on x.id=a.assessment_session_id where a.student_id=cs.student_id "
         + "and a.status='SUBMITTED' and ((a.context='PRACTICE' and exists(select 1 from aitutor.exercise_skills es where es.exercise_id=a.exercise_id and es.skill_id=s.id)) "
-        + "or (a.context='ASSESSMENT' and x.skill_id=s.id and x.status='COMPLETED')) group by et.code) pattern "
+        + "or (a.context='ASSESSMENT' and x.skill_id=s.id and x.status='COMPLETED')) group by et.code,et.name) pattern "
         + "where pattern.attempt_count>=2 order by pattern.attempt_count desc,pattern.last_observed_at desc,pattern.error_code limit 1) ev on true "
         + "left join lateral (select e.id,e.title from aitutor.exercises e join aitutor.exercise_skills es on es.exercise_id=e.id "
         + "where es.skill_id=s.id and e.status='APPROVED' and exists(select 1 from aitutor.lesson_exercises le "
         + "join aitutor.lessons l on l.id=le.lesson_id where le.exercise_id=e.id and l.status='PUBLISHED') "
-        + "order by e.id limit 1) ex on true where cs.classroom_id=? order by u.full_name,s.code", classroomId);
+        + "order by e.id limit 1) ex on true where cs.classroom_id=? "
+        + "order by coalesce(nullif(btrim(u.full_name),''),u.username),s.code", classroomId);
   }
 
   public List<Map<String, Object>> exerciseChoices(long skillId) {
@@ -132,7 +138,8 @@ public class TeacherInsightsRepository {
   }
 
   public List<Map<String, Object>> recommendations(long teacherId, long classroomId) {
-    return db.queryForList("select r.id,r.student_id,u.full_name student_name,s.id skill_id,s.code skill_code,s.name skill_name,"
+    return db.queryForList("select r.id,r.student_id,coalesce(nullif(btrim(u.full_name),''),u.username) student_name,"
+        + "s.id skill_id,s.code skill_code,s.name skill_name,"
         + "r.recommendation_type,r.reason,r.exercise_id,ex.title exercise_title,r.status,r.assignment_id,"
         + "r.source_evidence_count,r.source_mastery_level,r.evidence_observed_at "
         + "from aitutor.recommendations r join aitutor.users u on u.id=r.student_id "

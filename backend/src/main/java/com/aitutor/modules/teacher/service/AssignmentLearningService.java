@@ -108,11 +108,12 @@ public class AssignmentLearningService {
       throw new IllegalArgumentException("Bài tập chưa được hỗ trợ trong luồng được giao.");
     var active = assignments.activePractice(studentId, ((Number) item.get("exercise_id")).longValue());
     if (active != null) {
-      if (!(active.get("assignment_id") instanceof Number owner)
-          || owner.longValue() != assignmentId)
-        throw new IllegalArgumentException("Hãy hoàn tất lượt làm bài hiện tại trước.");
-      return Map.of("assignmentId", assignmentId,
-          "run", learning.run(studentId, "attempt-" + active.get("id")));
+      long activeId = ((Number) active.get("id")).longValue();
+      if (active.get("assignment_id") instanceof Number owner && owner.longValue() == assignmentId) {
+        return Map.of("assignmentId", assignmentId,
+            "run", learning.run(studentId, "attempt-" + activeId));
+      }
+      learning.abandonPracticeAttempt(studentId, activeId);
     }
     var opened = learning.openPractice(studentId, exerciseId, publicLessonId, true);
     var run = (Map<?, ?>) opened.get("run");
@@ -138,15 +139,39 @@ public class AssignmentLearningService {
     learningRepo.one(Sql.LOCK_STUDENT_ASSESS, studentId);
     var active = assignments.activeSession(studentId, assessmentId);
     if (active != null) {
+      long activeId = ((Number) active.get("id")).longValue();
       if (!(active.get("assignment_id") instanceof Number owner)
-          || owner.longValue() != assignmentId)
-        throw new IllegalArgumentException("Đang có phiên đánh giá khác chưa hoàn tất.");
-      assignments.markInProgress(studentId, assignmentId);
-      return learning.resumeSession(studentId, ((Number) active.get("id")).longValue());
+          || owner.longValue() != assignmentId) {
+        if (!learning.abandonIfExpiredAssignmentSession(studentId, activeId)) {
+          throw new IllegalArgumentException("Đang có phiên đánh giá khác chưa hoàn tất.");
+        }
+      } else {
+        assignments.markInProgress(studentId, assignmentId);
+        return learning.resumeSession(studentId, activeId);
+      }
     }
     int previous = Math.toIntExact(assignments.sessionCount(studentId, assessmentId));
-    String prefix = "assessment-num-01-a".equals(assessment.get("code"))
-        ? (previous % 2 == 0 ? "ASMT-N01-0%" : "ASMT-N01-B-0%") : "";
+    if (assessment.get("created_by_teacher_id") == null) {
+      var resolved = learning.resolvePublishedSet(assessmentId);
+      if (resolved != null) {
+        if (!policies.supports(resolved.skillCode(), resolved.policyVersion()))
+          throw new IllegalArgumentException("Bài đánh giá chưa được hỗ trợ trong luồng hiện tại.");
+        String setVersion = resolved.skillCode().toLowerCase(java.util.Locale.ROOT).replace("-", "")
+            + "-assessment-set-" + resolved.setCode().toLowerCase(java.util.Locale.ROOT)
+            + "-v" + resolved.versionNumber();
+        long sessionId = assignments.createVersionedSession(assignmentId, assessmentId, studentId,
+            resolved.skillId(), resolved.lessonId(), setVersion, previous + 1,
+            resolved.questions().size(), resolved.questionSetId(), resolved.policyVersion(),
+            resolved.maxScore());
+        for (var question : resolved.questions()) {
+          assignments.addSessionQuestion(sessionId, question.exerciseId(),
+              question.versionId(), question.orderIndex());
+        }
+        assignments.markInProgress(studentId, assignmentId);
+        return learning.resumeSession(studentId, sessionId);
+      }
+    }
+    String prefix = "assessment-num-01-a".equals(assessment.get("code")) ? "ASMT-N01-0%" : "";
     var questions = assignments.assessmentQuestions(assessmentId, prefix);
     if (questions.isEmpty())
       throw new IllegalArgumentException("Bài đánh giá không có câu hỏi khả dụng.");
@@ -154,8 +179,7 @@ public class AssignmentLearningService {
     long lessonId = ((Number) questions.get(0).get("lesson_id")).longValue();
     String skillCode = String.valueOf(questions.get(0).get("skill_code"));
     String policyVersion = MasteryPolicyRegistry.defaultVersionForSkill(skillCode);
-    int expectedCount = assessment.get("created_by_teacher_id") == null
-        && ("NUM-02".equals(skillCode) || "NUM-03".equals(skillCode)) ? 11 : 5;
+    int expectedCount = ("NUM-02".equals(skillCode) || "NUM-03".equals(skillCode)) ? 11 : 5;
     if (questions.size() != expectedCount)
       throw new IllegalArgumentException("Bài đánh giá cần đúng " + expectedCount + " câu khả dụng.");
     if (!policies.supports(skillCode, policyVersion) || questions.stream().anyMatch(q ->

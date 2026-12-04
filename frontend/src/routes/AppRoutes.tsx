@@ -43,6 +43,11 @@ import {
   StudentResultsPage,
   StudentSkillProgressPage,
 } from "../features/student-profile/StudentProfilePages";
+import {
+  AssignedAssessmentPage,
+  AssignedPracticePage,
+  StudentAssignmentsPage,
+} from "../features/assignments/pages/StudentAssignmentsPages";
 const NotFound = () => (
   <main className="shell">
     <h1>Không tìm thấy trang</h1>
@@ -93,6 +98,9 @@ export function AppRoutes() {
         }
       />
       <Route path="/student/parent-link" element={<Student><StudentParentLinkPage /></Student>} />
+      <Route path="/student/assignments" element={<Student><StudentAssignmentsPage /></Student>} />
+      <Route path="/student/assignments/:assignmentId/practice" element={<Student><AssignedPracticePage /></Student>} />
+      <Route path="/student/assignments/:assignmentId/assessment" element={<Student><AssignedAssessmentPage /></Student>} />
       <Route
         path="/student/grades"
         element={

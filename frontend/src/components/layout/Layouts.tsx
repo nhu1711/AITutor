@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
   Home,
   KeyRound,
   LogOut,
@@ -130,6 +131,10 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
           <Link to="/student/grades" onClick={() => setMenuOpen(false)}>
             <BookOpen aria-hidden="true" size={18} />
             Học bài
+          </Link>
+          <Link to="/student/assignments" onClick={() => setMenuOpen(false)}>
+            <ClipboardList aria-hidden="true" size={18} />
+            Bài được giao
           </Link>
           <Link to="/change-password" onClick={() => setMenuOpen(false)}>
             <KeyRound aria-hidden="true" size={18} />

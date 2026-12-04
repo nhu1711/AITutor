@@ -16,7 +16,7 @@ export const teacherStudentSchema = z.object({
   id: positiveId,
   username: z.string(),
   fullName: z.string(),
-  gradeId: positiveId,
+  gradeId: positiveId.nullable(),
 });
 export const teacherContentSchema = z.object({
   id: positiveId,
@@ -24,6 +24,15 @@ export const teacherContentSchema = z.object({
   code: z.string(),
   title: z.string(),
   gradeId: positiveId,
+  subjectName: nullableText.optional(),
+  topicName: nullableText.optional(),
+  lessonCode: nullableText.optional(),
+  lessonTitle: nullableText.optional(),
+  skillCode: nullableText.optional(),
+  skillName: nullableText.optional(),
+  exerciseType: nullableText.optional(),
+  activeSetCode: nullableText.optional(),
+  activeSetVersion: z.number().int().positive().nullable().optional(),
 });
 export const teacherCurriculumLessonSchema = z.object({
   id: positiveId,
@@ -184,6 +193,7 @@ export const enrollTeacherStudentSchema = z.object({ username: z.string().trim()
 export const createTeacherAssignmentSchema = z.object({
   classroomId: positiveId,
   title: z.string().trim().min(1).max(150),
+  description: z.string().max(1000).optional(),
   kind: z.enum(["PRACTICE", "ASSESSMENT"]),
   contentIds: z.array(positiveId).min(1),
   studentIds: z.array(positiveId).min(1),
@@ -193,6 +203,7 @@ export const createTeacherAssignmentSchema = z.object({
 export const createTeacherAssessmentSchema = z.object({
   classroomId: positiveId,
   title: z.string().trim().min(1).max(150),
+  description: z.string().max(1000).optional(),
   exerciseIds: z.array(positiveId).min(1),
   studentIds: z.array(positiveId).min(1),
   availableFrom: z.string().optional(),

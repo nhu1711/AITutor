@@ -114,6 +114,25 @@ class AssignmentLearningServiceTest {
   }
 
   @Test
+  void openPracticeAbandonsOtherInProgressPracticeAttemptInsteadOfBlocking() {
+    when(assignments.assigned(42L, 10L, true))
+        .thenReturn(assignmentRow("PRACTICE", "ASSIGNED", null, Instant.now().plusSeconds(3600)));
+    when(assignments.practiceItem(10L, "ops01-p1")).thenReturn(Map.of(
+        "exercise_id", 99L, "public_id", "ops01-p1", "lesson_id", 20L, "lesson_code", "L-OPS-01"));
+    var staleSelfStudy = new HashMap<String, Object>();
+    staleSelfStudy.put("id", 300L);
+    staleSelfStudy.put("assignment_id", null);
+    when(assignments.activePractice(42L, 99L)).thenReturn(staleSelfStudy);
+    when(learning.openPractice(42L, "ops01-p1", "lesson-ops-01", true))
+        .thenReturn(Map.of("run", Map.of("id", "attempt-502")));
+
+    var opened = service.openPractice(session, 10L, "ops01-p1");
+    assertEquals(10L, opened.get("assignmentId"));
+    verify(learning).abandonPracticeAttempt(42L, 300L);
+    verify(assignments).linkPractice(42L, 502L, 10L);
+  }
+
+  @Test
   void startAssessmentBlocksRetakeAfterCompletion() {
     when(assignments.assigned(42L, 10L, true))
         .thenReturn(assignmentRow("ASSESSMENT", "COMPLETED", null, Instant.now().plusSeconds(3600)));
@@ -147,5 +166,69 @@ class AssignmentLearningServiceTest {
     assertEquals("session-888", started.get("id"));
     verify(assignments).createSession(10L, 55L, 42L, 4L, 8L, 1, 5);
     verify(assignments).markInProgress(42L, 10L);
+  }
+
+  @Test
+  void startAssessmentUsesAdminSelectedPublishedSetForSystemAssessment() {
+    when(assignments.assigned(42L, 10L, true))
+        .thenReturn(assignmentRow("ASSESSMENT", "ASSIGNED", null, Instant.now().plusSeconds(3600)));
+    var assessment = new HashMap<String, Object>();
+    assessment.put("assessment_id", 21L);
+    assessment.put("code", "assessment-skill-num-02");
+    assessment.put("status", "PUBLISHED");
+    assessment.put("created_by_teacher_id", null);
+    when(assignments.assessmentItem(10L)).thenReturn(assessment);
+    when(learningRepo.one(Sql.LOCK_STUDENT_ASSESS, 42L)).thenReturn(Map.of("id", 42L));
+    when(assignments.activeSession(42L, 21L)).thenReturn(null);
+    when(assignments.sessionCount(42L, 21L)).thenReturn(0L);
+    var resolved = new StudentLearningService.ResolvedAssessmentSet(
+        301L, 2L, 5L, "NUM-02", "B", 2, "num02-v1", java.math.BigDecimal.valueOf(11),
+        List.of(
+            new StudentLearningService.PinnedQuestion(101L, 1001L, 1),
+            new StudentLearningService.PinnedQuestion(102L, 1002L, 2)));
+    when(learning.resolvePublishedSet(21L)).thenReturn(resolved);
+    when(policies.supports("NUM-02", "num02-v1")).thenReturn(true);
+    when(assignments.createVersionedSession(10L, 21L, 42L, 2L, 5L,
+        "num02-assessment-set-b-v2", 1, 2, 301L, "num02-v1", java.math.BigDecimal.valueOf(11)))
+        .thenReturn(901L);
+    when(learning.resumeSession(42L, 901L)).thenReturn(Map.of("id", "session-901"));
+
+    var started = service.startAssessment(session, 10L);
+    assertEquals("session-901", started.get("id"));
+    verify(assignments, never()).assessmentQuestions(anyLong(), any());
+    verify(assignments).createVersionedSession(10L, 21L, 42L, 2L, 5L,
+        "num02-assessment-set-b-v2", 1, 2, 301L, "num02-v1", java.math.BigDecimal.valueOf(11));
+    verify(assignments).addSessionQuestion(901L, 101L, 1001L, 1);
+    verify(assignments).addSessionQuestion(901L, 102L, 1002L, 2);
+    verify(assignments).markInProgress(42L, 10L);
+  }
+
+  @Test
+  void startAssessmentAbandonsExpiredSessionFromAnotherAssignment() {
+    when(assignments.assigned(42L, 10L, true))
+        .thenReturn(assignmentRow("ASSESSMENT", "ASSIGNED", null, Instant.now().plusSeconds(3600)));
+    var assessment = new HashMap<String, Object>();
+    assessment.put("assessment_id", 21L);
+    assessment.put("code", "assessment-skill-num-04");
+    assessment.put("status", "PUBLISHED");
+    assessment.put("created_by_teacher_id", null);
+    when(assignments.assessmentItem(10L)).thenReturn(assessment);
+    when(learningRepo.one(Sql.LOCK_STUDENT_ASSESS, 42L)).thenReturn(Map.of("id", 42L));
+    when(assignments.activeSession(42L, 21L)).thenReturn(Map.of("id", 700L, "assignment_id", 9L));
+    when(learning.abandonIfExpiredAssignmentSession(42L, 700L)).thenReturn(true);
+    when(assignments.sessionCount(42L, 21L)).thenReturn(1L);
+    var resolved = new StudentLearningService.ResolvedAssessmentSet(
+        401L, 4L, 8L, "NUM-04", "A", 1, "num04-v1", java.math.BigDecimal.valueOf(5),
+        List.of(new StudentLearningService.PinnedQuestion(201L, 2001L, 1)));
+    when(learning.resolvePublishedSet(21L)).thenReturn(resolved);
+    when(policies.supports("NUM-04", "num04-v1")).thenReturn(true);
+    when(assignments.createVersionedSession(10L, 21L, 42L, 4L, 8L,
+        "num04-assessment-set-a-v1", 2, 1, 401L, "num04-v1", java.math.BigDecimal.valueOf(5)))
+        .thenReturn(902L);
+    when(learning.resumeSession(42L, 902L)).thenReturn(Map.of("id", "session-902"));
+
+    var started = service.startAssessment(session, 10L);
+    assertEquals("session-902", started.get("id"));
+    verify(learning).abandonIfExpiredAssignmentSession(42L, 700L);
   }
 }

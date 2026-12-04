@@ -101,9 +101,14 @@ public class TeacherInsightsService {
       long skillId = longValue(signal.get("skill_id"));
       long exerciseId = longValue(signal.get("exercise_id"));
       String key = teacherId + ":" + classroomId + ":" + studentId + ":" + skillId + ":" + type + ":" + observedAt;
-      String reason = "Error Evidence được ghi nhận ở " + evidenceAttemptCount + " lượt làm riêng biệt ("
-          + text(signal.get("error_codes"))
-          + ") ở kỹ năng " + text(signal.get("skill_code")) + "; Mastery hiện là " + mastery
+      String errorLabel = text(signal.get("error_name")).isBlank()
+          ? text(signal.get("error_codes"))
+          : text(signal.get("error_name"));
+      String skillLabel = text(signal.get("skill_name")).isBlank()
+          ? text(signal.get("skill_code"))
+          : text(signal.get("skill_name"));
+      String reason = "Ghi nhận lỗi lặp lại ở " + evidenceAttemptCount + " lượt làm riêng biệt ("
+          + errorLabel + ") ở kỹ năng " + skillLabel + "; mức hiện tại: " + masteryLabel(mastery)
           + ". Đây là gợi ý ôn tập từ các bản ghi, không kết luận nguyên nhân hoặc năng lực học sinh.";
       repo.insertRecommendation(key, teacherId, classroomId, studentId, skillId, exerciseId, reason,
           evidenceAttemptCount, mastery, java.time.Instant.parse(observedAt));
@@ -171,6 +176,15 @@ public class TeacherInsightsService {
           text(row.get("status")), row.get("assignment_id") == null ? null : nullableLong(row.get("assignment_id"))));
     }
     return List.copyOf(output);
+  }
+
+  private String masteryLabel(String level) {
+    return switch (level) {
+      case "MASTERED" -> "Thành thạo";
+      case "NEARLY_MASTERED" -> "Gần thành thạo";
+      case "DEVELOPING" -> "Đang phát triển";
+      default -> "Chưa bắt đầu";
+    };
   }
 
   private int number(Object value) { return value == null ? 0 : ((Number) value).intValue(); }

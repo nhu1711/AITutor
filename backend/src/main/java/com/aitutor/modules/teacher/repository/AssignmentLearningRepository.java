@@ -105,8 +105,11 @@ public class AssignmentLearningRepository {
         + "join aitutor.lessons x on x.id=ls.lesson_id and x.status='PUBLISHED' "
         + "where ls.skill_id=s.id order by ls.lesson_id limit 1) linked on true "
         + "join aitutor.lessons l on l.id=linked.lesson_id "
-        + "join lateral (select id from aitutor.exercise_versions ev "
-        + "where ev.exercise_id=e.id order by ev.version_number desc limit 1) v on true "
+        + "join lateral (select ev.id from aitutor.exercise_versions ev "
+        + "left join aitutor.exercise_version_publications p "
+        + "on p.exercise_version_id=ev.id and p.exercise_id=ev.exercise_id "
+        + "where ev.exercise_id=e.id order by coalesce(p.is_current,false) desc,"
+        + "(p.exercise_version_id is not null) desc,ev.version_number desc limit 1) v on true "
         + "where ae.assessment_id=? and e.status='APPROVED' "
         + "and (? = '' or e.code like ?) "
         + "order by ae.order_index,e.id", assessmentId, codePrefix, codePrefix);
@@ -126,18 +129,30 @@ public class AssignmentLearningRepository {
         assignmentId, attemptNumber, totalCount);
   }
 
+  public long createVersionedSession(long assignmentId, long assessmentId, long studentId,
+      long skillId, long lessonId, String questionSetVersion, int attemptNumber, int totalCount,
+      long questionSetId, String policyVersion, java.math.BigDecimal maxScore) {
+    return db.queryForObject("insert into aitutor.assessment_sessions(assignment_id,assessment_id,"
+        + "student_id,skill_id,lesson_id,question_set_version,attempt_number,total_count,"
+        + "question_set_id,policy_version,max_score) "
+        + "values (?,?,?,?,?,?,?,?,?,?,?) returning id", Long.class,
+        assignmentId, assessmentId, studentId, skillId, lessonId, questionSetVersion,
+        attemptNumber, totalCount, questionSetId, policyVersion, maxScore);
+  }
+
   public void addSessionQuestion(long sessionId, long exerciseId, long versionId, int order) {
     db.update("insert into aitutor.assessment_session_questions(session_id,exercise_id,"
         + "exercise_version_id,order_index) values (?,?,?,?)", sessionId, exerciseId, versionId, order);
   }
 
   public List<Map<String, Object>> teacherStatus(long assignmentId) {
-    return db.queryForList("select u.id student_id,u.full_name,x.status,x.completed_at,"
+    return db.queryForList("select u.id student_id,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,"
+        + "x.status,x.completed_at,"
         + "(select count(*) from aitutor.attempts a where a.assignment_id=x.assignment_id "
         + "and a.student_id=x.student_id and a.status='SUBMITTED') attempt_count,"
         + "(select count(*) from aitutor.attempts a where a.assignment_id=x.assignment_id "
         + "and a.student_id=x.student_id and a.status='SUBMITTED' and a.is_correct) correct_count "
         + "from aitutor.assignment_students x join aitutor.users u on u.id=x.student_id "
-        + "where x.assignment_id=? order by u.full_name,u.id", assignmentId);
+        + "where x.assignment_id=? order by coalesce(nullif(btrim(u.full_name),''),u.username),u.id", assignmentId);
   }
 }

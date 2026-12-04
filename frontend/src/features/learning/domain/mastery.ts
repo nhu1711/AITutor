@@ -1,5 +1,18 @@
 import type { Attempt, MasteryLevel } from "../../../types/learning";
 
+const MASTERY_LABELS: Record<string, string> = {
+  MASTERED: "Đã thành thạo",
+  NEARLY_MASTERED: "Gần thành thạo",
+  DEVELOPING: "Đang phát triển",
+  NOT_STARTED: "Chưa đủ dữ liệu",
+};
+
+export function formatMasteryLabel(level: string | undefined) {
+  if (!level) return "Chưa đủ dữ liệu";
+  const label = MASTERY_LABELS[level] ?? "Chưa đủ dữ liệu";
+  return level === "NOT_STARTED" ? label : `${label} (thử nghiệm)`;
+}
+
 export type MasteryEvaluation = {
   level: MasteryLevel;
   correctCount: number;

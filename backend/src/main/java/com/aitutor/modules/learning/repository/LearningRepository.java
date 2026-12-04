@@ -106,6 +106,11 @@ public class LearningRepository {
     SESSION_COUNT("select count(*) n from aitutor.assessment_sessions where student_id=? and assessment_id=?"),
     SELECTION_TABLE_EXISTS("select to_regclass('aitutor.assessment_set_selections') is not null present"),
     SELECTED_ASSESSMENT_SET("select question_set_id from aitutor.assessment_set_selections where assessment_id=? and skill_id=? and lesson_id=?"),
+    ASSESSMENT_SET_SCOPE("select distinct qs.skill_id,qs.lesson_id,s.code skill_code "
+        + "from aitutor.assessment_question_sets qs join aitutor.skills s on s.id=qs.skill_id "
+        + "where qs.assessment_id=? order by qs.skill_id,qs.lesson_id"),
+    ABANDON_SESSION("update aitutor.assessment_sessions set status='ABANDONED' where id=? and status='IN_PROGRESS'"),
+    ABANDON_SESSION_ATTEMPTS("update aitutor.attempts set status='ABANDONED' where assessment_session_id=? and status='IN_PROGRESS'"),
     ASSESSMENT_SETS("select qs.id,qs.set_code,qs.version_number,qs.status,qs.policy_version,qs.max_score,a.status assessment_status,a.hints_allowed "
         + "from aitutor.assessment_question_sets qs join aitutor.lesson_skills ls on ls.lesson_id=qs.lesson_id and ls.skill_id=qs.skill_id "
         + "join aitutor.assessments a on a.id=qs.assessment_id where qs.assessment_id=? and qs.skill_id=? and qs.lesson_id=? "

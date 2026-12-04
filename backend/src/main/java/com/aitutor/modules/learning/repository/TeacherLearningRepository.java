@@ -31,6 +31,8 @@ public class TeacherLearningRepository {
         + "from aitutor.skills s join aitutor.users u on u.id=? "
         + "left join aitutor.mastery m on m.student_id=u.id and m.skill_id=s.id "
         + "where s.review_status='APPROVED' and (s.grade_id=u.grade_id "
+        + "or exists (select 1 from aitutor.classroom_students cs join aitutor.classrooms c "
+        + "on c.id=cs.classroom_id where cs.student_id=u.id and c.grade_id=s.grade_id) "
         + "or exists (select 1 from aitutor.attempts a join aitutor.exercise_skills es "
         + "on es.exercise_id=a.exercise_id where a.student_id=u.id and es.skill_id=s.id) "
         + "or exists (select 1 from aitutor.assessment_sessions x "

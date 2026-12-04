@@ -42,25 +42,13 @@ import {
   useSubjectOutline,
 } from "../hooks/useLearning";
 import { learningApi } from "../api/learningApi";
+import { formatMasteryLabel } from "../domain/mastery";
 import type {
   AssessmentResult,
   AssessmentSessionStart,
   ExerciseAnswer,
   PracticeProgress,
 } from "../../../types/learning";
-
-const MASTERY_LABELS: Record<string, string> = {
-  MASTERED: "Đã thành thạo",
-  NEARLY_MASTERED: "Gần thành thạo",
-  DEVELOPING: "Đang phát triển",
-  NOT_STARTED: "Chưa đủ dữ liệu",
-};
-
-function formatMasteryLabel(level: string | undefined) {
-  if (!level) return "Chưa đủ dữ liệu";
-  const label = MASTERY_LABELS[level] ?? "Chưa đủ dữ liệu";
-  return level === "NOT_STARTED" ? label : `${label} (thử nghiệm)`;
-}
 
 function QueryState({
   loading,
@@ -126,6 +114,14 @@ export function StudentDashboardPage() {
       <div className="learning-hero">
         <span className="learning-chip">Hành trình hôm nay</span>
         <h1>Hãy bắt đầu khám phá cùng gia sư Catemy nhé.</h1>
+        <div className="learning-actions">
+          <Link className="button" to="/student/assignments">
+            Bài được giao
+          </Link>
+          <Link className="button secondary" to="/student/grades">
+            Vào học bài
+          </Link>
+        </div>
         <img
           className="learning-hero-cat"
           src="/images/cat-encourage-cutout-v2.png"

@@ -114,22 +114,20 @@ public class TeacherCoreService {
     ownedClass(teacherId, classId, false);
     return repo.students(classId).stream().map(row -> new Student(
         ((Number) row.get("id")).longValue(), String.valueOf(row.get("username")),
-        String.valueOf(row.get("full_name")), ((Number) row.get("grade_id")).longValue())).toList();
+        String.valueOf(row.get("full_name")), nullableLong(row.get("grade_id")))).toList();
   }
 
   @Transactional
   public Student enroll(HttpSession session, long classId, String username) {
     long teacherId = teacher(session);
-    var classroom = ownedClass(teacherId, classId, true);
+    ownedClass(teacherId, classId, true);
     var student = repo.activeStudent(username.trim());
-    if (student == null || student.get("grade_id") == null
-        || ((Number) student.get("grade_id")).longValue()
-            != ((Number) classroom.get("grade_id")).longValue())
-      throw new IllegalArgumentException("Không tìm thấy học sinh hợp lệ cùng khối lớp.");
+    if (student == null)
+      throw new IllegalArgumentException("Không tìm thấy tài khoản học sinh đang hoạt động.");
     long studentId = ((Number) student.get("id")).longValue();
     repo.enroll(classId, studentId);
     return new Student(studentId, String.valueOf(student.get("username")),
-        String.valueOf(student.get("full_name")), ((Number) student.get("grade_id")).longValue());
+        String.valueOf(student.get("full_name")), nullableLong(student.get("grade_id")));
   }
 
   @Transactional
@@ -155,9 +153,20 @@ public class TeacherCoreService {
         default -> true;
       };
     }).map(row -> new Content(
-        ((Number) row.get("id")).longValue(), String.valueOf(row.get("kind")),
-        (String) row.get("code"), String.valueOf(row.get("title")),
-        ((Number) row.get("grade_id")).longValue())).toList();
+        ((Number) row.get("id")).longValue(),
+        String.valueOf(row.get("kind")),
+        (String) row.get("code"),
+        String.valueOf(row.get("title")),
+        ((Number) row.get("grade_id")).longValue(),
+        (String) row.get("subject_name"),
+        (String) row.get("topic_name"),
+        (String) row.get("lesson_code"),
+        (String) row.get("lesson_title"),
+        (String) row.get("skill_code"),
+        (String) row.get("skill_name"),
+        (String) row.get("exercise_type"),
+        (String) row.get("active_set_code"),
+        nullableInt(row.get("active_set_version")))).toList();
   }
 
   @Transactional(readOnly = true)
@@ -216,6 +225,8 @@ public class TeacherCoreService {
     if (request.exerciseIds().size() != 5
         || new HashSet<>(request.exerciseIds()).size() != 5)
       throw new IllegalArgumentException("Bài đánh giá cần đúng 5 câu hỏi khác nhau.");
+    if (repo.hasElevenQuestionSkill(request.exerciseIds()))
+      throw new IllegalArgumentException("Kỹ năng Đọc số và Viết số 0–10 cần đủ 11 câu chuẩn; hãy dùng mục Giao bài đánh giá có sẵn.");
     for (long exerciseId : request.exerciseIds()) {
       if (!repo.supportedAssessmentExercise(exerciseId, gradeId))
         throw new IllegalArgumentException("Câu hỏi chưa được duyệt hoặc chưa được hỗ trợ.");
@@ -278,6 +289,14 @@ public class TeacherCoreService {
         String.valueOf(row.get("status")), time(row.get("assigned_at")),
         time(row.get("available_from")), time(row.get("due_at")),
         repo.itemIds(id, kind), repo.assignedStudentIds(id));
+  }
+
+  private Long nullableLong(Object value) {
+    return value instanceof Number number ? number.longValue() : null;
+  }
+
+  private Integer nullableInt(Object value) {
+    return value instanceof Number number ? number.intValue() : null;
   }
 
   private Instant time(Object value) {

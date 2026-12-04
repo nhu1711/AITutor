@@ -21,6 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class StudentLearningService {
   // This policy identifier denotes the unchanged NUM-01 policy; future policies must use a new implementation.
   private static final String NUM01_POLICY_VERSION = "num01-v1";
+  public record PinnedQuestion(long exerciseId, long versionId, int orderIndex) {}
+  public record ResolvedAssessmentSet(long questionSetId, long skillId, long lessonId,
+      String skillCode, String setCode, int versionNumber, String policyVersion,
+      BigDecimal maxScore, List<PinnedQuestion> questions) {}
+
   private final LearningRepository repo;
   private final CurriculumLearningService curriculum;
   private final GradingDispatcher grader;
@@ -95,10 +100,11 @@ public class StudentLearningService {
     repo.one(Sql.LOCK_STUDENT_OPEN, student);
     var existing = repo.rows(Sql.ACTIVE_PRACTICE, student, exerciseNumeric);
     if (!existing.isEmpty()) {
-      var current = ownedAttempt(student, "attempt-" + existing.get(0).get("id"));
+      long existingId = ((Number) existing.get(0).get("id")).longValue();
+      var current = ownedAttempt(student, "attempt-" + existingId);
       if (current.get("assignment_id") != null) {
-        if (restart) throw new IllegalArgumentException("Hãy hoàn tất bài được giao trước.");
-        checkAssignedWindow(current.get("assignment_id"));
+        repo.update(Sql.ABANDON_PRACTICE, existingId);
+        existing = List.of();
       }
     }
     if (restart && !existing.isEmpty()) {
@@ -145,6 +151,26 @@ public class StudentLearningService {
     boolean correct = Boolean.TRUE.equals(attempt.get("is_correct"));
     return Map.of("attemptId", "attempt-" + attempt.get("id"), "correct", correct,
         "feedback", correct ? "Chính xác." : "Sai rồi, em thử lại nhé.");
+  }
+
+  private boolean isAssignedWindowClosed(Object assignmentId) {
+    if (!(assignmentId instanceof Number number)) return false;
+    var gate = repo.one(Sql.ASSIGNMENT_GATE, number.longValue());
+    if (!"PUBLISHED".equals(gate.get("status"))) return true;
+    return gate.get("due_at") instanceof Date due && !due.toInstant().isAfter(Instant.now());
+  }
+
+  public boolean abandonIfExpiredAssignmentSession(long student, long sessionId) {
+    var session = ownedSession(student, sessionId);
+    if (!isAssignedWindowClosed(session.get("assignment_id"))) return false;
+    repo.update(Sql.ABANDON_SESSION_ATTEMPTS, sessionId);
+    repo.update(Sql.ABANDON_SESSION, sessionId);
+    return true;
+  }
+
+  public void abandonPracticeAttempt(long student, long attemptId) {
+    ownedAttempt(student, "attempt-" + attemptId);
+    repo.update(Sql.ABANDON_PRACTICE, attemptId);
   }
 
   private void checkAssignedWindow(Object assignmentId) {
@@ -278,8 +304,9 @@ public class StudentLearningService {
     var existing = repo.rows(Sql.ACTIVE_ASSESS, student, assessmentId());
     if (!existing.isEmpty()) {
       long existingId = ((Number) existing.get(0).get("id")).longValue();
-      checkAssignedWindow(ownedSession(student, existingId).get("assignment_id"));
-      return sessionStart(student, existingId);
+      if (!abandonIfExpiredAssignmentSession(student, existingId)) {
+        return sessionStart(student, existingId);
+      }
     }
     int previous = ((Number) repo.one(Sql.SESSION_COUNT, student, assessmentId()).get("n")).intValue();
     var sets = verifiedNum01Sets(assessmentId(), skillId(), lessonId());
@@ -313,7 +340,10 @@ public class StudentLearningService {
     long skillId=((Number)row.get("skill_id")).longValue(), lessonId=((Number)row.get("lesson_id")).longValue();
     repo.one(Sql.LOCK_STUDENT_ASSESS,student);
     var active=repo.rows(Sql.ACTIVE_ASSESS,student,assessment);
-    if(!active.isEmpty()) return sessionStart(student,((Number)active.get(0).get("id")).longValue());
+    if(!active.isEmpty()) {
+      long activeId=((Number)active.get(0).get("id")).longValue();
+      if(!abandonIfExpiredAssignmentSession(student,activeId)) return sessionStart(student,activeId);
+    }
     int previous=((Number)repo.one(Sql.SESSION_COUNT,student,assessment).get("n")).intValue();
     var records=repo.rows(Sql.ASSESSMENT_SETS,assessment,skillId,lessonId);
     var sets=VersionedAssessmentSets.published(repo,selectedRecords(records,assessment,skillId,lessonId));
@@ -416,7 +446,10 @@ public class StudentLearningService {
     long assessment = ((Number) ids.get(0).get("id")).longValue();
     repo.one(Sql.LOCK_STUDENT_ASSESS, student);
     var active = repo.rows(Sql.ACTIVE_ASSESS, student, assessment);
-    if (!active.isEmpty()) return sessionStart(student, ((Number) active.get(0).get("id")).longValue());
+    if (!active.isEmpty()) {
+      long activeId = ((Number) active.get(0).get("id")).longValue();
+      if (!abandonIfExpiredAssignmentSession(student, activeId)) return sessionStart(student, activeId);
+    }
     int previous = ((Number) repo.one(Sql.SESSION_COUNT, student, assessment).get("n")).intValue();
     var records = repo.rows(Sql.ASSESSMENT_SETS, assessment, skill, lesson);
     var sets = VersionedAssessmentSets.published(repo, selectedRecords(records, assessment, skill, lesson));
@@ -452,6 +485,51 @@ public class StudentLearningService {
         previousNumber = n.intValue();
       }
     }
+  }
+
+  /** Resolve and verify the active published question set selected for a system assessment. */
+  public ResolvedAssessmentSet resolvePublishedSet(long assessmentId) {
+    var scopes = repo.rows(Sql.ASSESSMENT_SET_SCOPE, assessmentId);
+    if (scopes.isEmpty()) return null;
+    if (scopes.size() != 1) throw new IllegalStateException("Không thể xác định bộ câu hỏi của bài đánh giá.");
+    var scope = scopes.get(0);
+    long skill = ((Number) scope.get("skill_id")).longValue();
+    long lesson = ((Number) scope.get("lesson_id")).longValue();
+    String skillCode = String.valueOf(scope.get("skill_code"));
+    VersionedAssessmentSets.Definition selected;
+    if ("NUM-01".equals(skillCode)) {
+      var sets = verifiedNum01Sets(assessmentId, skill, lesson);
+      if (sets.isEmpty()) return null;
+      selected = sets.get(0);
+    } else if ("NUM-02".equals(skillCode) || "NUM-03".equals(skillCode)) {
+      boolean writing = "NUM-03".equals(skillCode);
+      var records = repo.rows(Sql.ASSESSMENT_SETS, assessmentId, skill, lesson);
+      var sets = VersionedAssessmentSets.published(repo, selectedRecords(records, assessmentId, skill, lesson));
+      if (sets.isEmpty()) throw new IllegalStateException("Bộ câu hỏi chưa được công bố.");
+      validateRecognitionSets(sets, writing ? "skill-num-03" : "skill-num-02",
+          writing ? "num03-v1" : "num02-v1", writing ? "WRITE_NUMBER" : "SPEAK_NUMBER");
+      selected = sets.get(0);
+    } else {
+      var added = CurriculumLearningService.ADDED_SKILLS.stream()
+          .filter(item -> item.skillCode().equals(skillCode)).findFirst()
+          .orElseThrow(() -> new IllegalStateException("Kỹ năng chưa được hỗ trợ."));
+      var records = repo.rows(Sql.ASSESSMENT_SETS, assessmentId, skill, lesson);
+      var sets = VersionedAssessmentSets.published(repo, selectedRecords(records, assessmentId, skill, lesson));
+      if (sets.size() != 1) throw new IllegalStateException("Bộ câu hỏi chưa được công bố.");
+      validateAddedSet(added, sets.get(0));
+      selected = sets.get(0);
+    }
+    var set = selected.set();
+    var pinned = selected.questions().stream().map(q -> new PinnedQuestion(
+        ((Number) q.get("numeric_id")).longValue(),
+        ((Number) q.get("version_numeric_id")).longValue(),
+        ((Number) q.get("order_index")).intValue())).toList();
+    BigDecimal maxScore = set.get("max_score") instanceof BigDecimal score
+        ? score : new BigDecimal(String.valueOf(set.get("max_score")));
+    return new ResolvedAssessmentSet(
+        ((Number) set.get("id")).longValue(), skill, lesson, skillCode,
+        String.valueOf(set.get("set_code")), ((Number) set.get("version_number")).intValue(),
+        String.valueOf(set.get("policy_version")), maxScore, pinned);
   }
 
   /** Validate the exact immutable version before an administrator can select it. */
