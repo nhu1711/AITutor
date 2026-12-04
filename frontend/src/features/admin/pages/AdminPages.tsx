@@ -258,6 +258,14 @@ export function AdminDashboardPage() {
           <h2>Tài khoản & Phân quyền</h2>
           <p>Duyệt giáo viên chờ phê duyệt, phân vai trò và khóa/mở khóa tài khoản.</p>
         </Link>
+        <Link className="admin-overview-card" to="/admin/curriculum">
+          <h2>Chương trình học</h2>
+          <p>Quản lý Môn học, Chủ đề, Chuẩn đầu ra, Kỹ năng (tiên quyết) và Bài học.</p>
+        </Link>
+        <Link className="admin-overview-card" to="/admin/materials">
+          <h2>Quản lý học liệu</h2>
+          <p>Soạn học liệu đa thành phần, gắn bài học/kỹ năng và phê duyệt phát hành.</p>
+        </Link>
         <Link className="admin-overview-card" to="/admin/errors">
           <h2>Danh mục lỗi & Ánh xạ kỹ năng</h2>
           <p>Quản lý danh mục lỗi quan sát được và ánh xạ với từng kỹ năng chương trình.</p>

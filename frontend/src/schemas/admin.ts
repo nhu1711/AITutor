@@ -84,3 +84,168 @@ export const updateAdminErrorTypeSchema = z.object({
 export const updateErrorTypeSkillsSchema = z.object({
   skillIds: z.array(positiveId),
 });
+
+// UC-24: Curriculum management
+export const publishStatusSchema = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]);
+export const skillReviewStatusSchema = z.enum([
+  "DRAFT",
+  "TEACHER_REVIEWED",
+  "APPROVED",
+  "DEPRECATED",
+]);
+export const subjectStatusSchema = z.enum(["ACTIVE", "INACTIVE"]);
+export const lessonSkillRoleSchema = z.enum(["PRIMARY", "SUPPORTING"]);
+
+export const adminGradeSchema = z.object({
+  id: positiveId,
+  gradeNumber: z.number().int(),
+  name: z.string(),
+});
+
+export const adminSubjectSchema = z.object({
+  id: positiveId,
+  code: z.string(),
+  name: z.string(),
+  description: nullableText,
+  status: subjectStatusSchema,
+  gradeIds: z.array(positiveId),
+});
+
+export const adminTopicSchema = z.object({
+  id: positiveId,
+  gradeId: positiveId,
+  gradeName: z.string(),
+  subjectId: positiveId,
+  subjectCode: z.string(),
+  subjectName: z.string(),
+  code: z.string(),
+  name: z.string(),
+  description: nullableText,
+  orderIndex: z.number().int().nonnegative(),
+  status: publishStatusSchema,
+});
+
+export const adminOutcomeSchema = z.object({
+  id: positiveId,
+  gradeId: positiveId,
+  subjectId: positiveId,
+  code: z.string(),
+  description: z.string(),
+  sourceDocument: z.string(),
+  sourcePage: nullableText,
+});
+
+export const adminCurriculumSkillSchema = z.object({
+  id: positiveId,
+  gradeId: positiveId,
+  subjectId: positiveId,
+  code: z.string(),
+  name: z.string(),
+  description: nullableText,
+  observableIndicator: nullableText,
+  evidenceExample: nullableText,
+  reviewStatus: skillReviewStatusSchema,
+  outcomeIds: z.array(positiveId),
+  prerequisiteSkillIds: z.array(positiveId),
+});
+
+export const adminLessonSkillLinkSchema = z.object({
+  skillId: positiveId,
+  skillCode: z.string(),
+  skillName: z.string(),
+  role: lessonSkillRoleSchema,
+});
+
+export const adminLessonSchema = z.object({
+  id: positiveId,
+  topicId: positiveId,
+  topicCode: z.string(),
+  topicName: z.string(),
+  code: z.string(),
+  title: z.string(),
+  description: nullableText,
+  orderIndex: z.number().int().nonnegative(),
+  status: publishStatusSchema,
+  version: positiveId,
+  skills: z.array(adminLessonSkillLinkSchema),
+});
+
+export const adminCurriculumOverviewSchema = z.object({
+  grades: z.array(adminGradeSchema),
+  subjects: z.array(adminSubjectSchema),
+  topics: z.array(adminTopicSchema),
+  outcomes: z.array(adminOutcomeSchema),
+  skills: z.array(adminCurriculumSkillSchema),
+  lessons: z.array(adminLessonSchema),
+});
+
+// UC-25: Learning materials management
+export const materialTypeSchema = z.enum([
+  "TEXT",
+  "IMAGE",
+  "VIDEO",
+  "AUDIO",
+  "MULTIMEDIA",
+  "INTERACTIVE",
+  "LINK",
+]);
+export const materialStatusSchema = z.enum(["DRAFT", "APPROVED", "ARCHIVED"]);
+export const materialOriginSchema = z.enum(["EDITORIAL", "AI"]);
+export const materialComponentTypeSchema = z.enum([
+  "TEXT",
+  "IMAGE",
+  "VIDEO",
+  "AUDIO",
+  "TTS",
+  "INTERACTIVE",
+  "EMBED",
+]);
+
+export const adminMaterialComponentSchema = z.object({
+  id: positiveId,
+  componentType: materialComponentTypeSchema,
+  orderIndex: z.number().int().nonnegative(),
+  text: nullableText,
+  mediaResourceId: positiveId.nullable(),
+  storageUrl: nullableText,
+  mimeType: nullableText,
+  altText: nullableText,
+  transcript: nullableText,
+  durationSeconds: z.number().nullable(),
+  rightsNote: nullableText,
+});
+
+export const adminMaterialLessonRefSchema = z.object({
+  id: positiveId,
+  code: z.string(),
+  title: z.string(),
+  topicName: nullableText,
+  orderIndex: z.number().int().nonnegative().nullable().optional(),
+});
+
+export const adminMaterialSkillRefSchema = z.object({
+  id: positiveId,
+  code: z.string(),
+  name: z.string(),
+});
+
+export const adminMaterialSchema = z.object({
+  id: positiveId,
+  code: z.string(),
+  title: z.string(),
+  materialType: materialTypeSchema,
+  description: nullableText,
+  origin: materialOriginSchema,
+  status: materialStatusSchema,
+  version: positiveId,
+  createdAt: nullableText,
+  referencedCount: z.number().int().nonnegative().default(0),
+  components: z.array(adminMaterialComponentSchema),
+  lessons: z.array(adminMaterialLessonRefSchema),
+  skills: z.array(adminMaterialSkillRefSchema),
+});
+
+export const adminMaterialReferencesSchema = z.object({
+  lessons: z.array(adminMaterialLessonRefSchema),
+  skills: z.array(adminMaterialSkillRefSchema),
+});

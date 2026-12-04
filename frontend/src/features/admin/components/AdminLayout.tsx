@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from "react";
 import {
   AlertTriangle,
+  BookOpen,
   ClipboardCheck,
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -136,6 +138,22 @@ export function AdminLayout({ children }: PropsWithChildren) {
             </NavLink>
 
             <p className="admin-nav-group-label">Nội dung & Chẩn đoán</p>
+            <NavLink
+              to="/admin/curriculum"
+              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <BookOpen aria-hidden="true" size={18} />
+              <span>Chương trình học</span>
+            </NavLink>
+            <NavLink
+              to="/admin/materials"
+              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <FileText aria-hidden="true" size={18} />
+              <span>Quản lý học liệu</span>
+            </NavLink>
             <NavLink
               to="/admin/errors"
               className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
