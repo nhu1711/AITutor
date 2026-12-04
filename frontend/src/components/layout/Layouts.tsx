@@ -125,7 +125,21 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
           </Link>
           {kind !== "Không gian học sinh" ? <button className="headbar-logout" type="button" onClick={logout}><LogOut aria-hidden="true" size={18} />Đăng xuất</button> : null}
         </div>
-        {kind === "Không gian học sinh" ? <div className="student-headbar-actions"><StudentAvatarMenu logout={logout} /><button className="headbar-logout" type="button" onClick={logout}><LogOut aria-hidden="true" size={18} />Đăng xuất</button></div> : null}
+        {kind === "Không gian học sinh" ? (
+          <div className="student-headbar-actions">
+            <StudentAvatarMenu
+              logout={logout}
+              onOpen={() => {
+                setMenuOpen(false);
+                setExploreOpen(false);
+              }}
+            />
+            <button className="headbar-logout" type="button" onClick={logout}>
+              <LogOut aria-hidden="true" size={18} />
+              <span>Đăng xuất</span>
+            </button>
+          </div>
+        ) : null}
       </nav>
       <p className="learning-space-label">{kind}</p>
       <div className="learning-shell-content">{children}</div>

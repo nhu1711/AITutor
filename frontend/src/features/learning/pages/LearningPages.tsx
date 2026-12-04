@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
@@ -47,6 +48,19 @@ import type {
   ExerciseAnswer,
   PracticeProgress,
 } from "../../../types/learning";
+
+const MASTERY_LABELS: Record<string, string> = {
+  MASTERED: "Đã thành thạo",
+  NEARLY_MASTERED: "Gần thành thạo",
+  DEVELOPING: "Đang phát triển",
+  NOT_STARTED: "Chưa đủ dữ liệu",
+};
+
+function formatMasteryLabel(level: string | undefined) {
+  if (!level) return "Chưa đủ dữ liệu";
+  const label = MASTERY_LABELS[level] ?? "Chưa đủ dữ liệu";
+  return level === "NOT_STARTED" ? label : `${label} (thử nghiệm)`;
+}
 
 function QueryState({
   loading,
@@ -432,7 +446,7 @@ export function LessonDetailPage() {
               <strong>Kỹ năng chính</strong>
               <span>{query.data.skills[0]?.skill.name}</span>
               {mastery.data ? (
-                <small role="status">Mức kỹ năng: {mastery.data.level.replaceAll("_", " ")}</small>
+                <small role="status">Mức kỹ năng: {formatMasteryLabel(mastery.data.level)}</small>
               ) : null}
               {latestAssessment.data ? (
                 <small>Lần kiểm tra gần nhất: {latestAssessment.data.correctCount}/{latestAssessment.data.total} câu đúng</small>
@@ -528,6 +542,7 @@ export function LearnPage() {
 export function PracticePage() {
   const { lessonId = "" } = useParams();
   const { profile } = useAuth();
+  const queryClient = useQueryClient();
   const query = usePracticeExercises(lessonId);
   const lessonQuery = useLesson(lessonId);
   const completedQuery = useCompletedPractice(lessonId);
@@ -579,6 +594,7 @@ export function PracticePage() {
   }, [index, lessonId, query.data]);
 
   function recordPracticeCompletion(exerciseId: string, attemptId: string) {
+    void queryClient.invalidateQueries({ queryKey: ["student-profile"] });
     if (completedExerciseIdsRef.current.has(exerciseId)) return;
     completedExerciseIdsRef.current.add(exerciseId);
     setCompletedExerciseIds(new Set(completedExerciseIdsRef.current));
@@ -674,10 +690,13 @@ export function PracticePage() {
 
 export function AssessmentPage() {
   const { lessonId = "" } = useParams();
+  const queryClient = useQueryClient();
   const query = useAssessment(lessonId);
   const [index, setIndex] = useState(0);
   const [result, setResult] = useState<AssessmentResult>();
   const [error, setError] = useState<string>();
+  const [isFinishing, setIsFinishing] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [session, setSession] = useState<AssessmentSessionStart>();
   const [assessmentAttemptIds, setAssessmentAttemptIds] = useState<
     Record<string, string>
@@ -694,11 +713,26 @@ export function AssessmentPage() {
   const assessment = query.data;
 
   useEffect(() => {
-    if (!assessment || sessionStartedForAssessment.current === assessment.id) {
+    sessionStartedForAssessment.current = undefined;
+    setIndex(0);
+    setResult(undefined);
+    setError(undefined);
+    setIsFinishing(false);
+    setSession(undefined);
+    setAssessmentAttemptIds({});
+    setAssessmentDrafts({});
+    setSavedExerciseIds(new Set());
+    setFlaggedQuestionIndexes(new Set());
+  }, [lessonId]);
+
+  useEffect(() => {
+    const startKey = assessment ? `${assessment.id}:${retryCount}` : undefined;
+    if (!assessment || sessionStartedForAssessment.current === startKey) {
       return;
     }
-    sessionStartedForAssessment.current = assessment.id;
+    sessionStartedForAssessment.current = startKey;
     let active = true;
+    setError(undefined);
     learningApi
       .startAssessmentSession(assessment.id)
       .then((startedSession) => {
@@ -719,7 +753,7 @@ export function AssessmentPage() {
     return () => {
       active = false;
     };
-  }, [assessment]);
+  }, [assessment, retryCount]);
 
   const exercise = session?.exercises[index];
   useEffect(() => {
@@ -757,12 +791,19 @@ export function AssessmentPage() {
   if (query.error) return <ErrorState message={query.error.message} />;
   if (!assessment) return <EmptyState message="Chưa có bài kiểm tra." />;
   async function finish() {
-    if (!session) return;
+    if (!session || isFinishing) return;
     setError(undefined);
+    setIsFinishing(true);
     try {
-      setResult(await learningApi.completeAssessmentSession(session.id));
+      const completed = await learningApi.completeAssessmentSession(session.id);
+      setResult(completed);
+      void queryClient.invalidateQueries({ queryKey: ["student-profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["mastery"] });
+      void queryClient.invalidateQueries({ queryKey: ["latest-assessment", lessonId] });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không thể nộp bài.");
+    } finally {
+      setIsFinishing(false);
     }
   }
   if (result)
@@ -787,7 +828,7 @@ export function AssessmentPage() {
           <p>
             Em trả lời đúng {result.correctCount}/{result.total} câu.
           </p>
-          <strong>Mức kỹ năng: {result.mastery.replaceAll("_", " ")}</strong>
+          <strong>Mức kỹ năng: {formatMasteryLabel(result.mastery)}</strong>
           <p>{result.recommendation}</p>
           <div className="learning-actions">
             <Button
@@ -795,6 +836,12 @@ export function AssessmentPage() {
             >
               Luyện thêm
             </Button>
+            <Link
+              className="button secondary"
+              to="/student/profile/results"
+            >
+              Xem kết quả bài làm
+            </Link>
             <Link
               className="button secondary"
               to={`/student/lessons/${lessonId}`}
@@ -805,6 +852,16 @@ export function AssessmentPage() {
         </section>
       </section>
     );
+  const savedQuestionIndexes = session
+    ? new Set(
+        session.exercises.flatMap((item, itemIndex) =>
+          savedExerciseIds.has(item.id) ? [itemIndex] : [],
+        ),
+      )
+    : undefined;
+  const remainingCount = session
+    ? session.exercises.length - savedExerciseIds.size
+    : 0;
   return (
     <section className="learning-page">
       <LearningBreadcrumb
@@ -819,6 +876,7 @@ export function AssessmentPage() {
           title={assessment.title}
           current={index + 1}
           total={session.exercises.length}
+          savedQuestionIndexes={savedQuestionIndexes}
           flaggedQuestionIndexes={flaggedQuestionIndexes}
           onGoToQuestion={setIndex}
           onToggleCurrentFlag={() => {
@@ -852,11 +910,16 @@ export function AssessmentPage() {
               ) : (
                 <Button
                   onClick={finish}
-                  disabled={savedExerciseIds.size !== session.exercises.length}
+                  disabled={remainingCount > 0 || isFinishing}
                 >
-                  Nộp bài
+                  {isFinishing ? "Đang nộp bài..." : "Nộp bài"}
                 </Button>
               )}
+              {index === session.exercises.length - 1 && remainingCount > 0 ? (
+                <p className="assessment-submit-hint" role="status">
+                  Còn {remainingCount} câu chưa lưu. Em hãy lưu hết các câu rồi nộp bài nhé.
+                </p>
+              ) : null}
             </div>
           }
         >
@@ -892,10 +955,22 @@ export function AssessmentPage() {
             }}
           />
         </ExerciseSessionFrame>
+      ) : error ? (
+        <div className="learning-empty-state">
+          <ErrorState message={error} />
+          <div className="learning-actions">
+            <Button onClick={() => setRetryCount((count) => count + 1)}>
+              Thử lại
+            </Button>
+            <Link className="button secondary" to={`/student/lessons/${lessonId}`}>
+              Về bài học
+            </Link>
+          </div>
+        </div>
       ) : (
         <LoadingState />
       )}
-      {error ? <ErrorState message={error} /> : null}
+      {session && error ? <ErrorState message={error} /> : null}
     </section>
   );
 }

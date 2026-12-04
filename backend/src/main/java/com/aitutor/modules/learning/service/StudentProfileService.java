@@ -3,8 +3,9 @@ package com.aitutor.modules.learning.service;
 import com.aitutor.modules.learning.repository.StudentProfileRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.regex.Pattern;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,97 +14,481 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Profile("database")
 public class StudentProfileService {
-  public record Activity(String kind,long id,String lessonTitle,String title,String completedAt,Boolean correct,Integer correctCount,Integer totalCount) {}
-  public record Account(String username,String fullName,String gradeName,String classroom) {}
-  public record Page<T>(List<T> items,boolean hasMore) {}
-  public record PracticeDetail(String title,String instruction,String answerText,Boolean correct,int hintCount,String completedAt) {}
-  public record AssessmentDetail(String title,String lessonTitle,String skillName,String completedAt,Integer correctCount,Integer totalCount,String recordedMastery,boolean snapshotAvailable) {}
-  public record Skill(String topicCode,String topicName,String lessonCode,String lessonTitle,String skillCode,String skillName,String recordedMastery,String lastAssessedAt,long practiceCount,boolean inProgress,Integer latestCorrect,Integer latestTotal,String latestCompletedAt,boolean snapshotAvailable,boolean hasSnapshotHistory) {}
-  public record HistoryItem(String completedAt,Integer correctCount,Integer totalCount,String recordedMastery,boolean snapshotAvailable) {}
+  private static final int PAGE_SIZE = 20;
+  private static final int MAX_PAGE = 500;
+  private static final Pattern ALLOWED_SUBJECT = Pattern.compile("^[A-Z0-9_-]{2,30}$");
+  private static final Pattern ALLOWED_TOPIC = Pattern.compile("^[A-Z0-9-]{2,40}$");
+  private static final Pattern ALLOWED_SKILL =
+      Pattern.compile("^(NUM-(0[1-9]|1[0-6])|OPS-0[1-9])$");
+
+  public record Activity(
+      String kind,
+      long id,
+      Integer gradeNumber,
+      String gradeName,
+      String subjectCode,
+      String subjectName,
+      String topicCode,
+      String topicName,
+      String lessonCode,
+      String lessonTitle,
+      String skillCode,
+      String title,
+      String completedAt,
+      Boolean correct,
+      Integer correctCount,
+      Integer totalCount,
+      Integer attemptCount,
+      Integer correctAttemptCount) {}
+
+  public record Account(
+      String username, String fullName, String gradeName, String classroom) {}
+
+  public record Page<T>(List<T> items, boolean hasMore) {}
+
+  public record PracticeAttemptItem(
+      long id,
+      int attemptNumber,
+      String answerText,
+      Boolean correct,
+      int hintCount,
+      String completedAt) {}
+
+  public record PracticeDetail(
+      String gradeName,
+      String subjectName,
+      String topicName,
+      String lessonTitle,
+      String title,
+      String instruction,
+      String answerText,
+      Boolean correct,
+      int hintCount,
+      String completedAt,
+      int attemptCount,
+      int correctAttemptCount,
+      List<PracticeAttemptItem> attempts) {}
+
+  public record AssessmentDetail(
+      String gradeName,
+      String subjectName,
+      String topicName,
+      String title,
+      String lessonTitle,
+      String skillName,
+      String completedAt,
+      Integer correctCount,
+      Integer totalCount,
+      String recordedMastery,
+      boolean snapshotAvailable) {}
+
+  public record Skill(
+      Integer gradeNumber,
+      String gradeName,
+      String subjectCode,
+      String subjectName,
+      String topicCode,
+      String topicName,
+      String lessonCode,
+      String lessonTitle,
+      String skillCode,
+      String skillName,
+      String recordedMastery,
+      String lastAssessedAt,
+      long practiceCount,
+      boolean inProgress,
+      Integer latestCorrect,
+      Integer latestTotal,
+      String latestCompletedAt,
+      boolean snapshotAvailable,
+      boolean hasSnapshotHistory) {}
+
+  public record HistoryItem(
+      String completedAt,
+      Integer correctCount,
+      Integer totalCount,
+      String recordedMastery,
+      boolean snapshotAvailable) {}
+
   private final StudentProfileRepository repo;
   private final ObjectMapper json;
-  public StudentProfileService(StudentProfileRepository repo,ObjectMapper json) { this.repo=repo; this.json=json; }
-  private String str(Object value) { return value==null ? null : String.valueOf(value); }
-  private Integer number(Object value) { return value instanceof Number n ? n.intValue() : null; }
-  private int offset(int page) { if(page<0 || page>500) throw new IllegalArgumentException("Trang không hợp lệ."); return page*20; }
-  private <T> Page<T> page(List<T> values) { return new Page<>(values.subList(0,Math.min(values.size(),20)),values.size()>20); }
+
+  public StudentProfileService(StudentProfileRepository repo, ObjectMapper json) {
+    this.repo = repo;
+    this.json = json;
+  }
+
+  private String str(Object value) {
+    return value == null ? null : String.valueOf(value);
+  }
+
+  private Integer number(Object value) {
+    return value instanceof Number n ? n.intValue() : null;
+  }
+
+  private String nonBlank(String value) {
+    return value == null || value.isBlank() ? "Chưa có câu trả lời" : value;
+  }
+
+  private int offset(int page) {
+    if (page < 0 || page > MAX_PAGE) {
+      throw new IllegalArgumentException("Trang không hợp lệ.");
+    }
+    return page * PAGE_SIZE;
+  }
+
+  private <T> Page<T> paginate(List<T> values) {
+    int end = Math.min(values.size(), PAGE_SIZE);
+    return new Page<>(values.subList(0, end), values.size() > PAGE_SIZE);
+  }
 
   public Account account(long student) {
-    var rows=repo.account(student); if(rows.size()!=1) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-    var r=rows.get(0); return new Account(str(r.get("username")),str(r.get("full_name")),str(r.get("grade_name")),str(r.get("classroom")));
+    var rows = repo.account(student);
+    if (rows.size() != 1) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    var row = rows.get(0);
+    return new Account(
+        str(row.get("username")),
+        str(row.get("full_name")),
+        str(row.get("grade_name")),
+        str(row.get("classroom")));
   }
 
-  public Page<Activity> history(long student,String type,int page) {
-    if(!List.of("ALL","PRACTICE","ASSESSMENT").contains(type)) throw new IllegalArgumentException("Loại hoạt động không hợp lệ.");
-    return page(repo.history(student,type,21,offset(page)).stream().map(r -> new Activity(str(r.get("kind")),((Number)r.get("id")).longValue(),str(r.get("lesson_title")),str(r.get("title")),str(r.get("completed_at")),(Boolean)r.get("is_correct"),number(r.get("correct_count")),number(r.get("total_count")))).toList());
+  public Page<Activity> history(long student, String type, int page) {
+    return history(student, type, null, null, null, null, page);
   }
-  public PracticeDetail practice(long student,long id) {
-    var rows=repo.practice(student,id); if(rows.size()!=1) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-    var r=rows.get(0); String answerText="Chưa có câu trả lời";
-    try { if(r.get("answer")!=null) answerText=describeAnswer(json.readTree(str(r.get("answer"))),json.readTree(str(r.get("question")))); } catch(Exception e) { throw new IllegalStateException("Dữ liệu bài làm không khả dụng."); }
-    return new PracticeDetail(str(r.get("title")),str(r.get("instruction")),answerText,(Boolean)r.get("is_correct"),((Number)r.get("hint_count")).intValue(),str(r.get("submitted_at")));
+
+  public Page<Activity> history(long student, String type, String skill, int page) {
+    return history(student, type, null, null, null, skill, page);
   }
-  private String describeAnswer(JsonNode a,JsonNode q) {
-    String type=a.path("type").asText();
-    if(List.of("MULTIPLE_CHOICE","TAP_TO_COUNT").contains(type)) {
-      String id=a.path("optionId").asText(); for(JsonNode option:q.path("options")) if(id.equals(option.path("id").asText())) return option.path("label").asText();
+
+  public Page<Activity> history(
+      long student,
+      String type,
+      Integer gradeNumber,
+      String topicCode,
+      String skillCode,
+      int page) {
+    return history(student, type, gradeNumber, null, topicCode, skillCode, page);
+  }
+
+  public Page<Activity> history(
+      long student,
+      String type,
+      Integer gradeNumber,
+      String subjectCode,
+      String topicCode,
+      String skillCode,
+      int page) {
+    if (!List.of("ALL", "PRACTICE", "ASSESSMENT").contains(type)) {
+      throw new IllegalArgumentException("Loại hoạt động không hợp lệ.");
+    }
+    if (gradeNumber != null && (gradeNumber < 1 || gradeNumber > 12)) {
+      throw new IllegalArgumentException("Khối lớp không hợp lệ.");
+    }
+    String normalizedSubject = subjectCode == null ? "" : subjectCode.trim();
+    if (!normalizedSubject.isEmpty() && !ALLOWED_SUBJECT.matcher(normalizedSubject).matches()) {
+      throw new IllegalArgumentException("Môn học không hợp lệ.");
+    }
+    String normalizedTopic = topicCode == null ? "" : topicCode.trim();
+    if (!normalizedTopic.isEmpty() && !ALLOWED_TOPIC.matcher(normalizedTopic).matches()) {
+      throw new IllegalArgumentException("Chủ đề không hợp lệ.");
+    }
+    String normalizedSkill = skillCode == null ? "" : skillCode.trim();
+    if (!normalizedSkill.isEmpty() && !ALLOWED_SKILL.matcher(normalizedSkill).matches()) {
+      throw new IllegalArgumentException("Kỹ năng không hợp lệ.");
+    }
+    var rows =
+        repo.history(
+            student,
+            type,
+            gradeNumber,
+            normalizedSubject,
+            normalizedTopic,
+            normalizedSkill,
+            PAGE_SIZE + 1,
+            offset(page));
+    var items =
+        rows.stream()
+            .map(
+                row ->
+                    new Activity(
+                        str(row.get("kind")),
+                        ((Number) row.get("id")).longValue(),
+                        number(row.get("grade_number")),
+                        str(row.get("grade_name")),
+                        str(row.get("subject_code")),
+                        str(row.get("subject_name")),
+                        str(row.get("topic_code")),
+                        str(row.get("topic_name")),
+                        str(row.get("lesson_code")),
+                        str(row.get("lesson_title")),
+                        str(row.get("skill_code")),
+                        str(row.get("title")),
+                        str(row.get("completed_at")),
+                        (Boolean) row.get("is_correct"),
+                        number(row.get("correct_count")),
+                        number(row.get("total_count")),
+                        number(row.get("attempt_count")),
+                        number(row.get("correct_attempt_count"))))
+            .toList();
+    return paginate(items);
+  }
+
+  public PracticeDetail practice(long student, long id) {
+    var rows = repo.practice(student, id);
+    if (rows.size() != 1) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    var row = rows.get(0);
+    String answerText = parseAnswer(row.get("answer"), row.get("question"));
+    Integer hintCount = number(row.get("hint_count"));
+    Boolean latestCorrect = (Boolean) row.get("is_correct");
+
+    int attemptCount = 1;
+    int correctAttemptCount = Boolean.TRUE.equals(latestCorrect) ? 1 : 0;
+    var historyItems = new ArrayList<PracticeAttemptItem>();
+    Object exerciseIdObj = row.get("exercise_id");
+    if (exerciseIdObj instanceof Number exerciseNum) {
+      Long lessonId =
+          row.get("lesson_id") instanceof Number lessonNum ? lessonNum.longValue() : null;
+      var attemptRows =
+          repo.practiceAttemptsForExercise(student, exerciseNum.longValue(), lessonId, PAGE_SIZE);
+      if (!attemptRows.isEmpty()) {
+        Integer totalFromQuery = number(attemptRows.get(0).get("total_attempts"));
+        Integer correctFromQuery = number(attemptRows.get(0).get("correct_attempts"));
+        attemptCount = totalFromQuery == null ? attemptRows.size() : totalFromQuery;
+        correctAttemptCount = correctFromQuery == null ? correctAttemptCount : correctFromQuery;
+        int fallbackNumber = attemptCount;
+        for (var attemptRow : attemptRows) {
+          Integer attemptNumber = number(attemptRow.get("attempt_number"));
+          Integer attemptHints = number(attemptRow.get("hint_count"));
+          long attemptId =
+              attemptRow.get("id") instanceof Number num ? num.longValue() : id;
+          historyItems.add(
+              new PracticeAttemptItem(
+                  attemptId,
+                  attemptNumber == null ? Math.max(1, fallbackNumber) : attemptNumber,
+                  parseAnswer(attemptRow.get("answer"), attemptRow.get("question")),
+                  (Boolean) attemptRow.get("is_correct"),
+                  attemptHints == null ? 0 : attemptHints,
+                  str(attemptRow.get("submitted_at"))));
+          fallbackNumber--;
+        }
+      }
+    }
+
+    return new PracticeDetail(
+        str(row.get("grade_name")),
+        str(row.get("subject_name")),
+        str(row.get("topic_name")),
+        str(row.get("lesson_title")),
+        str(row.get("title")),
+        str(row.get("instruction")),
+        answerText,
+        latestCorrect,
+        hintCount == null ? 0 : hintCount,
+        str(row.get("submitted_at")),
+        attemptCount,
+        correctAttemptCount,
+        List.copyOf(historyItems));
+  }
+
+  private String parseAnswer(Object answerRaw, Object questionRaw) {
+    if (answerRaw == null) {
+      return "Chưa có câu trả lời";
+    }
+    try {
+      return describeAnswer(
+          json.readTree(str(answerRaw)), json.readTree(str(questionRaw)));
+    } catch (Exception e) {
+      throw new IllegalStateException("Dữ liệu bài làm không khả dụng.");
+    }
+  }
+
+  private String describeAnswer(JsonNode answer, JsonNode question) {
+    String type = answer.path("type").asText();
+    if (List.of("MULTIPLE_CHOICE", "TAP_TO_COUNT").contains(type)) {
+      String id = answer.path("optionId").asText();
+      for (JsonNode option : question.path("options")) {
+        if (id.equals(option.path("id").asText())) {
+          return option.path("label").asText();
+        }
+      }
       return "Đã chọn một đáp án";
     }
-    if("OPS_ACTIVITY".equals(type)) {
-      if("CHOICE".equals(q.path("operations").path("mode").asText()) && a.path("value").canConvertToInt()) {
-        int index=a.path("value").asInt(); if(index>=0 && index<q.path("options").size()) return q.path("options").get(index).path("label").asText();
+    if ("OPS_ACTIVITY".equals(type)) {
+      String mode = question.path("operations").path("mode").asText();
+      if ("CHOICE".equals(mode) && answer.path("value").canConvertToInt()) {
+        int index = answer.path("value").asInt();
+        if (index >= 0 && index < question.path("options").size()) {
+          return question.path("options").get(index).path("label").asText();
+        }
       }
-      String result=a.path("value").isNumber() ? "Kết quả: "+a.path("value").asText() : "Đã hoàn thành thao tác";
-      String mode=q.path("operations").path("mode").asText();
-      if(List.of("ADD_OBJECTS","REMOVE_OBJECTS","GROUP_SPLIT").contains(mode)) result+="; đã chuyển "+a.path("selectedIds").size()+" đồ vật";
-      if("TEN_FRAME".equals(mode)) { int first=0,second=0; for(JsonNode cell:a.path("cells")) { if("A".equals(cell.asText())) first++; if("B".equals(cell.asText())) second++; } result+="; nhóm đầu "+first+", nhóm thêm "+second; }
-      if("NUMBER_LINE".equals(mode)) result+="; nhảy "+a.path("jumps").asText()+" bước đến "+a.path("position").asText();
+      String result =
+          answer.path("value").isNumber()
+              ? "Kết quả: " + answer.path("value").asText()
+              : "Đã hoàn thành thao tác";
+      if (List.of("ADD_OBJECTS", "REMOVE_OBJECTS", "GROUP_SPLIT").contains(mode)) {
+        result += "; đã chuyển " + answer.path("selectedIds").size() + " đồ vật";
+      }
+      if ("TEN_FRAME".equals(mode)) {
+        int first = 0;
+        int second = 0;
+        for (JsonNode cell : answer.path("cells")) {
+          if ("A".equals(cell.asText())) {
+            first++;
+          }
+          if ("B".equals(cell.asText())) {
+            second++;
+          }
+        }
+        result += "; nhóm đầu " + first + ", nhóm thêm " + second;
+      }
+      if ("NUMBER_LINE".equals(mode)) {
+        result +=
+            "; nhảy "
+                + answer.path("jumps").asText()
+                + " bước đến "
+                + answer.path("position").asText();
+      }
       return result;
     }
-    if("SPEAK_NUMBER".equals(type)) return a.path("transcript").asText("Chưa có câu trả lời");
-    if("WRITE_NUMBER".equals(type)) return a.path("recognizedValue").asText("Chưa có câu trả lời");
-    if("FILL_BLANK".equals(type)) return a.path("value").asText("Chưa có câu trả lời");
-    if("PLACE_VALUE".equals(type)) return a.path("tens").asText()+" chục và "+a.path("units").asText()+" đơn vị";
-    if("ORDERING".equals(type)) { var numbers=new java.util.ArrayList<String>(); a.path("numbers").forEach(n -> numbers.add(n.asText())); return String.join(", ",numbers); }
-    if("MATCHING".equals(type)) {
-      var pairs=new java.util.ArrayList<String>();
-      for(JsonNode pair:a.path("pairs")) {
-        String left=cardLabel(q.path("matchingLeftCards"),pair.path("leftId").asText());
-        String right=cardLabel(q.path("matchingRightCards"),pair.path("rightId").asText());
-        if(left!=null && right!=null) pairs.add(left+" ↔ "+right);
+    if ("SPEAK_NUMBER".equals(type)) {
+      return nonBlank(answer.path("transcript").asText(""));
+    }
+    if ("WRITE_NUMBER".equals(type)) {
+      return nonBlank(answer.path("recognizedValue").asText(""));
+    }
+    if ("FILL_BLANK".equals(type)) {
+      return nonBlank(answer.path("value").asText(""));
+    }
+    if ("PLACE_VALUE".equals(type)) {
+      return answer.path("tens").asText()
+          + " chục và "
+          + answer.path("units").asText()
+          + " đơn vị";
+    }
+    if ("ORDERING".equals(type)) {
+      var numbers = new ArrayList<String>();
+      answer.path("numbers").forEach(n -> numbers.add(n.asText()));
+      return String.join(", ", numbers);
+    }
+    if ("MATCHING".equals(type)) {
+      var pairs = new ArrayList<String>();
+      for (JsonNode pair : answer.path("pairs")) {
+        String left = cardLabel(question.path("matchingLeftCards"), pair.path("leftId").asText());
+        String right =
+            cardLabel(question.path("matchingRightCards"), pair.path("rightId").asText());
+        if (left != null && right != null) {
+          pairs.add(left + " ↔ " + right);
+        }
       }
-      return pairs.isEmpty() ? "Đã nối "+a.path("pairs").size()+" cặp thẻ" : String.join("; ",pairs);
+      return pairs.isEmpty()
+          ? "Đã nối " + answer.path("pairs").size() + " cặp thẻ"
+          : String.join("; ", pairs);
     }
-    if("SORTING".equals(type)) {
-      var assignments=new java.util.ArrayList<String>();
-      a.path("categoryByObjectId").fields().forEachRemaining(entry -> {
-        String object=cardLabel(q.path("objects"),entry.getKey()), category=cardLabel(q.path("sortingCategories"),entry.getValue().asText());
-        if(object!=null && category!=null) assignments.add(object+": "+category);
-      });
-      return assignments.isEmpty() ? "Đã phân loại "+a.path("categoryByObjectId").size()+" thẻ" : String.join("; ",assignments);
+    if ("SORTING".equals(type)) {
+      var assignments = new ArrayList<String>();
+      answer
+          .path("categoryByObjectId")
+          .fields()
+          .forEachRemaining(
+              entry -> {
+                String object = cardLabel(question.path("objects"), entry.getKey());
+                String category =
+                    cardLabel(question.path("sortingCategories"), entry.getValue().asText());
+                if (object != null && category != null) {
+                  assignments.add(object + ": " + category);
+                }
+              });
+      return assignments.isEmpty()
+          ? "Đã phân loại " + answer.path("categoryByObjectId").size() + " thẻ"
+          : String.join("; ", assignments);
     }
-    if("DRAG_DROP".equals(type)) return "Đã chuyển "+a.path("itemIds").size()+" đồ vật";
+    if ("DRAG_DROP".equals(type)) {
+      return "Đã chuyển " + answer.path("itemIds").size() + " đồ vật";
+    }
     return "Đã hoàn thành bài tập";
   }
-  private String cardLabel(JsonNode cards,String id) {
-    for(JsonNode card:cards) if(id.equals(card.path("id").asText())) {
-      String label=card.path("label").asText(); return label.isBlank() ? card.path("symbol").asText() : label;
+
+  private String cardLabel(JsonNode cards, String id) {
+    for (JsonNode card : cards) {
+      if (id.equals(card.path("id").asText())) {
+        String label = card.path("label").asText();
+        return label.isBlank() ? card.path("symbol").asText() : label;
+      }
     }
     return null;
   }
-  public AssessmentDetail assessment(long student,long id) {
-    var rows=repo.assessment(student,id); if(rows.size()!=1) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-    var r=rows.get(0); boolean snapshot=r.get("snapshot_id")!=null;
-    return new AssessmentDetail(str(r.get("title")),str(r.get("lesson_title")),str(r.get("skill_name")),str(r.get("completed_at")),number(r.get(snapshot ? "snapshot_correct" : "correct_count")),number(r.get(snapshot ? "valid_count" : "total_count")),snapshot ? str(r.get("mastery_level")) : null,snapshot);
+
+  public AssessmentDetail assessment(long student, long id) {
+    var rows = repo.assessment(student, id);
+    if (rows.size() != 1) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    var row = rows.get(0);
+    boolean snapshot = row.get("snapshot_id") != null;
+    return new AssessmentDetail(
+        str(row.get("grade_name")),
+        str(row.get("subject_name")),
+        str(row.get("topic_name")),
+        str(row.get("title")),
+        str(row.get("lesson_title")),
+        str(row.get("skill_name")),
+        str(row.get("completed_at")),
+        number(row.get(snapshot ? "snapshot_correct" : "correct_count")),
+        number(row.get(snapshot ? "valid_count" : "total_count")),
+        snapshot ? str(row.get("mastery_level")) : null,
+        snapshot);
   }
+
   public List<Skill> skills(long student) {
-    return repo.skills(student).stream().map(r -> new Skill(str(r.get("topic_code")),str(r.get("topic_name")),str(r.get("lesson_code")),str(r.get("lesson_title")),str(r.get("skill_code")),str(r.get("skill_name")),str(r.get("mastery_level")),str(r.get("last_assessed_at")),((Number)r.get("practice_count")).longValue(),Boolean.TRUE.equals(r.get("in_progress")),number(r.get("latest_correct")),number(r.get("latest_total")),str(r.get("latest_completed_at")),r.get("snapshot_id")!=null,Boolean.TRUE.equals(r.get("has_snapshot_history")))).toList();
+    return repo.skills(student).stream()
+        .map(
+            row ->
+                new Skill(
+                    number(row.get("grade_number")),
+                    str(row.get("grade_name")),
+                    str(row.get("subject_code")),
+                    str(row.get("subject_name")),
+                    str(row.get("topic_code")),
+                    str(row.get("topic_name")),
+                    str(row.get("lesson_code")),
+                    str(row.get("lesson_title")),
+                    str(row.get("skill_code")),
+                    str(row.get("skill_name")),
+                    str(row.get("mastery_level")),
+                    str(row.get("last_assessed_at")),
+                    ((Number) row.get("practice_count")).longValue(),
+                    Boolean.TRUE.equals(row.get("in_progress")),
+                    number(row.get("latest_correct")),
+                    number(row.get("latest_total")),
+                    str(row.get("latest_completed_at")),
+                    row.get("snapshot_id") != null,
+                    Boolean.TRUE.equals(row.get("has_snapshot_history"))))
+        .toList();
   }
-  public Page<HistoryItem> skillHistory(long student,String skill,int page) {
-    if(skill==null || skills(student).stream().noneMatch(s -> s.skillCode().equals(skill))) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-    return page(repo.skillHistory(student,skill,21,offset(page)).stream().map(r -> {
-      boolean snapshot=r.get("snapshot_id")!=null;
-      return new HistoryItem(str(r.get("completed_at")),number(r.get(snapshot ? "snapshot_correct" : "correct_count")),number(r.get(snapshot ? "valid_count" : "total_count")),snapshot ? str(r.get("mastery_level")) : null,snapshot);
-    }).toList());
+
+  public Page<HistoryItem> skillHistory(long student, String skill, int page) {
+    if (skill == null || skills(student).stream().noneMatch(s -> s.skillCode().equals(skill))) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    var rows = repo.skillHistory(student, skill, PAGE_SIZE + 1, offset(page));
+    var items =
+        rows.stream()
+            .map(
+                row -> {
+                  boolean snapshot = row.get("snapshot_id") != null;
+                  return new HistoryItem(
+                      str(row.get("completed_at")),
+                      number(row.get(snapshot ? "snapshot_correct" : "correct_count")),
+                      number(row.get(snapshot ? "valid_count" : "total_count")),
+                      snapshot ? str(row.get("mastery_level")) : null,
+                      snapshot);
+                })
+            .toList();
+    return paginate(items);
   }
 }

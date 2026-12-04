@@ -86,42 +86,170 @@ class VersionedAssessmentMigrationTest {
   private long number(Connection c, String sql) throws SQLException { try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) { assertTrue(r.next()); return r.getLong(1); } }
   private String text(Connection c, String sql) throws SQLException { try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) { assertTrue(r.next()); return r.getString(1); } }
 
-  @Test void studentProfileIsOwnedBoundedAndAssessmentSummaryOnly() throws Exception {
-    String url=database(); flyway(url,"18").migrate();
-    var ds=new DriverManagerDataSource(url,USER,""); var jdbc=new JdbcTemplate(ds); var json=new ObjectMapper();
-    var repo=new LearningRepository(jdbc,json); var curriculum=new CurriculumLearningService(repo);
-    var grade=new GradingDispatcher(new Num01Grader(),new Num01Evidence()); var policy=new Num01MasteryPolicy();
-    var learning=new StudentLearningService(repo,curriculum,grade,policy,new MasteryPolicyRegistry(List.of(new Num01VersionedMasteryPolicy(policy))));
-    var profiles=new StudentProfileService(new StudentProfileRepository(jdbc),json);
-    var tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
-    try(Connection c=connect(url)) {
-      sql(c,"INSERT INTO aitutor.users(username,role) VALUES ('profile-student','STUDENT'),('profile-other','STUDENT')");
-      long student=number(c,"SELECT id FROM aitutor.users WHERE username='profile-student'");
-      long other=number(c,"SELECT id FROM aitutor.users WHERE username='profile-other'");
-      assertEquals("profile-student",profiles.account(student).username());
-      assertTrue(profiles.history(other,"ALL",0).items().isEmpty());
-      assertThrows(IllegalArgumentException.class,() -> profiles.history(student,"INVALID",0));
-      assertThrows(IllegalArgumentException.class,() -> profiles.history(student,"ALL",501));
-      var exercises=curriculum.practiceExercises("lesson-num-count"); String exercise=String.valueOf(exercises.get(0).get("id"));
-      var opened=tx.execute(t -> learning.openPractice(student,exercise,"lesson-num-count",false));
-      @SuppressWarnings("unchecked") var run=(Map<String,Object>)opened.get("run"); String runId=String.valueOf(run.get("id"));
-      var stored=repo.exercise(exercise); var q=repo.object(stored.get("question")); var key=repo.object(stored.get("answer"));
-      tx.execute(t -> learning.submitPractice(student,runId,correctAnswer(json,json.valueToTree(q),json.valueToTree(key))));
-      long attempt=Long.parseLong(runId.substring(8));
-      assertTrue(profiles.practice(student,attempt).correct());
-      assertThrows(org.springframework.web.server.ResponseStatusException.class,() -> profiles.practice(other,attempt));
-      assertEquals(1,profiles.history(student,"PRACTICE",0).items().size());
-      assertEquals(0,profiles.history(other,"ALL",0).items().size());
-      var session=tx.execute(t -> learning.startSession(student,"assessment-num-01-a")); String sessionId=String.valueOf(session.get("id"));
-      answerSession(learning,tx,c,student,sessionId); tx.execute(t -> learning.complete(student,sessionId));
-      long id=Long.parseLong(sessionId.substring(8));
-      var result=profiles.assessment(student,id); assertTrue(result.snapshotAvailable()); assertEquals(5,result.correctCount());
-      assertThrows(org.springframework.web.server.ResponseStatusException.class,() -> profiles.assessment(other,id));
+  @Test
+  void studentProfileIsOwnedBoundedAndAssessmentSummaryOnly() throws Exception {
+    String url = database();
+    flyway(url, "18").migrate();
+    var ds = new DriverManagerDataSource(url, USER, "");
+    var jdbc = new JdbcTemplate(ds);
+    var json = new ObjectMapper();
+    var repo = new LearningRepository(jdbc, json);
+    var curriculum = new CurriculumLearningService(repo);
+    var grade = new GradingDispatcher(new Num01Grader(), new Num01Evidence());
+    var policy = new Num01MasteryPolicy();
+    var learning =
+        new StudentLearningService(
+            repo,
+            curriculum,
+            grade,
+            policy,
+            new MasteryPolicyRegistry(List.of(new Num01VersionedMasteryPolicy(policy))));
+    var profiles = new StudentProfileService(new StudentProfileRepository(jdbc), json);
+    var tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
+
+    try (Connection c = connect(url)) {
+      sql(
+          c,
+          "INSERT INTO aitutor.users(username,role) VALUES"
+              + " ('profile-student','STUDENT'),('profile-other','STUDENT')");
+      long student = number(c, "SELECT id FROM aitutor.users WHERE username='profile-student'");
+      long other = number(c, "SELECT id FROM aitutor.users WHERE username='profile-other'");
+
+      assertEquals("profile-student", profiles.account(student).username());
+      assertTrue(profiles.history(other, "ALL", 0).items().isEmpty());
+      assertThrows(IllegalArgumentException.class, () -> profiles.history(student, "INVALID", 0));
+      assertThrows(IllegalArgumentException.class, () -> profiles.history(student, "ALL", 501));
+
+      var exercises = curriculum.practiceExercises("lesson-num-count");
+      String exercise = String.valueOf(exercises.get(0).get("id"));
+      var opened = tx.execute(t -> learning.openPractice(student, exercise, "lesson-num-count", false));
+      @SuppressWarnings("unchecked")
+      var run = (Map<String, Object>) opened.get("run");
+      String runId = String.valueOf(run.get("id"));
+      var stored = repo.exercise(exercise);
+      var q = repo.object(stored.get("question"));
+      var key = repo.object(stored.get("answer"));
+      tx.execute(
+          t ->
+              learning.submitPractice(
+                  student, runId, correctAnswer(json, json.valueToTree(q), json.valueToTree(key))));
+
+      long attempt = Long.parseLong(runId.substring(8));
+      assertTrue(profiles.practice(student, attempt).correct());
+      assertThrows(
+          org.springframework.web.server.ResponseStatusException.class,
+          () -> profiles.practice(other, attempt));
+      assertEquals(1, profiles.history(student, "PRACTICE", 0).items().size());
+      assertEquals(0, profiles.history(other, "ALL", 0).items().size());
+
+      var session = tx.execute(t -> learning.startSession(student, "assessment-num-01-a"));
+      String sessionId = String.valueOf(session.get("id"));
+      answerSession(learning, tx, c, student, sessionId);
+      tx.execute(t -> learning.complete(student, sessionId));
+
+      long id = Long.parseLong(sessionId.substring(8));
+      var result = profiles.assessment(student, id);
+      assertTrue(result.snapshotAvailable());
+      assertEquals(5, result.correctCount());
+      assertThrows(
+          org.springframework.web.server.ResponseStatusException.class,
+          () -> profiles.assessment(other, id));
       assertFalse(json.writeValueAsString(result).contains("answer"));
-      assertEquals(1,profiles.skillHistory(student,"NUM-01",0).items().size());
-      assertEquals(0,profiles.skillHistory(other,"NUM-01",0).items().size());
-      assertThrows(org.springframework.web.server.ResponseStatusException.class,() -> profiles.skillHistory(student,"OPS-99",0));
-      assertEquals(25,profiles.skills(student).size());
+      assertEquals(1, profiles.skillHistory(student, "NUM-01", 0).items().size());
+      assertEquals(0, profiles.skillHistory(other, "NUM-01", 0).items().size());
+      assertThrows(
+          org.springframework.web.server.ResponseStatusException.class,
+          () -> profiles.skillHistory(student, "OPS-99", 0));
+      assertEquals(25, profiles.skills(student).size());
+
+      // Legacy completed session without V12 snapshot: never fabricates mastery or snapshot
+      long legacyId =
+          number(
+              c,
+              "INSERT INTO aitutor.assessment_sessions"
+                  + "(assessment_id,student_id,lesson_id,skill_id,question_set_version,"
+                  + "attempt_number,status,total_count,correct_count,started_at,completed_at) "
+                  + "SELECT assessment_id,student_id,lesson_id,skill_id,'legacy-set-a',"
+                  + "99,'COMPLETED',5,3,now()-interval '2 day',now()-interval '2 day' "
+                  + "FROM aitutor.assessment_sessions WHERE id="
+                  + id
+                  + " RETURNING id");
+      var legacy = profiles.assessment(student, legacyId);
+      assertFalse(legacy.snapshotAvailable());
+      assertNull(legacy.recordedMastery());
+      assertEquals(3, legacy.correctCount());
+      assertEquals(5, legacy.totalCount());
+      assertThrows(
+          org.springframework.web.server.ResponseStatusException.class,
+          () -> profiles.assessment(other, legacyId));
+
+      // Second real assessment session with V12 snapshot for multi-point trend & ordering
+      var secondSession = tx.execute(t -> learning.startSession(student, "assessment-num-01-a"));
+      String secondSessionId = String.valueOf(secondSession.get("id"));
+      answerSession(learning, tx, c, student, secondSessionId);
+      tx.execute(t -> learning.complete(student, secondSessionId));
+
+      var skillHist = profiles.skillHistory(student, "NUM-01", 0).items();
+      assertEquals(3, skillHist.size());
+      assertEquals(
+          2, skillHist.stream().filter(StudentProfileService.HistoryItem::snapshotAvailable).count());
+      assertFalse(skillHist.get(2).snapshotAvailable());
+      assertNull(skillHist.get(2).recordedMastery());
+
+      // Grade, topic & skill filters + pagination (>20 practice attempts)
+      var num01History = profiles.history(student, "ALL", 1, "TOP-NUM10", "NUM-01", 0);
+      assertTrue(num01History.items().size() >= 4);
+      assertEquals(1, num01History.items().get(0).gradeNumber());
+      assertNotNull(num01History.items().get(0).topicName());
+      assertEquals(0, profiles.history(student, "ALL", 2, null, null, 0).items().size());
+      assertEquals(0, profiles.history(student, "ALL", 1, "TOP-OPS10", null, 0).items().size());
+      assertEquals(0, profiles.history(student, "ALL", "OPS-01", 0).items().size());
+      assertEquals(1, profiles.skills(student).get(0).gradeNumber());
+      assertNotNull(profiles.skills(student).get(0).subjectName());
+      // Multiple retries on the same exercise group into 1 history item with progression timeline
+      String latestRetryRunId = runId;
+      for (int i = 0; i < 3; i++) {
+        var retry = tx.execute(t -> learning.openPractice(student, exercise, "lesson-num-count", true));
+        @SuppressWarnings("unchecked")
+        var retryRun = (Map<String, Object>) retry.get("run");
+        latestRetryRunId = String.valueOf(retryRun.get("id"));
+        final String currentRunId = latestRetryRunId;
+        tx.execute(
+            t ->
+                learning.submitPractice(
+                    student,
+                    currentRunId,
+                    correctAnswer(json, json.valueToTree(q), json.valueToTree(key))));
+      }
+      var groupedPractice = profiles.history(student, "PRACTICE", "NUM-01", 0);
+      assertEquals(1, groupedPractice.items().size());
+      assertEquals(4, groupedPractice.items().get(0).attemptCount());
+      assertEquals(4, groupedPractice.items().get(0).correctAttemptCount());
+      long latestAttemptId = Long.parseLong(latestRetryRunId.substring(8));
+      var practiceDetail = profiles.practice(student, latestAttemptId);
+      assertEquals(4, practiceDetail.attemptCount());
+      assertEquals(4, practiceDetail.correctAttemptCount());
+      assertEquals(4, practiceDetail.attempts().size());
+
+      // Pagination across >20 distinct completed items (assessments)
+      for (int i = 0; i < 19; i++) {
+        sql(
+            c,
+            "INSERT INTO aitutor.assessment_sessions"
+                + "(assessment_id,student_id,lesson_id,skill_id,question_set_version,"
+                + "attempt_number,status,total_count,correct_count,started_at,completed_at) "
+                + "SELECT assessment_id,student_id,lesson_id,skill_id,'legacy-page',"
+                + (200 + i)
+                + ",'COMPLETED',5,4,now()-interval '3 day',now()-interval '3 day' "
+                + "FROM aitutor.assessment_sessions WHERE id="
+                + id);
+      }
+      var page0 = profiles.history(student, "ASSESSMENT", "NUM-01", 0);
+      var page1 = profiles.history(student, "ASSESSMENT", "NUM-01", 1);
+      assertEquals(20, page0.items().size());
+      assertTrue(page0.hasMore());
+      assertEquals(2, page1.items().size());
+      assertFalse(page1.hasMore());
     }
   }
 

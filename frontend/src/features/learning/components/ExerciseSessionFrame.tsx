@@ -12,6 +12,7 @@ export function ExerciseSessionFrame({
   navigation,
   flaggedQuestionIndexes,
   completedQuestionIndexes,
+  savedQuestionIndexes,
   onGoToQuestion,
   onToggleCurrentFlag,
 }: {
@@ -23,6 +24,7 @@ export function ExerciseSessionFrame({
   navigation: ReactNode;
   flaggedQuestionIndexes: Set<number>;
   completedQuestionIndexes?: Set<number>;
+  savedQuestionIndexes?: Set<number>;
   onGoToQuestion: (index: number) => void;
   onToggleCurrentFlag: () => void;
 }) {
@@ -73,6 +75,9 @@ export function ExerciseSessionFrame({
           {practice && completedQuestionIndexes ? (
             <span className="exercise-session-completed-count">Đã làm {completedQuestionIndexes.size}/{total} câu</span>
           ) : null}
+          {!practice && savedQuestionIndexes ? (
+            <span className="exercise-session-completed-count">Đã lưu {savedQuestionIndexes.size}/{total} câu</span>
+          ) : null}
           <div
             className="exercise-session-question-list"
             aria-label="Chuyển đến câu hỏi"
@@ -80,7 +85,10 @@ export function ExerciseSessionFrame({
             {Array.from({ length: total }, (_, index) => {
               const active = index === current - 1;
               const flagged = flaggedQuestionIndexes.has(index);
-              const completed = practice && completedQuestionIndexes?.has(index);
+              const completed = practice
+                ? Boolean(completedQuestionIndexes?.has(index))
+                : Boolean(savedQuestionIndexes?.has(index));
+              const doneLabel = practice ? ", đã làm" : ", đã lưu";
               return (
                 <button
                   className={`exercise-session-question ${active ? "is-current" : ""} ${flagged ? "is-flagged" : ""} ${completed ? "is-completed" : ""}`}
@@ -88,7 +96,7 @@ export function ExerciseSessionFrame({
                   key={index}
                   onClick={() => onGoToQuestion(index)}
                   aria-current={active ? "step" : undefined}
-                  aria-label={`Câu ${index + 1}${completed ? ", đã làm" : ""}${flagged ? ", đã đánh dấu" : ""}`}
+                  aria-label={`Câu ${index + 1}${completed ? doneLabel : ""}${flagged ? ", đã đánh dấu" : ""}`}
                 >
                   {index + 1}
                   {completed ? <Check className="exercise-session-completed-icon" aria-hidden="true" size={12} /> : null}

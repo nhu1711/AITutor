@@ -31,3 +31,25 @@ it("offers numbered question navigation and a flag control", () => {
   fireEvent.click(screen.getByRole("button", { name: /bỏ cờ câu này/i }));
   expect(toggleFlag).toHaveBeenCalledTimes(1);
 });
+
+it("shows saved draft indicators in assessment mode without revealing correctness", () => {
+  render(
+    <ExerciseSessionFrame
+      mode="ASSESSMENT"
+      current={2}
+      total={4}
+      flaggedQuestionIndexes={new Set()}
+      savedQuestionIndexes={new Set([0, 2])}
+      onGoToQuestion={vi.fn()}
+      onToggleCurrentFlag={vi.fn()}
+      navigation={<div>Navigation</div>}
+    >
+      <div>Assessment content</div>
+    </ExerciseSessionFrame>,
+  );
+
+  expect(screen.getByText("Đã lưu 2/4 câu")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Câu 1, đã lưu" })).toHaveClass("is-completed");
+  expect(screen.getByRole("button", { name: "Câu 3, đã lưu" })).toHaveClass("is-completed");
+  expect(screen.queryByText(/đúng|sai/i)).not.toBeInTheDocument();
+});

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
 import {
+  AssessmentPage,
   GradesPage,
   LearnPage,
   LessonDetailPage,
@@ -216,4 +217,85 @@ it("shows an error when reopening a completed question fails", async () => {
   await screen.findByText(/Lần gần nhất em đã làm đúng câu này|Đây là kết quả lần luyện gần nhất/);
   fireEvent.click(screen.getByRole("button", { name: "Làm lại" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Không mở được lượt mới.");
+});
+
+it("completes an assessment flow with draft indicators and Vietnamese mastery labels", async () => {
+  renderPage(
+    <AssessmentPage />,
+    "/student/lessons/lesson-num-count/assessment",
+    "/student/lessons/:lessonId/assessment",
+  );
+  // Wait for first question to load
+  expect(await screen.findByText("Đã lưu 0/5 câu")).toBeInTheDocument();
+  const options = ["3", "4", "2", "5", "6"];
+  for (let i = 0; i < 5; i++) {
+    // Some questions are TAP_TO_COUNT or DRAG_DROP or MULTIPLE_CHOICE
+    const dragButtons = screen.queryAllByRole("button", { name: /^Kéo / });
+    const countButtons = screen.queryAllByRole("button", { name: /^Chọn / });
+    if (dragButtons.length > 0) {
+      fireEvent.click(dragButtons[0]);
+      fireEvent.click(dragButtons[1]);
+    } else {
+      if (countButtons.length > 0) {
+        for (const button of countButtons) fireEvent.click(button);
+      }
+      const choiceButtons = screen
+        .getAllByRole("button")
+        .filter((b) => b.classList.contains("choice-button"));
+      const matching =
+        choiceButtons.find((b) => b.textContent?.trim() === options[i]) ??
+        choiceButtons[0];
+      fireEvent.click(matching);
+    }
+    const saveButton = screen.getByRole("button", { name: "Lưu câu trả lời" });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    fireEvent.click(saveButton);
+    expect(await screen.findByText(`Đã lưu ${i + 1}/5 câu`)).toBeInTheDocument();
+    if (i < 4) {
+      const next = screen.getByRole("button", { name: "Câu tiếp theo" });
+      await waitFor(() => expect(next).toBeEnabled());
+      fireEvent.click(next);
+    }
+  }
+  const submit = screen.getByRole("button", { name: "Nộp bài" });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  expect(
+    await screen.findByText(/Em trả lời đúng \d+\/5 câu\./),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      /Mức kỹ năng: (Đã thành thạo|Gần thành thạo|Đang phát triển) \(thử nghiệm\)/,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Xem kết quả bài làm" }),
+  ).toHaveAttribute("href", "/student/profile/results");
+}, 15000);
+
+it("shows an actionable retry button when starting an assessment session fails", async () => {
+  let calls = 0;
+  server.use(
+    http.post("*/api/v1/learning/assessments/:assessmentId/sessions", () => {
+      calls += 1;
+      if (calls === 1) {
+        return HttpResponse.json(
+          { message: "Tạm thời không mở được bài kiểm tra." },
+          { status: 500 },
+        );
+      }
+      return undefined;
+    }),
+  );
+  renderPage(
+    <AssessmentPage />,
+    "/student/lessons/lesson-num-count/assessment",
+    "/student/lessons/:lessonId/assessment",
+  );
+  expect(
+    await screen.findByText("Tạm thời không mở được bài kiểm tra."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Đang tải/i)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+  expect(await screen.findByText("Đã lưu 0/5 câu")).toBeInTheDocument();
 });
