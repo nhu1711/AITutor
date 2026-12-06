@@ -58,8 +58,8 @@ Tài liệu này tổng hợp các chỉnh sửa, mở rộng và sửa lỗi đ
 ## 4. Tích hợp luồng Bài được giao của Học sinh (UC-04)
 
 - **Backend (`StudentAssignmentController`, `StudentLearningService`, `AssignmentLearningService`):**
-  - Thêm endpoint `GET /api/v1/student/assignments/{assignmentId}/exercises` trả danh sách bài tập (không chứa đáp án) cho bài giao luyện tập.
-  - **Tự động hủy phiên tự học/tự đánh giá bị kẹt:** Khi học sinh chuyển sang làm bài tập hoặc bài đánh giá do giáo viên giao, hệ thống tự động đóng/hủy các lượt tự luyện tập hoặc tự đánh giá dang dở trước đó, loại bỏ lỗi kẹt `"Hãy hoàn tất lượt làm bài hiện tại trước"`.
+  - Thêm các endpoint dưới `/api/v1/learning/assignments`: `GET /{assignmentId}/exercises` trả danh sách bài luyện tập không chứa đáp án; `POST /{assignmentId}/practice/exercises/{exerciseId}/runs` mở/tiếp tục Practice; `POST /{assignmentId}/assessment/sessions` mở/tiếp tục Assessment. Đây là cùng contract mà `StudentAssignmentController` và `studentAssignmentApi.ts` đang dùng.
+  - **Practice đang làm dở:** Khi mở bài giao cho cùng Exercise mà đang có Practice run khác, backend đánh dấu run cũ `ABANDONED` rồi mở run gắn Assignment; Attempt cũ được giữ làm lịch sử. Không áp dụng mô tả “tự động hủy mọi phiên Assessment”: nếu có Assessment session khác còn hiệu lực, backend có thể từ chối mở phiên mới; chỉ phiên của Assignment đã hết hạn mới được abandon tự động.
 - **Frontend (`frontend/src/features/assignments/**`, `schemas/assignments.ts`, `types/assignments.ts`, `AppRoutes.tsx`):**
   - Hoàn thiện các trang `/student/assignments`, `/student/assignments/:assignmentId/practice`, `/student/assignments/:assignmentId/assessment`.
   - Tái sử dụng hệ thống tương tác học tập hiện có (`ExerciseSessionFrame`, các component bài tập tương tác) và kiểm thử bằng `studentAssignmentApi.test.ts`, `StudentAssignmentsPages.test.tsx`.
