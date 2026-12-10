@@ -72,4 +72,54 @@ class CurriculumLearningServiceTest {
     assertEquals("lesson-num-read", service.lesson("lesson-num-read").get("id"));
     assertEquals("material-lesson-num-read", service.material("lesson-num-read").get("id"));
   }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void approvedAdminMaterialsExposeVideoImageAudioAndTextForAnyLesson() {
+    when(repo.rows(Sql.LESSON_BY_CODES, "L-NUM-COUNT", "NUM-01")).thenReturn(List.of(Map.of(
+        "title", "Đếm đối tượng trong phạm vi 10", "description", "Cùng đếm",
+        "skill_name", "Đếm đối tượng trong phạm vi 10", "observable_indicator", "Đếm",
+        "outcome_description", "Đếm số")));
+    when(repo.rows(Sql.APPROVED_LESSON_MATERIALS, "L-NUM-COUNT")).thenReturn(List.of(
+        Map.of(
+            "title", "Video đếm số từ 1 đến 10",
+            "component_type", "VIDEO",
+            "content", "{\"text\":\"Xem video minh họa\"}",
+            "storage_url", "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "mime_type", "video/mp4"),
+        Map.of(
+            "title", "Tranh minh họa",
+            "component_type", "IMAGE",
+            "content", "{\"text\":\"5 quả táo\"}",
+            "storage_url", "https://cdn.example.com/apples.png",
+            "alt_text", "Năm quả táo đỏ"),
+        Map.of(
+            "title", "Âm thanh đọc mẫu",
+            "component_type", "AUDIO",
+            "content", "{}",
+            "storage_url", "/audio/count-1-10.mp3",
+            "transcript", "Một, hai, ba")));
+    when(repo.object("{\"text\":\"Xem video minh họa\"}")).thenReturn(Map.of("text", "Xem video minh họa"));
+    when(repo.object("{\"text\":\"5 quả táo\"}")).thenReturn(Map.of("text", "5 quả táo"));
+    when(repo.object("{}")).thenReturn(Map.of());
+
+    var result = service.material("lesson-num-count");
+    var video = (Map<String, Object>) result.get("video");
+    assertEquals("YOUTUBE", video.get("kind"));
+    assertEquals("dQw4w9WgXcQ", video.get("videoId"));
+
+    var components = (List<Map<String, Object>>) result.get("components");
+    assertEquals(3, components.size());
+    assertEquals("VIDEO", components.get(0).get("type"));
+    assertEquals("dQw4w9WgXcQ", components.get(0).get("youtubeId"));
+    assertEquals("IMAGE", components.get(1).get("type"));
+    assertEquals("https://cdn.example.com/apples.png", components.get(1).get("url"));
+    assertEquals("Năm quả táo đỏ", components.get(1).get("altText"));
+    assertEquals("AUDIO", components.get(2).get("type"));
+    assertEquals("/audio/count-1-10.mp3", components.get(2).get("url"));
+    assertEquals("Một, hai, ba", components.get(2).get("transcript"));
+
+    assertEquals(null, CurriculumLearningService.safeMediaUrl("javascript:alert(1)"));
+    assertEquals(null, CurriculumLearningService.extractYouTubeId("https://evil.example/watch?v=dQw4w9WgXcQ"));
+  }
 }

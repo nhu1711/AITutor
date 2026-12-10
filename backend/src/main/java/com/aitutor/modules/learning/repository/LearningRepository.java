@@ -31,6 +31,16 @@ public class LearningRepository {
         + "join aitutor.lesson_materials lm on lm.material_id=m.id join aitutor.lessons l on l.id=lm.lesson_id "
         + "join aitutor.material_components c on c.material_id=m.id where l.code=? and m.code=? "
         + "and m.status='APPROVED' and c.component_type in ('TEXT','TTS') order by c.order_index"),
+    APPROVED_LESSON_MATERIALS("select m.id material_id,m.code material_code,m.title,m.description,"
+        + "lm.order_index lesson_order,c.component_type,c.order_index component_order,"
+        + "c.content::text content,mr.storage_url,mr.mime_type,mr.alt_text,mr.transcript "
+        + "from aitutor.learning_materials m "
+        + "join aitutor.lesson_materials lm on lm.material_id=m.id "
+        + "join aitutor.lessons l on l.id=lm.lesson_id "
+        + "join aitutor.material_components c on c.material_id=m.id "
+        + "left join aitutor.media_resources mr on mr.id=c.media_resource_id "
+        + "where l.code=? and m.status='APPROVED' "
+        + "order by lm.order_index,m.id,c.order_index,c.id"),
     PRACTICE_EXERCISE_CLAUSE("e.id in (select le.exercise_id from aitutor.lesson_exercises le "
         + "join aitutor.lessons l on l.id=le.lesson_id where l.code=?)"),
     ORDERED_PRACTICE_QUESTIONS("select v.question_data::text question from aitutor.lesson_exercises le "

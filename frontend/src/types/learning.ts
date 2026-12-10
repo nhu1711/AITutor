@@ -13,7 +13,13 @@ export type ExerciseType =
   | "OPS_ACTIVITY";
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
 export type MaterialComponentType =
-  "VIDEO" | "IMAGE" | "TEXT" | "AUDIO" | "TTS" | "EMBED";
+  | "VIDEO"
+  | "IMAGE"
+  | "TEXT"
+  | "AUDIO"
+  | "TTS"
+  | "EMBED"
+  | "INTERACTIVE";
 export type HintSupportLevel = "LOW" | "MEDIUM" | "HIGH";
 export type AttemptContext = "PRACTICE" | "ASSESSMENT";
 export type AttemptStatus = "IN_PROGRESS" | "SUBMITTED";
@@ -86,11 +92,22 @@ export type LessonVideo =
   | { kind: "LOCAL"; src: string; captionsSrc?: string; title: string }
   | { kind: "YOUTUBE"; videoId: string; title: string };
 
+export type MaterialComponent = {
+  type: MaterialComponentType;
+  materialTitle?: string;
+  text?: string;
+  url?: string;
+  mimeType?: string;
+  altText?: string;
+  transcript?: string;
+  youtubeId?: string;
+};
+
 export type LearningMaterial = {
   id: string;
   lessonId: string;
   title: string;
-  components: Array<{ type: MaterialComponentType; text?: string }>;
+  components: MaterialComponent[];
   video: LessonVideo;
 };
 

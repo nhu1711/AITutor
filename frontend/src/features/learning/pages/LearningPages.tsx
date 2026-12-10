@@ -23,7 +23,12 @@ import {
   LoadingState,
 } from "../../../components/ui/States";
 import { LessonVideoPlayer } from "../components/LessonVideoPlayer";
+import {
+  LessonMaterialContent,
+  hasRenderableMaterialContent,
+} from "../components/LessonMaterialContent";
 import { ExerciseRenderer } from "../components/ExerciseRenderer";
+import { AiTutorPanel } from "../components/AiTutorPanel";
 import { CelebrationEffect } from "../components/CelebrationEffect";
 import { ExerciseSessionFrame } from "../components/ExerciseSessionFrame";
 import { NumberLine } from "../components/NumberSequenceExercises";
@@ -488,6 +493,11 @@ export function LessonDetailPage() {
 export function LearnPage() {
   const { lessonId = "" } = useParams();
   const query = useMaterial(lessonId);
+  const hasContent = query.data
+    ? hasRenderableMaterialContent(query.data.components)
+    : false;
+  const hasVideo = query.data ? query.data.video.kind !== "NONE" : false;
+
   return (
     <QueryState loading={query.isLoading} error={query.error}>
       {query.data ? (
@@ -498,19 +508,23 @@ export function LearnPage() {
               { label: "Học bài" },
             ]}
           />
-          <LessonVideoPlayer
-            video={query.data.video}
-            backTo={`/student/lessons/${lessonId}`}
-            practiceTo={`/student/lessons/${lessonId}/practice`}
-          />
-          {lessonId !== "lesson-num-count" ? (
+          {hasVideo || !hasContent ? (
+            <LessonVideoPlayer
+              video={query.data.video}
+              backTo={`/student/lessons/${lessonId}`}
+              practiceTo={`/student/lessons/${lessonId}/practice`}
+            />
+          ) : null}
+          {hasContent ||
+          lessonId === "lesson-num-order" ||
+          lessonId === "lesson-num-read" ||
+          lessonId === "lesson-num-write" ? (
             <section className="exercise-card" aria-label="Nội dung bài học">
               <h1>{query.data.title}</h1>
-              {query.data.components.map((component, index) =>
-                component.text ? (
-                  <p key={`${component.type}-${index}`}>{component.text}</p>
-                ) : null,
-              )}
+              <LessonMaterialContent
+                components={query.data.components}
+                primaryVideo={query.data.video}
+              />
               {lessonId === "lesson-num-order" ? <NumberLine /> : null}
               {lessonId === "lesson-num-read" ? (
                 <div className="choice-list" aria-label="Các số từ 0 đến 10">
@@ -527,6 +541,21 @@ export function LearnPage() {
                   <span className="learning-chip">3</span>
                 </div>
               ) : null}
+              <div className="learning-actions lesson-material-actions">
+                <Link
+                  className="button secondary"
+                  to={`/student/lessons/${lessonId}`}
+                >
+                  <ArrowLeft aria-hidden="true" size={18} />
+                  Quay lại bài học
+                </Link>
+                <Link
+                  className="button"
+                  to={`/student/lessons/${lessonId}/practice`}
+                >
+                  Đi tới luyện tập
+                </Link>
+              </div>
             </section>
           ) : null}
         </section>
@@ -546,6 +575,7 @@ export function PracticePage() {
   const [practiceCompleteKey, setPracticeCompleteKey] = useState<string>();
   const [practiceRunId, setPracticeRunId] = useState<string>();
   const [practiceProgress, setPracticeProgress] = useState<PracticeProgress>();
+  const [practiceResetKey, setPracticeResetKey] = useState(0);
   const [flaggedQuestionIndexes, setFlaggedQuestionIndexes] = useState<
     Set<number>
   >(() => new Set());
@@ -652,6 +682,7 @@ export function PracticePage() {
           >
             {completedQuery.isError ? <p role="status">Chưa tải được tiến độ các câu đã làm. Em vẫn có thể tiếp tục luyện tập.</p> : null}
             <ExerciseRenderer
+              key={`${query.data[index].id}-${practiceResetKey}`}
               exercise={query.data[index]}
               current={index + 1}
               total={query.data.length}
@@ -668,6 +699,18 @@ export function PracticePage() {
                 );
                 setPracticeProgress(undefined);
                 setPracticeRunId(run.id);
+              }}
+            />
+            <AiTutorPanel
+              runId={practiceRunId}
+              onRestart={async () => {
+                const run = await learningApi.restartPracticeRun(
+                  query.data[index].id,
+                  lessonId,
+                );
+                setPracticeProgress(undefined);
+                setPracticeRunId(run.id);
+                setPracticeResetKey((k) => k + 1);
               }}
             />
             <CelebrationEffect

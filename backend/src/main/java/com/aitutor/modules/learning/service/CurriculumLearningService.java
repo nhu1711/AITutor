@@ -5,10 +5,15 @@ import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
 import com.aitutor.modules.learning.repository.LearningRepository;
 import com.aitutor.modules.learning.repository.LearningRepository.Sql;
 import jakarta.servlet.http.HttpSession;
+import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Profile;
 
@@ -187,29 +192,164 @@ public class CurriculumLearningService {
     return repo.id(Sql.LESSON_ID_BY_CODE, lessonCode(publicId));
   }
 
+  private static final Set<String> YOUTUBE_HOSTS = Set.of(
+      "youtube.com",
+      "www.youtube.com",
+      "m.youtube.com",
+      "youtube-nocookie.com",
+      "www.youtube-nocookie.com",
+      "youtu.be");
+  private static final Pattern YOUTUBE_ID_PATTERN = Pattern.compile("^[a-zA-Z0-9_-]{11}$");
+
   public Map<String, Object> material(String lessonId) {
+    var lessonData = lesson(lessonId);
+    String code = String.valueOf(lessonData.get("code"));
+    String materialId = NUM01_LESSON_ID.equals(lessonId)
+        ? "material-num-count"
+        : NUM02_LESSON_ID.equals(lessonId)
+            ? "material-lesson-num-read"
+            : NUM03_LESSON_ID.equals(lessonId)
+                ? "material-lesson-num-write"
+                : "material-" + lessonId;
+
+    var approvedRows = repo.rows(Sql.APPROVED_LESSON_MATERIALS, code);
+    if (!approvedRows.isEmpty()) {
+      return buildApprovedLessonMaterial(materialId, lessonId, String.valueOf(lessonData.get("title")), approvedRows);
+    }
+
     var added = addedSkill(lessonId);
     if (added != null) {
-      lesson(lessonId);
       var components = repo.rows(Sql.MATERIAL_COMPONENTS_BY_CODES, added.lessonCode(), added.materialCode());
       if (components.isEmpty()) throw new IllegalArgumentException("Không tìm thấy học liệu.");
-      return Map.of("id", "material-"+lessonId, "lessonId", lessonId, "title", components.get(0).get("title"),
+      return Map.of("id", materialId, "lessonId", lessonId, "title", components.get(0).get("title"),
           "components", components.stream().map(row -> Map.of("type", row.get("component_type"),"text",repo.object(row.get("content")).get("text"))).toList(),
           "video",Map.of("kind","NONE"));
     }
     if (NUM02_LESSON_ID.equals(lessonId) || NUM03_LESSON_ID.equals(lessonId)) {
-      lesson(lessonId);
       boolean writing = NUM03_LESSON_ID.equals(lessonId);
       var components = repo.rows(Sql.MATERIAL_COMPONENTS_BY_CODES, writing ? NUM03_LESSON_CODE : NUM02_LESSON_CODE, writing ? "MAT-NUM-WRITE" : "MAT-NUM-READ");
       if (components.isEmpty()) throw new IllegalArgumentException("Không tìm thấy học liệu.");
-      return Map.of("id", writing ? "material-lesson-num-write" : "material-lesson-num-read", "lessonId", lessonId, "title", components.get(0).get("title"),
+      return Map.of("id", materialId, "lessonId", lessonId, "title", components.get(0).get("title"),
           "components", components.stream().map(row -> Map.of("type", row.get("component_type"),
               "text", repo.object(row.get("content")).get("text"))).toList(), "video", Map.of("kind", "NONE"));
     }
-    var row = repo.one(Sql.MATERIAL_BY_CODES, lessonCode(lessonId), NUM01_MATERIAL_CODE);
-    return Map.of("id", "material-num-count", "lessonId", lessonId, "title", row.get("title"),
+    var row = repo.one(Sql.MATERIAL_BY_CODES, code, NUM01_MATERIAL_CODE);
+    return Map.of("id", materialId, "lessonId", lessonId, "title", row.get("title"),
         "components", List.of(Map.of("type", "TEXT", "text", repo.object(row.get("content")).get("text"))),
         "video", Map.of("kind", "NONE"));
+  }
+
+  private Map<String, Object> buildApprovedLessonMaterial(
+      String materialId, String lessonId, String lessonTitle, List<Map<String, Object>> rows) {
+    List<Map<String, Object>> components = new ArrayList<>();
+    Map<String, Object> primaryVideo = Map.of("kind", "NONE");
+    String title = Objects.toString(rows.get(0).get("title"), lessonTitle);
+
+    for (var row : rows) {
+      String type = Objects.toString(row.get("component_type"), "TEXT").trim().toUpperCase(Locale.ROOT);
+      String materialTitle = Objects.toString(row.get("title"), lessonTitle);
+      Map<String, Object> content = parseContent(row.get("content"));
+
+      String text = trimOrNull(content.get("text"));
+      String url = safeMediaUrl(firstNonBlank(row.get("storage_url"), content.get("url"), content.get("src")));
+      String mimeType = trimOrNull(row.get("mime_type"));
+      String altText = trimOrNull(row.get("alt_text"));
+      String transcript = trimOrNull(row.get("transcript"));
+      String youtubeId = ("VIDEO".equals(type) || "EMBED".equals(type)) ? extractYouTubeId(url) : null;
+
+      if ("NONE".equals(primaryVideo.get("kind")) && ("VIDEO".equals(type) || ("EMBED".equals(type) && youtubeId != null))) {
+        if (youtubeId != null) {
+          primaryVideo = Map.of("kind", "YOUTUBE", "videoId", youtubeId, "title", materialTitle);
+        } else if (url != null) {
+          primaryVideo = Map.of("kind", "LOCAL", "src", url, "title", materialTitle);
+        }
+      }
+
+      var item = new LinkedHashMap<String, Object>();
+      item.put("type", type);
+      item.put("materialTitle", materialTitle);
+      if (text != null) item.put("text", text);
+      if (url != null) item.put("url", url);
+      if (mimeType != null) item.put("mimeType", mimeType);
+      if (altText != null) item.put("altText", altText);
+      if (transcript != null) item.put("transcript", transcript);
+      if (youtubeId != null) item.put("youtubeId", youtubeId);
+      components.add(item);
+    }
+
+    return Map.of(
+        "id", materialId,
+        "lessonId", lessonId,
+        "title", title,
+        "components", components,
+        "video", primaryVideo);
+  }
+
+  private Map<String, Object> parseContent(Object raw) {
+    if (raw == null) return Map.of();
+    String text = String.valueOf(raw).trim();
+    if (text.isEmpty() || "null".equals(text)) return Map.of();
+    try {
+      Map<String, Object> parsed = repo.object(text);
+      return parsed == null ? Map.of() : parsed;
+    } catch (RuntimeException ignored) {
+      return Map.of();
+    }
+  }
+
+  private static String trimOrNull(Object value) {
+    if (value == null) return null;
+    String s = String.valueOf(value).trim();
+    return s.isEmpty() ? null : s;
+  }
+
+  private static String firstNonBlank(Object... values) {
+    for (Object value : values) {
+      String s = trimOrNull(value);
+      if (s != null) return s;
+    }
+    return null;
+  }
+
+  static String safeMediaUrl(String url) {
+    if (url == null) return null;
+    String trimmed = url.trim();
+    String lower = trimmed.toLowerCase(Locale.ROOT);
+    boolean allowed = lower.startsWith("https://") || lower.startsWith("http://") || trimmed.startsWith("/");
+    if (!allowed || trimmed.chars().anyMatch(ch -> ch < 32 || Character.isWhitespace(ch))) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  static String extractYouTubeId(String url) {
+    if (url == null) return null;
+    try {
+      URI uri = URI.create(url.trim());
+      String host = uri.getHost();
+      if (host == null) return null;
+      String normalizedHost = host.toLowerCase(Locale.ROOT);
+      if (!YOUTUBE_HOSTS.contains(normalizedHost)) return null;
+      String path = uri.getPath() == null ? "" : uri.getPath();
+      String candidate = null;
+      if ("youtu.be".equals(normalizedHost)) {
+        String[] parts = path.split("/");
+        candidate = parts.length >= 2 ? parts[1] : null;
+      } else if (path.startsWith("/embed/") || path.startsWith("/shorts/")) {
+        String[] parts = path.split("/");
+        candidate = parts.length >= 3 ? parts[2] : null;
+      } else if ("/watch".equals(path) && uri.getQuery() != null) {
+        for (String param : uri.getQuery().split("&")) {
+          if (param.startsWith("v=")) {
+            candidate = param.substring(2);
+            break;
+          }
+        }
+      }
+      return candidate != null && YOUTUBE_ID_PATTERN.matcher(candidate).matches() ? candidate : null;
+    } catch (IllegalArgumentException ignored) {
+      return null;
+    }
   }
 
   public List<Map<String, Object>> practiceExercises(String lessonId) {
