@@ -2,9 +2,9 @@
 
 Foundation monorepo for a Vietnamese primary-school AI Tutor. The catalog remains mock-first, while Phase 1.2A provides local PostgreSQL-backed Student/Teacher authentication.
 
-For a new conversation or handoff, start with [docs/project-handoff.md](docs/project-handoff.md).
+For a new conversation or handoff, start with [docs/general/project-handoff.md](docs/general/project-handoff.md) or browse the full index at [docs/README.md](docs/README.md).
 
-For Windows setup and first-time local development, see [Hướng dẫn clone và chạy Catemy](docs/huong-dan-cai-dat-du-an.md).
+For Windows setup and first-time local development, see [Hướng dẫn clone và chạy Catemy](docs/general/huong-dan-cai-dat-du-an.md).
 
 ## Stack and architecture
 
@@ -12,7 +12,7 @@ For Windows setup and first-time local development, see [Hướng dẫn clone v�
 - **Backend:** Java 17, Spring Boot, Maven, Web, Validation, Security, PostgreSQL, Spring Mail, and Flyway.
 - **Data:** MSW data powers the catalog frontend by default. The `database` profile connects authentication to PostgreSQL schema `aitutor`.
 
-`frontend/src` separates app setup, API client, routes, features, reusable UI/layout/template components, types, schemas, mocks, styles, and tests. `backend` separates configuration and business modules. `database` is reserved for reviewed future migrations and seeds. See [docs/architecture.md](docs/architecture.md).
+`frontend/src` separates app setup, API client, routes, features, reusable UI/layout/template components, types, schemas, mocks, styles, and tests. `backend` separates configuration and business modules. `database` is reserved for reviewed future migrations and seeds. See [docs/general/architecture.md](docs/general/architecture.md).
 
 ## Prerequisites
 
@@ -28,7 +28,7 @@ npm run dev
 
 During local development, MSW intercepts the Phase 2 learning routes while all unhandled requests bypass to the backend. Therefore `VITE_API_MODE=real` can be used for real authentication at the same time as mock-first learning.
 
-For the mock-first NUM-02 voice and NUM-03 handwriting activities, including setup, model provenance, test results, and current limitations, see [Phase 3B recognition](docs/phase-3b-recognition.md).
+For the mock-first NUM-02 voice and NUM-03 handwriting activities, including setup, model provenance, test results, and current limitations, see [Phase 3B recognition](docs/phases/phase-3b-recognition.md).
 
 ## Run the backend
 
@@ -138,9 +138,9 @@ The other Phase 2 skills remain mock-first. With the frontend running, sign in a
 4. Use **Xin gợi ý** to receive four increasing hints. Assessment has no hint control.
 5. Open **Kiểm tra**, complete all five independent tasks, and submit. The mock mastery result is `MASTERED` only for at least 4/5 correct, no hints, and recorded counting evidence.
 
-The development mock API is located in `frontend/src/mocks/handlers.ts`; UI pages only call `features/learning/api/learningApi.ts`. The future backend contracts and migration assessment are documented in [docs/phase-2-mock-to-real.md](docs/phase-2-mock-to-real.md).
+The development mock API is located in `frontend/src/mocks/handlers.ts`; UI pages only call `features/learning/api/learningApi.ts`. The future backend contracts and migration assessment are documented in [docs/phases/phase-2-mock-to-real.md](docs/phases/phase-2-mock-to-real.md).
 
-For reusable student-learning UI decisions, see [docs/learning-ui-design.md](docs/learning-ui-design.md). For the current attempt, hint, assessment-session, and mastery data flow, see [docs/learning-attempt-mastery-flow.md](docs/learning-attempt-mastery-flow.md).
+For reusable student-learning UI decisions, see [docs/learning/learning-ui-design.md](docs/learning/learning-ui-design.md). For the current attempt, hint, assessment-session, and mastery data flow, see [docs/learning/learning-attempt-mastery-flow.md](docs/learning/learning-attempt-mastery-flow.md).
 
 ### Optional isolated database check
 
@@ -249,9 +249,9 @@ The `/teacher` page uses real session-backed API requests when `VITE_API_MODE=re
 
 Assignment-aware Student API calls now link submitted Attempts and AssessmentSessions, enforce the assignment window, and update each recipient's status. The Student UI does not yet show the new assignment inbox; it must call the assignment-aware open endpoints for attribution. Roster removal currently blocks when a published assignment for that student is unfinished, preserving learning history until the team confirms the withdrawal rule.
 
-Teacher Core now has an assignment-aware Student API and a NUM-01 Assessment builder. See [Teacher assignment API contract](docs/teacher-assignment-api.md) for the Student UI sequence. Flyway V12 links AssessmentSession to Assignment and records the creator of Teacher-authored Assessments; it preserves existing rows.
+Teacher Core now has an assignment-aware Student API and a NUM-01 Assessment builder. See [Teacher assignment API contract](docs/teacher-parent/teacher-assignment-api.md) for the Student UI sequence. Flyway V12 links AssessmentSession to Assignment and records the creator of Teacher-authored Assessments; it preserves existing rows.
 
-Teacher analytics (UC-14–UC-18) reads class progress, learning history and recorded Error Evidence. A temporary engineering guard only suggests review when the same Error Type appears in at least two distinct Attempts; this threshold is not an approved Business Rule or a diagnosis. A Teacher must review a suggestion before it can create an assignment. Parent (UC-19–UC-22) uses short-lived single-use student-issued link codes and reads only linked learner progress and activity. Date-filtered activity includes current Mastery only; historical Mastery snapshots are not stored. See [Teacher/Parent API](docs/teacher-parent-api.md) and the [runbook](docs/teacher-parent-runbook.md). Flyway V13 adds recommendation trace metadata and Parent–Student link tables.
+Teacher analytics (UC-14–UC-18) reads class progress, learning history and recorded Error Evidence. A temporary engineering guard only suggests review when the same Error Type appears in at least two distinct Attempts; this threshold is not an approved Business Rule or a diagnosis. A Teacher must review a suggestion before it can create an assignment. Parent (UC-19–UC-22) uses short-lived single-use student-issued link codes and reads only linked learner progress and activity. Date-filtered activity includes current Mastery only; historical Mastery snapshots are not stored. See [Teacher/Parent API](docs/teacher-parent/teacher-parent-api.md) and the [runbook](docs/teacher-parent/teacher-parent-runbook.md). Flyway V13 adds recommendation trace metadata and Parent–Student link tables.
 
 ## Later phases
 

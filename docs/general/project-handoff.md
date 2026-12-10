@@ -28,7 +28,7 @@ Tài liệu này giúp bắt đầu cuộc trò chuyện mới mà không cần 
 
 ## Trạng thái kỹ thuật
 
-- Frontend dùng React, TypeScript, Vite và MSW. Với `VITE_API_MODE=real`, source chọn backend cho NUM-01–16 và OPS-01–09. V16–V18 đã được áp dụng vào database phát triển sau khi sao lưu và được người dùng cho phép. Không coi mock trong trình duyệt là bảo mật answer key.
+- Frontend dùng React, TypeScript, Vite và MSW. Với `VITE_API_MODE=real`, source chọn backend cho NUM-01–16 và OPS-01–09; các Skill ngoài phạm vi này chưa được xác minh là có nội dung/API thật. Database tích hợp riêng `ai_tutor_integration_kha_test` đã được kiểm tra với Flyway V1–V24; không suy ra trạng thái database khác từ kết quả đó. Không coi mock trong trình duyệt là bảo mật answer key.
 - Backend Java 17/Spring Boot và PostgreSQL phục vụ authentication và các luồng learning đã tích hợp. Không suy ra trạng thái database đích từ code hoặc test cách ly. Không sửa migration đã áp dụng hoặc xóa dữ liệu khi chưa có yêu cầu; database profile tự chạy Flyway khi khởi động.
 - NUM-01 là đếm; NUM-02 là đọc số bằng micro; NUM-03 là viết số; NUM-04 là sắp thứ tự số. Các kỹ năng nằm trong chủ đề Toán lớp 1, số 0–10. Các quy tắc mastery và giới hạn hiện tại nằm trong tài liệu từng phase và source `features/learning/domain/mastery.ts`.
 - Chủ đề số 11–20 có NUM-05 đếm, NUM-06 đọc bằng micro và NUM-07 viết/chọn; NUM-08–10 thuộc chủ đề chục và đơn vị. Các biến thể kiểm tra NUM-05–08 hiện tái dùng nội dung luyện tập và mastery chưa áp dụng đầy đủ quy tắc riêng của Phase 3D; xem tài liệu phase trước khi phát triển tiếp.
