@@ -23,6 +23,7 @@ import { AdminErrorTypesPage } from "../features/admin/pages/AdminErrorTypesPage
 import { AdminCurriculumPage } from "../features/admin/pages/AdminCurriculumPage";
 import { AdminMaterialsPage } from "../features/admin/pages/AdminMaterialsPage";
 import { AdminExercisesPage } from "../features/admin/pages/AdminExercisesPage";
+import { AdminAiTutorConfigPage } from "../features/admin/pages/AdminAiTutorConfigPage";
 import {
   RegisterPage,
   VerifyEmailPage,
@@ -87,6 +88,7 @@ export function AppRoutes() {
       <Route path="/admin/exercises" element={<AdminExercisesPage />} />
       <Route path="/admin/errors" element={<AdminErrorTypesPage />} />
       <Route path="/admin/assessment-sets" element={<AdminAssessmentSetsPage />} />
+      <Route path="/admin/ai-tutor-config" element={<AdminAiTutorConfigPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />

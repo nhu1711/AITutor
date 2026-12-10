@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type PropsWithChildren 
 import {
   AlertTriangle,
   BookOpen,
+  Bot,
   ClipboardCheck,
   FileText,
   Layers,
@@ -178,6 +179,14 @@ export function AdminLayout({ children }: PropsWithChildren) {
             >
               <ClipboardCheck aria-hidden="true" size={18} />
               <span>Bộ đề đánh giá</span>
+            </NavLink>
+            <NavLink
+              to="/admin/ai-tutor-config"
+              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <Bot aria-hidden="true" size={18} />
+              <span>Cấu hình AI Tutor</span>
             </NavLink>
           </nav>
 

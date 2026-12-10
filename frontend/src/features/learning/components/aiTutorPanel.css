@@ -1,0 +1,233 @@
+.ai-tutor-dock {
+  margin-top: 1rem;
+}
+
+.ai-tutor-launcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 48px;
+  padding: 0.65rem 1.15rem;
+  border-radius: 999px;
+  border: 2px solid #168a9c;
+  background: #f2fbff;
+  color: #24436b;
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 0.98rem;
+  cursor: pointer;
+}
+
+.ai-tutor-launcher:hover {
+  background: #e1f5fb;
+}
+
+.ai-tutor-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #168a9c;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.ai-tutor-panel {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem 1.15rem;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 2px solid #bfe3f2;
+  box-shadow: 0 8px 24px rgba(36, 67, 107, 0.08);
+  color: #24436b;
+}
+
+.ai-tutor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid #d7e8f0;
+}
+
+.ai-tutor-title {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ai-tutor-title strong {
+  display: block;
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+.ai-tutor-title small {
+  color: #5c708a;
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.ai-tutor-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #d7e8f0;
+  background: #f2fbff;
+  color: #24436b;
+  cursor: pointer;
+}
+
+.ai-tutor-messages {
+  display: grid;
+  gap: 0.65rem;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 0.25rem;
+}
+
+.ai-tutor-empty,
+.ai-tutor-status {
+  margin: 0;
+  color: #5c708a;
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.ai-tutor-bubble {
+  max-width: 90%;
+  padding: 0.7rem 0.9rem;
+  border-radius: 16px;
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.ai-tutor-bubble p {
+  margin: 0;
+}
+
+.ai-tutor-bubble--ai_tutor {
+  justify-self: start;
+  background: #f2fbff;
+  border: 1px solid #bfe3f2;
+}
+
+.ai-tutor-bubble--student {
+  justify-self: end;
+  background: #fff0ad;
+  border: 1px solid #f0d266;
+}
+
+.ai-tutor-bubble--system {
+  justify-self: start;
+  background: #eef2f6;
+  border: 1px solid #cbd5e1;
+}
+
+.ai-tutor-bubble-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+}
+
+.ai-tutor-tag {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.ai-tutor-speak-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 34px;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #9fd3ec;
+  background: #ffffff;
+  color: #168a9c;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ai-tutor-quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ai-tutor-chip-btn {
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid #9fd3ec;
+  background: #f2fbff;
+  color: #24436b;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ai-tutor-chip-btn--primary {
+  background: #168a9c;
+  border-color: #168a9c;
+  color: #ffffff;
+}
+
+.ai-tutor-chip-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ai-tutor-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.ai-tutor-input {
+  flex: 1 1 200px;
+  min-height: 44px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid #9fd3ec;
+  background: #f2fbff;
+  color: #24436b;
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.ai-tutor-notice {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1px solid #f6d57a;
+  font-weight: 800;
+}
+
+.ai-tutor-notice p {
+  margin: 0;
+}
+
+.ai-tutor-notice--error {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}

@@ -1,5 +1,11 @@
 import type { infer as Infer } from "zod";
 import type {
+  adminAiTutorConfigCurrentSchema,
+  adminAiTutorConfigVersionSchema,
+  adminAiTutorGradeOptionSchema,
+  adminAiTutorGuardrailSchema,
+  adminAiTutorSkillOptionSchema,
+  adminAiTutorTopicOptionSchema,
   adminCurriculumOverviewSchema,
   adminCurriculumSkillSchema,
   adminErrorTypeSchema,
@@ -98,3 +104,10 @@ export type AdminExerciseSkillOption = Infer<typeof adminExerciseSkillOptionSche
 export type AdminExerciseLessonOption = Infer<typeof adminExerciseLessonOptionSchema>;
 export type AdminExerciseReferences = Infer<typeof adminExerciseReferencesSchema>;
 export type AdminExerciseValidationResult = Infer<typeof adminExerciseValidationResultSchema>;
+
+export type AdminAiTutorConfigVersion = Infer<typeof adminAiTutorConfigVersionSchema>;
+export type AdminAiTutorGradeOption = Infer<typeof adminAiTutorGradeOptionSchema>;
+export type AdminAiTutorTopicOption = Infer<typeof adminAiTutorTopicOptionSchema>;
+export type AdminAiTutorSkillOption = Infer<typeof adminAiTutorSkillOptionSchema>;
+export type AdminAiTutorGuardrail = Infer<typeof adminAiTutorGuardrailSchema>;
+export type AdminAiTutorConfigCurrent = Infer<typeof adminAiTutorConfigCurrentSchema>;

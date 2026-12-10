@@ -357,3 +357,72 @@ export const adminExerciseValidationResultSchema = z.object({
   valid: z.boolean(),
   errors: z.array(z.string()),
 });
+
+// UC-28: AI Tutor configuration management
+export const aiTutorDisableModeSchema = z.enum(["NONE", "NORMAL_DISABLE", "EMERGENCY_DISABLE"]);
+export const aiTutorStrategySchema = z.enum([
+  "DIAGNOSTIC_QUESTION",
+  "GUIDING_QUESTION",
+  "FOCUSED_HINT",
+  "STEP_BY_STEP_SCAFFOLDING",
+  "CONCEPTUAL_EXPLANATION",
+]);
+
+export const adminAiTutorConfigVersionSchema = z.object({
+  id: positiveId,
+  versionNumber: positiveId,
+  enabled: z.boolean(),
+  disableMode: aiTutorDisableModeSchema,
+  emergencyDisabled: z.boolean(),
+  allowedGradeIds: z.array(positiveId),
+  allowedTopicIds: z.array(positiveId),
+  allowedSkillCodes: z.array(z.string()),
+  maxSupportLevel: z.number().int().min(1).max(3),
+  allowedStrategies: z.array(z.string()),
+  maxTurnsPerAttempt: z.number().int().min(1).max(20),
+  maxStudentMessageChars: z.number().int().min(50).max(1000),
+  timeoutMs: z.number().int().min(1000).max(30000),
+  allowApprovedHintFallback: z.boolean(),
+  changeSummary: nullableText,
+  updatedById: positiveId.nullable(),
+  updatedByEmail: nullableText,
+  createdAt: nullableText,
+  active: z.boolean(),
+});
+
+export const adminAiTutorGradeOptionSchema = z.object({
+  id: positiveId,
+  gradeNumber: z.number().int(),
+  name: z.string(),
+});
+
+export const adminAiTutorTopicOptionSchema = z.object({
+  id: positiveId,
+  gradeId: positiveId,
+  code: z.string(),
+  name: z.string(),
+});
+
+export const adminAiTutorSkillOptionSchema = z.object({
+  id: positiveId,
+  gradeId: positiveId,
+  code: z.string(),
+  name: z.string(),
+  reviewStatus: z.string(),
+});
+
+export const adminAiTutorGuardrailSchema = z.object({
+  code: z.string(),
+  title: z.string(),
+  description: z.string(),
+});
+
+export const adminAiTutorConfigCurrentSchema = z.object({
+  activeConfig: adminAiTutorConfigVersionSchema,
+  emergencyDisabled: z.boolean(),
+  grades: z.array(adminAiTutorGradeOptionSchema),
+  topics: z.array(adminAiTutorTopicOptionSchema),
+  skills: z.array(adminAiTutorSkillOptionSchema),
+  supportedStrategies: z.array(z.string()),
+  mandatoryGuardrails: z.array(adminAiTutorGuardrailSchema),
+});
