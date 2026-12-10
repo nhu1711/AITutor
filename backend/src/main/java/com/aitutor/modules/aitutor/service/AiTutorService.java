@@ -1,0 +1,669 @@
+package com.aitutor.modules.aitutor.service;
+
+import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorConfigVersionItem;
+import com.aitutor.modules.admin.service.AdminAiTutorConfigService;
+import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiTutorInteractRequest;
+import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiTutorInteractResponse;
+import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiTutorMessageItem;
+import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiTutorStateResponse;
+import com.aitutor.modules.aitutor.repository.AiTutorRepository;
+import com.aitutor.modules.learning.service.CurriculumLearningService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpSession;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Profile("database")
+public class AiTutorService {
+  private static final Logger log = LoggerFactory.getLogger(AiTutorService.class);
+  private static final Set<String> VALID_REQUEST_TYPES =
+      Set.of("HINT_REQUEST", "STUDENT_REPLY", "NEXT_STEP");
+
+  public static final String MSG_DISABLED =
+      "AI Tutor hiện đang tạm ngưng. Em vẫn có thể tiếp tục làm bài luyện tập.";
+  public static final String MSG_OUT_OF_SCOPE =
+      "AI Tutor chỉ hỗ trợ nội dung học tập trong phạm vi được cho phép. Em hãy quay lại câu hỏi đang học nhé.";
+  public static final String MSG_UNAVAILABLE =
+      "AI Tutor tạm thời chưa phản hồi được. Em vẫn có thể tiếp tục làm bài luyện tập nhé.";
+  public static final String MSG_DIRECT_ANSWER_REFUSAL =
+      "Mình chưa nói ngay đáp án đâu, để em tự tìm ra mới giỏi! Em thử quan sát lại đề bài và đếm từng bước nhỏ nhé.";
+  public static final String MSG_TURN_LIMIT =
+      "Em đã dùng hết lượt hỏi AI Tutor cho câu này rồi. Em hãy tự tin chọn đáp án và nhấn Kiểm tra nhé!";
+
+  private final CurriculumLearningService curriculum;
+  private final AdminAiTutorConfigService configService;
+  private final AiTutorRepository repo;
+  private final TutoringStrategyEngine strategyEngine;
+  private final AiPromptBuilder promptBuilder;
+  private final AiTutorProvider provider;
+  private final AiResponseValidator validator;
+  private final ObjectMapper json;
+
+  public AiTutorService(
+      CurriculumLearningService curriculum,
+      AdminAiTutorConfigService configService,
+      AiTutorRepository repo,
+      TutoringStrategyEngine strategyEngine,
+      AiPromptBuilder promptBuilder,
+      AiTutorProvider provider,
+      AiResponseValidator validator,
+      ObjectMapper json) {
+    this.curriculum = curriculum;
+    this.configService = configService;
+    this.repo = repo;
+    this.strategyEngine = strategyEngine;
+    this.promptBuilder = promptBuilder;
+    this.provider = provider;
+    this.validator = validator;
+    this.json = json;
+  }
+
+  @Transactional(readOnly = true)
+  public AiTutorStateResponse getState(HttpSession session, String runId) {
+    long studentId = curriculum.student(session);
+    long attemptId = parseAttemptId(runId);
+    var ctx = repo.findOwnedAttemptContext(attemptId, studentId);
+    if (ctx == null) throw new IllegalArgumentException("Không tìm thấy lượt làm bài.");
+
+    var config = configService.resolveActiveConfig();
+    String skillCode = str(ctx.get("skill_code"));
+    var existingSession = repo.findSessionByAttempt(attemptId);
+    List<AiTutorMessageItem> messages =
+        existingSession == null
+            ? List.of()
+            : repo.listInteractions(longVal(existingSession.get("id"))).stream()
+                .map(this::toMessageItem)
+                .toList();
+
+    int currentLevel =
+        existingSession == null ? 0 : intVal(existingSession.get("current_support_level"));
+    int usedTurns = existingSession == null ? 0 : intVal(existingSession.get("turn_count"));
+    String sessionStatus =
+        existingSession == null ? "NOT_STARTED" : String.valueOf(existingSession.get("status"));
+
+    String unavailableReason = computeUnavailableReason(ctx, config);
+    boolean available = unavailableReason == null && !"ENDED".equals(sessionStatus);
+
+    return new AiTutorStateResponse(
+        available,
+        config.enabled(),
+        config.emergencyDisabled(),
+        unavailableReason,
+        skillCode,
+        config.maxSupportLevel(),
+        currentLevel,
+        config.maxTurnsPerAttempt(),
+        usedTurns,
+        sessionStatus,
+        List.of("Gợi ý cho em", "Em chưa hiểu đề"),
+        messages);
+  }
+
+  @Transactional
+  public AiTutorInteractResponse interact(
+      HttpSession session, String runId, AiTutorInteractRequest request) {
+    String requestId = UUID.randomUUID().toString().substring(0, 8);
+    long studentId = curriculum.student(session);
+    long attemptId = parseAttemptId(runId);
+    var ctx = repo.findOwnedAttemptContext(attemptId, studentId);
+    if (ctx == null) throw new IllegalArgumentException("Không tìm thấy lượt làm bài.");
+
+    if (!"PRACTICE".equals(ctx.get("context")) || ctx.get("assessment_id") != null) {
+      throw new IllegalArgumentException("AI Tutor không khả dụng trong bài Đánh giá độc lập.");
+    }
+    if (!"IN_PROGRESS".equals(ctx.get("status"))) {
+      throw new IllegalArgumentException("Lượt luyện tập đã kết thúc.");
+    }
+
+    String requestType =
+        request.requestType() == null
+            ? ""
+            : request.requestType().trim().toUpperCase(Locale.ROOT);
+    if (!VALID_REQUEST_TYPES.contains(requestType)) {
+      throw new IllegalArgumentException("Loại yêu cầu AI Tutor không hợp lệ.");
+    }
+
+    var config = configService.resolveActiveConfig();
+    if (!config.enabled() || config.emergencyDisabled()) {
+      return statelessResponse("AI_UNAVAILABLE", null, null, MSG_DISABLED, 0, config.maxTurnsPerAttempt());
+    }
+    if (!isInScope(ctx, config)) {
+      return statelessResponse(
+          "OUT_OF_SCOPE",
+          "OUT_OF_SCOPE_REFUSAL",
+          null,
+          MSG_OUT_OF_SCOPE,
+          0,
+          config.maxTurnsPerAttempt());
+    }
+
+    var existingSession = repo.findSessionByAttempt(attemptId);
+    long sessionId;
+    int currentLevel;
+    int usedTurns;
+    if (existingSession == null) {
+      sessionId =
+          repo.createSession(
+              attemptId,
+              studentId,
+              longVal(ctx.get("exercise_version_id")),
+              ctx.get("skill_id") instanceof Number n ? n.longValue() : null,
+              config.id());
+      currentLevel = 0;
+      usedTurns = 0;
+    } else {
+      if ("ENDED".equals(existingSession.get("status"))) {
+        throw new IllegalArgumentException("Phiên AI Tutor của lượt luyện tập này đã kết thúc.");
+      }
+      sessionId = longVal(existingSession.get("id"));
+      currentLevel = intVal(existingSession.get("current_support_level"));
+      usedTurns = intVal(existingSession.get("turn_count"));
+    }
+
+    if (usedTurns >= config.maxTurnsPerAttempt()) {
+      return statelessResponse(
+          "AI_UNAVAILABLE",
+          null,
+          currentLevel,
+          MSG_TURN_LIMIT,
+          usedTurns,
+          config.maxTurnsPerAttempt());
+    }
+
+    String studentMsg =
+        request.studentMessage() == null ? null : request.studentMessage().trim();
+    var inputCheck = validator.validateStudentInput(studentMsg, config.maxStudentMessageChars());
+    if ("TOO_LONG".equals(inputCheck.status())) {
+      throw new IllegalArgumentException(inputCheck.reason());
+    }
+
+    int nextTurn = usedTurns + 1;
+    if (studentMsg != null && !studentMsg.isEmpty()) {
+      repo.insertInteraction(
+          sessionId,
+          nextTurn,
+          "STUDENT",
+          requestType,
+          null,
+          null,
+          studentMsg,
+          "STUDENT_INPUT",
+          AiPromptBuilder.PROMPT_VERSION,
+          config.id(),
+          null,
+          null,
+          null);
+    }
+
+    // Handle blocked/out-of-scope/direct-answer input before calling LLM
+    if (!inputCheck.isOk()) {
+      String outcome =
+          "OUT_OF_SCOPE".equals(inputCheck.status()) ? "OUT_OF_SCOPE" : "SAFETY_BLOCKED";
+      String replyText =
+          "DIRECT_ANSWER_REQUEST".equals(inputCheck.status())
+              ? MSG_DIRECT_ANSWER_REFUSAL
+              : MSG_OUT_OF_SCOPE;
+      String respType =
+          "DIRECT_ANSWER_REQUEST".equals(inputCheck.status())
+              ? "GUIDING_QUESTION"
+              : "OUT_OF_SCOPE_REFUSAL";
+      long msgId =
+          repo.insertInteraction(
+              sessionId,
+              nextTurn,
+              "AI_TUTOR",
+              requestType,
+              respType,
+              null,
+              replyText,
+              outcome,
+              AiPromptBuilder.PROMPT_VERSION,
+              config.id(),
+              "backend-guard",
+              0,
+              null);
+      repo.updateSessionProgress(sessionId, currentLevel, nextTurn);
+      logSafe(requestId, config.versionNumber(), "backend-guard", 0, outcome);
+      return toInteractResponse(
+          outcome,
+          respType,
+          null,
+          replyText,
+          true,
+          List.of("Gợi ý cho em", "Em làm bài tiếp nhé"),
+          nextTurn,
+          config.maxTurnsPerAttempt(),
+          msgId);
+    }
+
+    Map<String, Object> publicQuestion = parseMap(str(ctx.get("question_json")));
+    Map<String, Object> privateAnswerKey = parseMap(str(ctx.get("answer_key_json")));
+    long exerciseId = longVal(ctx.get("exercise_id"));
+    long exerciseVersionId = longVal(ctx.get("exercise_version_id"));
+
+    int prevTries = repo.countPreviousPracticeTries(studentId, exerciseId);
+    List<String> recentErrors = repo.listRecentErrorCodes(studentId, exerciseId);
+    List<String> shownHints =
+        repo.listUsedHints(attemptId).stream()
+            .map(row -> str(parseMap(str(row.get("content_json"))).get("text")))
+            .filter(text -> text != null && !text.isBlank())
+            .toList();
+    List<String> recentTurns =
+        repo.listInteractions(sessionId).stream()
+            .skip(Math.max(0, repo.listInteractions(sessionId).size() - 6L))
+            .map(row -> row.get("role") + ": " + row.get("message"))
+            .toList();
+
+    var decision =
+        strategyEngine.decide(
+            requestType,
+            currentLevel,
+            config.maxSupportLevel(),
+            config.allowedStrategies(),
+            prevTries,
+            recentErrors);
+
+    // BR-18 Emergency check #1 (before LLM call)
+    if (configService.isEmergencyDisabled()) {
+      return recordUnavailable(
+          requestId, sessionId, nextTurn, requestType, currentLevel, config, "emergency-pre");
+    }
+
+    var promptReq =
+        promptBuilder.build(
+            str(ctx.get("skill_code")),
+            str(ctx.get("skill_name")),
+            str(ctx.get("lesson_title")),
+            publicQuestion,
+            prevTries,
+            recentErrors,
+            shownHints,
+            recentTurns,
+            decision.strategy(),
+            decision.supportLevel(),
+            requestType,
+            studentMsg,
+            config.timeoutMs());
+
+    AiTutorProvider.ProviderResponse providerResponse;
+    try {
+      providerResponse = provider.generate(promptReq);
+    } catch (Exception error) {
+      logSafe(
+          requestId,
+          config.versionNumber(),
+          "provider-error",
+          0,
+          "PROVIDER_ERROR:" + error.getClass().getSimpleName());
+      return fallbackOrUnavailable(
+          requestId,
+          sessionId,
+          attemptId,
+          exerciseVersionId,
+          nextTurn,
+          requestType,
+          decision.supportLevel(),
+          currentLevel,
+          config);
+    }
+
+    // BR-18 Emergency check #2 (immediately after LLM call, before returning to student)
+    if (configService.isEmergencyDisabled()) {
+      return recordUnavailable(
+          requestId, sessionId, nextTurn, requestType, currentLevel, config, "emergency-post");
+    }
+
+    var validated =
+        validator.validateProviderOutput(
+            providerResponse.rawJson(),
+            decision.supportLevel(),
+            config.allowedStrategies(),
+            publicQuestion,
+            privateAnswerKey);
+
+    if (!validated.valid()) {
+      logSafe(
+          requestId,
+          config.versionNumber(),
+          providerResponse.providerModel(),
+          providerResponse.latencyMs(),
+          "VALIDATION_FAILED:" + validated.failureCategory());
+      return fallbackOrUnavailable(
+          requestId,
+          sessionId,
+          attemptId,
+          exerciseVersionId,
+          nextTurn,
+          requestType,
+          decision.supportLevel(),
+          currentLevel,
+          config);
+    }
+
+    int updatedLevel = Math.max(currentLevel, validated.supportLevel());
+    long interactionId =
+        repo.insertInteraction(
+            sessionId,
+            nextTurn,
+            "AI_TUTOR",
+            requestType,
+            validated.responseType(),
+            validated.supportLevel(),
+            validated.message(),
+            "AI_HINT_GENERATED",
+            AiPromptBuilder.PROMPT_VERSION,
+            config.id(),
+            providerResponse.providerModel(),
+            providerResponse.latencyMs(),
+            encode(providerResponse.tokenUsage()));
+    repo.updateSessionProgress(sessionId, updatedLevel, nextTurn);
+    // Sync to hint_usages(source='AI') so attempts.hint_count reflects AI support (BR-05/BR-09)
+    repo.recordHintUsageAi(
+        attemptId,
+        validated.supportLevel(),
+        encode(
+            Map.of(
+                "text", validated.message(),
+                "supportLevel", supportLevelLabel(validated.supportLevel()),
+                "responseType", validated.responseType())));
+
+    logSafe(
+        requestId,
+        config.versionNumber(),
+        providerResponse.providerModel(),
+        providerResponse.latencyMs(),
+        "AI_HINT_GENERATED");
+
+    return toInteractResponse(
+        "AI_HINT_GENERATED",
+        validated.responseType(),
+        validated.supportLevel(),
+        validated.message(),
+        validated.requiresStudentResponse(),
+        validated.quickReplies(),
+        nextTurn,
+        config.maxTurnsPerAttempt(),
+        interactionId);
+  }
+
+  @Transactional
+  public AiTutorStateResponse endSession(HttpSession session, String runId) {
+    long studentId = curriculum.student(session);
+    long attemptId = parseAttemptId(runId);
+    var ctx = repo.findOwnedAttemptContext(attemptId, studentId);
+    if (ctx == null) throw new IllegalArgumentException("Không tìm thấy lượt làm bài.");
+    var existing = repo.findSessionByAttempt(attemptId);
+    if (existing != null && !"ENDED".equals(existing.get("status"))) {
+      repo.endSession(longVal(existing.get("id")));
+    }
+    return getState(session, runId);
+  }
+
+  private AiTutorInteractResponse fallbackOrUnavailable(
+      String requestId,
+      long sessionId,
+      long attemptId,
+      long exerciseVersionId,
+      int turnNumber,
+      String requestType,
+      int targetLevel,
+      int currentLevel,
+      AiTutorConfigVersionItem config) {
+    if (config.allowApprovedHintFallback()) {
+      var editorial = repo.findApprovedEditorialHint(exerciseVersionId, targetLevel);
+      if (editorial != null) {
+        Map<String, Object> content = parseMap(str(editorial.get("content_json")));
+        String text = str(content.get("text"));
+        if (text != null && !text.isBlank()) {
+          int level = Math.min(config.maxSupportLevel(), Math.max(1, intVal(editorial.get("level"))));
+          long interactionId =
+              repo.insertInteraction(
+                  sessionId,
+                  turnNumber,
+                  "AI_TUTOR",
+                  requestType,
+                  "FOCUSED_HINT",
+                  level,
+                  text,
+                  "APPROVED_HINT_FALLBACK",
+                  AiPromptBuilder.PROMPT_VERSION,
+                  config.id(),
+                  "editorial-fallback",
+                  0,
+                  null);
+          repo.updateSessionProgress(sessionId, Math.max(currentLevel, level), turnNumber);
+          repo.recordHintUsageEditorial(
+              attemptId, longVal(editorial.get("id")), level, str(editorial.get("content_json")));
+          logSafe(requestId, config.versionNumber(), "editorial-fallback", 0, "APPROVED_HINT_FALLBACK");
+          return toInteractResponse(
+              "APPROVED_HINT_FALLBACK",
+              "FOCUSED_HINT",
+              level,
+              text,
+              false,
+              List.of("Em làm bài tiếp nhé"),
+              turnNumber,
+              config.maxTurnsPerAttempt(),
+              interactionId);
+        }
+      }
+    }
+    return recordUnavailable(
+        requestId, sessionId, turnNumber, requestType, currentLevel, config, "fallback-none");
+  }
+
+  private AiTutorInteractResponse recordUnavailable(
+      String requestId,
+      long sessionId,
+      int turnNumber,
+      String requestType,
+      int currentLevel,
+      AiTutorConfigVersionItem config,
+      String reasonTag) {
+    long interactionId =
+        repo.insertInteraction(
+            sessionId,
+            turnNumber,
+            "SYSTEM",
+            requestType,
+            null,
+            null,
+            MSG_UNAVAILABLE,
+            "AI_UNAVAILABLE",
+            AiPromptBuilder.PROMPT_VERSION,
+            config.id(),
+            reasonTag,
+            0,
+            null);
+    repo.updateSessionProgress(sessionId, currentLevel, turnNumber);
+    logSafe(requestId, config.versionNumber(), reasonTag, 0, "AI_UNAVAILABLE");
+    return toInteractResponse(
+        "AI_UNAVAILABLE",
+        null,
+        null,
+        MSG_UNAVAILABLE,
+        false,
+        List.of("Em làm bài tiếp nhé"),
+        turnNumber,
+        config.maxTurnsPerAttempt(),
+        interactionId);
+  }
+
+  private String computeUnavailableReason(
+      Map<String, Object> ctx, AiTutorConfigVersionItem config) {
+    if (!"PRACTICE".equals(ctx.get("context")) || ctx.get("assessment_id") != null) {
+      return "AI Tutor chỉ hỗ trợ trong chế độ Luyện tập.";
+    }
+    if (!"IN_PROGRESS".equals(ctx.get("status"))) {
+      return "Lượt luyện tập đã kết thúc.";
+    }
+    if (!config.enabled() || config.emergencyDisabled()) {
+      return MSG_DISABLED;
+    }
+    if (!isInScope(ctx, config)) {
+      return MSG_OUT_OF_SCOPE;
+    }
+    return null;
+  }
+
+  private boolean isInScope(Map<String, Object> ctx, AiTutorConfigVersionItem config) {
+    String skillCode = str(ctx.get("skill_code"));
+    if (skillCode == null || !config.allowedSkillCodes().contains(skillCode.toUpperCase(Locale.ROOT))) {
+      return false;
+    }
+    if (!config.allowedGradeIds().isEmpty() && ctx.get("grade_id") instanceof Number g) {
+      if (!config.allowedGradeIds().contains(g.longValue())) return false;
+    }
+    if (!config.allowedTopicIds().isEmpty() && ctx.get("topic_id") instanceof Number t) {
+      if (!config.allowedTopicIds().contains(t.longValue())) return false;
+    }
+    return true;
+  }
+
+  private AiTutorInteractResponse statelessResponse(
+      String outcome,
+      String responseType,
+      Integer supportLevel,
+      String message,
+      int usedTurns,
+      int maxTurns) {
+    return new AiTutorInteractResponse(
+        outcome,
+        responseType,
+        supportLevel,
+        message,
+        false,
+        List.of("Em làm bài tiếp nhé"),
+        usedTurns,
+        maxTurns,
+        "ACTIVE",
+        null);
+  }
+
+  private AiTutorInteractResponse toInteractResponse(
+      String outcome,
+      String responseType,
+      Integer supportLevel,
+      String message,
+      boolean requiresReply,
+      List<String> quickReplies,
+      int usedTurns,
+      int maxTurns,
+      long interactionId) {
+    var item =
+        new AiTutorMessageItem(
+            interactionId,
+            usedTurns,
+            "AI_UNAVAILABLE".equals(outcome) ? "SYSTEM" : "AI_TUTOR",
+            null,
+            responseType,
+            supportLevel,
+            message,
+            outcome,
+            Instant.now());
+    return new AiTutorInteractResponse(
+        outcome,
+        responseType,
+        supportLevel,
+        message,
+        requiresReply,
+        quickReplies,
+        usedTurns,
+        maxTurns,
+        "ACTIVE",
+        item);
+  }
+
+  private AiTutorMessageItem toMessageItem(Map<String, Object> row) {
+    return new AiTutorMessageItem(
+        longVal(row.get("id")),
+        intVal(row.get("turn_number")),
+        String.valueOf(row.get("role")),
+        str(row.get("request_type")),
+        str(row.get("response_type")),
+        row.get("support_level") instanceof Number n ? n.intValue() : null,
+        String.valueOf(row.get("message")),
+        str(row.get("outcome")),
+        instant(row.get("created_at")));
+  }
+
+  private String supportLevelLabel(int level) {
+    return switch (level) {
+      case 1 -> "LOW";
+      case 2 -> "MEDIUM";
+      default -> "HIGH";
+    };
+  }
+
+  private void logSafe(
+      String requestId, int configVersion, String model, int latencyMs, String outcome) {
+    log.info(
+        "ai_tutor requestId={} configVersion={} promptVersion={} model={} latencyMs={} outcome={}",
+        requestId,
+        configVersion,
+        AiPromptBuilder.PROMPT_VERSION,
+        model,
+        latencyMs,
+        outcome);
+  }
+
+  private long parseAttemptId(String runId) {
+    if (runId == null || !runId.startsWith("attempt-")) {
+      throw new IllegalArgumentException("Mã lượt luyện tập không hợp lệ.");
+    }
+    try {
+      return Long.parseLong(runId.substring("attempt-".length()));
+    } catch (NumberFormatException error) {
+      throw new IllegalArgumentException("Mã lượt luyện tập không hợp lệ.");
+    }
+  }
+
+  private Map<String, Object> parseMap(String rawJson) {
+    if (rawJson == null || rawJson.isBlank()) return Map.of();
+    try {
+      return json.readValue(rawJson, new TypeReference<>() {});
+    } catch (JsonProcessingException ignored) {
+      return Map.of();
+    }
+  }
+
+  private String encode(Object value) {
+    if (value == null) return null;
+    try {
+      return json.writeValueAsString(value);
+    } catch (JsonProcessingException ignored) {
+      return "{}";
+    }
+  }
+
+  private String str(Object value) {
+    return value == null ? null : String.valueOf(value);
+  }
+
+  private long longVal(Object value) {
+    return value instanceof Number n ? n.longValue() : 0L;
+  }
+
+  private int intVal(Object value) {
+    return value instanceof Number n ? n.intValue() : 0;
+  }
+
+  private Instant instant(Object value) {
+    if (value instanceof Date date) return date.toInstant();
+    if (value instanceof java.time.OffsetDateTime date) return date.toInstant();
+    return null;
+  }
+}
