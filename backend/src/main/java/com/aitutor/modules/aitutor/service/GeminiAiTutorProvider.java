@@ -21,6 +21,7 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
   private final String apiKey;
   private final String model;
   private final ObjectMapper json;
+  private final RestClient restClient;
 
   public GeminiAiTutorProvider(
       @Value("${GEMINI_API_KEY:}") String apiKey,
@@ -29,6 +30,10 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
     this.apiKey = apiKey == null ? "" : apiKey.trim();
     this.model = model == null || model.isBlank() ? "gemini-3.5-flash-lite" : model.trim();
     this.json = json;
+    var factory = new SimpleClientHttpRequestFactory();
+    factory.setConnectTimeout(Duration.ofMillis(5000));
+    factory.setReadTimeout(Duration.ofMillis(20000));
+    this.restClient = RestClient.builder().requestFactory(factory).build();
   }
 
   @Override
@@ -37,12 +42,7 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
       throw new IllegalStateException("Chưa cấu hình GEMINI_API_KEY tại backend.");
     }
     long start = System.currentTimeMillis();
-    int timeoutMs = Math.max(1000, Math.min(30000, request.timeoutMs()));
-
-    var factory = new SimpleClientHttpRequestFactory();
-    factory.setConnectTimeout(Duration.ofMillis(Math.min(timeoutMs, 5000)));
-    factory.setReadTimeout(Duration.ofMillis(timeoutMs));
-    RestClient client = RestClient.builder().requestFactory(factory).build();
+    RestClient client = this.restClient;
 
     var body = new LinkedHashMap<String, Object>();
     body.put(
@@ -55,9 +55,9 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
         "generationConfig",
         Map.of(
             "temperature",
-            0.35,
+            0.4,
             "maxOutputTokens",
-            512,
+            768,
             "responseMimeType",
             "application/json",
             "responseSchema",
@@ -110,6 +110,28 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
     props.put("message", Map.of("type", "STRING"));
     props.put("requiresStudentResponse", Map.of("type", "BOOLEAN"));
     props.put("quickReplies", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")));
+    var visualProps = new LinkedHashMap<String, Object>();
+    visualProps.put(
+        "kind",
+        Map.of(
+            "type",
+            "STRING",
+            "enum",
+            List.of("COUNTING_OBJECTS", "ADD_SUB_GROUPS", "TENS_UNITS")));
+    visualProps.put("item", Map.of("type", "STRING"));
+    visualProps.put("count", Map.of("type", "INTEGER"));
+    visualProps.put("leftCount", Map.of("type", "INTEGER"));
+    visualProps.put("rightCount", Map.of("type", "INTEGER"));
+    visualProps.put("operation", Map.of("type", "STRING", "enum", List.of("ADD", "SUB")));
+    visualProps.put("tens", Map.of("type", "INTEGER"));
+    visualProps.put("ones", Map.of("type", "INTEGER"));
+    visualProps.put("start", Map.of("type", "INTEGER"));
+    visualProps.put("end", Map.of("type", "INTEGER"));
+    visualProps.put("highlight", Map.of("type", "INTEGER"));
+    visualProps.put("caption", Map.of("type", "STRING"));
+    props.put(
+        "visualAid",
+        Map.of("type", "OBJECT", "nullable", true, "properties", visualProps));
     return Map.of(
         "type",
         "OBJECT",

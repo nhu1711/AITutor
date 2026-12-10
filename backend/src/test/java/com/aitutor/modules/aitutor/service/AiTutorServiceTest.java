@@ -284,4 +284,76 @@ class AiTutorServiceTest {
     assertFalse(res.message().contains("Gợi ý hợp lệ"));
     verify(repo, never()).recordHintUsageAi(anyLong(), anyInt(), anyString());
   }
+
+  @Test
+  void returnsFriendlyCheckAnswerGuidanceWhenStudentMentionsResultAndProviderEchoesAnswer() {
+    when(curriculum.student(session)).thenReturn(7L);
+    when(repo.findOwnedAttemptContext(50L, 7L))
+        .thenReturn(practiceCtx("PRACTICE", "IN_PROGRESS", "NUM-01"));
+    when(configService.resolveActiveConfig())
+        .thenReturn(config(true, false, List.of("NUM-01"), 3, true));
+    when(configService.isEmergencyDisabled()).thenReturn(false);
+    when(repo.findSessionByAttempt(50L)).thenReturn(null);
+    when(repo.createSession(50L, 7L, 200L, 101L, 10L)).thenReturn(500L);
+    when(repo.countPreviousPracticeTries(7L, 100L)).thenReturn(0);
+    when(repo.listRecentErrorCodes(7L, 100L)).thenReturn(List.of());
+    when(repo.listUsedHints(50L)).thenReturn(List.of());
+    when(repo.listInteractions(500L)).thenReturn(List.of());
+    when(provider.generate(any()))
+        .thenReturn(
+            new AiTutorProvider.ProviderResponse(
+                "{\"responseType\":\"GUIDING_QUESTION\",\"supportLevel\":1,\"message\":\"Đúng rồi, có 5 quả táo đó em!\",\"requiresStudentResponse\":false}",
+                "echo-model",
+                25,
+                Map.of()));
+    when(repo.insertInteraction(
+            anyLong(), anyInt(), anyString(), any(), any(), any(), anyString(), anyString(), any(), any(), any(), any(), any()))
+        .thenReturn(905L);
+
+    var res =
+        service.interact(
+            session,
+            "attempt-50",
+            new AiTutorInteractRequest("STUDENT_REPLY", "Em đếm được 5 quả táo đúng không ạ?"));
+    assertEquals("AI_HINT_GENERATED", res.outcome());
+    assertTrue(res.message().contains("Kiểm tra"));
+    verify(repo, never()).recordHintUsageEditorial(anyLong(), anyLong(), anyInt(), anyString());
+  }
+
+  @Test
+  void guardsVisualAidAgainstAnswerLeakageWhileAllowingSafeExamples() {
+    var validator = new AiResponseValidator(json);
+    var answerKey = Map.<String, Object>of("count", 5);
+
+    var safe =
+        validator.validateProviderOutput(
+            "{\"responseType\":\"STEP_BY_STEP_SCAFFOLDING\",\"supportLevel\":2,\"message\":\"Mình thử ví dụ với 3 quả táo nha!\",\"requiresStudentResponse\":true,\"visualAid\":{\"kind\":\"COUNTING_OBJECTS\",\"item\":\"apple\",\"count\":3,\"caption\":\"Ví dụ: 3 quả táo\"}}",
+            2,
+            List.of("GUIDING_QUESTION", "STEP_BY_STEP_SCAFFOLDING"),
+            Map.of(),
+            answerKey);
+    assertTrue(safe.valid());
+    assertEquals("COUNTING_OBJECTS", safe.visualAid().kind());
+    assertEquals(3, safe.visualAid().count());
+
+    var leakedAid =
+        validator.validateProviderOutput(
+            "{\"responseType\":\"STEP_BY_STEP_SCAFFOLDING\",\"supportLevel\":2,\"message\":\"Em hãy thử đếm chậm từng quả nhé!\",\"requiresStudentResponse\":true,\"visualAid\":{\"kind\":\"COUNTING_OBJECTS\",\"item\":\"apple\",\"count\":5,\"caption\":\"Ví dụ\"}}",
+            2,
+            List.of("GUIDING_QUESTION", "STEP_BY_STEP_SCAFFOLDING"),
+            Map.of(),
+            answerKey);
+    assertTrue(leakedAid.valid());
+    assertEquals(null, leakedAid.visualAid());
+
+    // Regression: answer=3 ("ba") must NOT false-positive on "có bao nhiêu"
+    var notLeaked =
+        validator.validateProviderOutput(
+            "{\"responseType\":\"GUIDING_QUESTION\",\"supportLevel\":1,\"message\":\"Em thử đếm xem có bao nhiêu quả táo trên màn hình nhé!\",\"requiresStudentResponse\":true}",
+            1,
+            List.of("GUIDING_QUESTION"),
+            Map.of(),
+            Map.of("count", 3));
+    assertTrue(notLeaked.valid());
+  }
 }

@@ -36,6 +36,20 @@ public final class AiTutorDtos {
   public record AiTutorInteractRequest(
       @NotBlank String requestType, @Size(max = 1000) String studentMessage) {}
 
+  public record AiVisualAid(
+      String kind,
+      String item,
+      Integer count,
+      Integer leftCount,
+      Integer rightCount,
+      String operation,
+      Integer tens,
+      Integer ones,
+      Integer start,
+      Integer end,
+      Integer highlight,
+      String caption) {}
+
   public record AiTutorInteractResponse(
       String outcome,
       String responseType,
@@ -46,5 +60,6 @@ public final class AiTutorDtos {
       int usedTurns,
       int maxTurns,
       String sessionStatus,
-      AiTutorMessageItem interaction) {}
+      AiTutorMessageItem interaction,
+      AiVisualAid visualAid) {}
 }

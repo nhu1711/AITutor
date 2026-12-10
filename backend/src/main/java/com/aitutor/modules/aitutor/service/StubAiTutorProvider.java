@@ -26,9 +26,10 @@ public class StubAiTutorProvider implements AiTutorProvider {
     String message =
         switch (level) {
           case 1 -> "Em thử nhìn kỹ từng đồ vật trên màn hình rồi chỉ tay đếm chậm từ 1 nhé!";
-          case 2 -> "Mình đếm lần lượt từ trái sang phải, mỗi đồ vật chỉ đếm một lần thôi nha.";
+          case 2 ->
+              "Mình thử ví dụ nhỏ với 3 quả táo trước nha: chỉ tay đếm 1, 2, 3 — mỗi quả chỉ đếm đúng một lần. Giờ em làm y như vậy với hình trong bài nhé!";
           default ->
-              "Bước 1: Chạm đồ vật đầu tiên và đọc 1. Bước 2: Đếm tiếp từng cái đến hết. Bước 3: Nhớ số cuối cùng em đọc được nhé!";
+              "Mình cùng làm từng bước nhé! Bước 1: Chạm đồ vật đầu tiên bên trái và đọc 1. Bước 2: Đếm tiếp lần lượt từng cái đến hết. Bước 3: Nhớ số cuối cùng rồi chọn vào bài và bấm Kiểm tra nha!";
         };
 
     List<String> quickReplies =
@@ -44,6 +45,15 @@ public class StubAiTutorProvider implements AiTutorProvider {
     payload.put("message", message);
     payload.put("requiresStudentResponse", level < 3);
     payload.put("quickReplies", quickReplies);
+    if (level >= 2) {
+      payload.put(
+          "visualAid",
+          Map.of(
+              "kind", "COUNTING_OBJECTS",
+              "item", "apple",
+              "count", 3,
+              "caption", "Ví dụ: Đếm 1, 2, 3 quả táo"));
+    }
 
     try {
       String raw = json.writeValueAsString(payload);

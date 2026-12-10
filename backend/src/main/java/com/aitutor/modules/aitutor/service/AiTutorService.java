@@ -6,6 +6,7 @@ import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiTutorInteractRequest;
 import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiTutorInteractResponse;
 import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiTutorMessageItem;
 import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiTutorStateResponse;
+import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiVisualAid;
 import com.aitutor.modules.aitutor.repository.AiTutorRepository;
 import com.aitutor.modules.learning.service.CurriculumLearningService;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -261,9 +262,10 @@ public class AiTutorService {
             .map(row -> str(parseMap(str(row.get("content_json"))).get("text")))
             .filter(text -> text != null && !text.isBlank())
             .toList();
+    var existingInteractions = repo.listInteractions(sessionId);
     List<String> recentTurns =
-        repo.listInteractions(sessionId).stream()
-            .skip(Math.max(0, repo.listInteractions(sessionId).size() - 6L))
+        existingInteractions.stream()
+            .skip(Math.max(0, existingInteractions.size() - 6L))
             .map(row -> row.get("role") + ": " + row.get("message"))
             .toList();
 
@@ -341,6 +343,39 @@ public class AiTutorService {
           providerResponse.providerModel(),
           providerResponse.latencyMs(),
           "VALIDATION_FAILED:" + validated.failureCategory());
+      if ("ANSWER_LEAKAGE".equals(validated.failureCategory())
+          && validator.studentMentionedAnswerAttempt(studentMsg)) {
+        String guidedCheckMsg =
+            "Em đã tự suy nghĩ ra câu trả lời cho riêng mình rồi đó! AI Tutor không chấm thay được đâu — em hãy chọn hoặc điền kết quả vào bài tập rồi bấm nút Kiểm tra để xem mình làm đúng chưa nhé!";
+        int safeLevel = Math.max(1, decision.supportLevel());
+        long interactionId =
+            repo.insertInteraction(
+                sessionId,
+                nextTurn,
+                "AI_TUTOR",
+                requestType,
+                "GUIDING_QUESTION",
+                safeLevel,
+                guidedCheckMsg,
+                "AI_HINT_GENERATED",
+                AiPromptBuilder.PROMPT_VERSION,
+                config.id(),
+                "guardrail-check-prompt",
+                providerResponse.latencyMs(),
+                null);
+        repo.updateSessionProgress(sessionId, Math.max(currentLevel, safeLevel), nextTurn);
+        return toInteractResponse(
+            "AI_HINT_GENERATED",
+            "GUIDING_QUESTION",
+            safeLevel,
+            guidedCheckMsg,
+            false,
+            List.of("Em bấm Kiểm tra ngay", "Chỉ em cách kiểm tra lại"),
+            nextTurn,
+            config.maxTurnsPerAttempt(),
+            interactionId,
+            null);
+      }
       return fallbackOrUnavailable(
           requestId,
           sessionId,
@@ -387,6 +422,16 @@ public class AiTutorService {
         providerResponse.latencyMs(),
         "AI_HINT_GENERATED");
 
+    AiVisualAid resolvedVisualAid = validated.visualAid();
+    boolean steppingToLevel2 = currentLevel < 2 && validated.supportLevel() >= 2;
+    if (resolvedVisualAid == null
+        && !"OUT_OF_SCOPE_REFUSAL".equals(validated.responseType())
+        && (steppingToLevel2 || studentNeedsVisualSupport(studentMsg))) {
+      resolvedVisualAid =
+          defaultSafeVisualAid(
+              str(ctx.get("skill_code")), studentMsg, publicQuestion, privateAnswerKey);
+    }
+
     return toInteractResponse(
         "AI_HINT_GENERATED",
         validated.responseType(),
@@ -396,7 +441,8 @@ public class AiTutorService {
         validated.quickReplies(),
         nextTurn,
         config.maxTurnsPerAttempt(),
-        interactionId);
+        interactionId,
+        resolvedVisualAid);
   }
 
   @Transactional
@@ -473,6 +519,8 @@ public class AiTutorService {
       int currentLevel,
       AiTutorConfigVersionItem config,
       String reasonTag) {
+    // Do NOT penalize the student's turn quota when the AI provider is unavailable or errors out.
+    int preservedTurns = Math.max(0, turnNumber - 1);
     long interactionId =
         repo.insertInteraction(
             sessionId,
@@ -488,7 +536,7 @@ public class AiTutorService {
             reasonTag,
             0,
             null);
-    repo.updateSessionProgress(sessionId, currentLevel, turnNumber);
+    repo.updateSessionProgress(sessionId, currentLevel, preservedTurns);
     logSafe(requestId, config.versionNumber(), reasonTag, 0, "AI_UNAVAILABLE");
     return toInteractResponse(
         "AI_UNAVAILABLE",
@@ -497,7 +545,7 @@ public class AiTutorService {
         MSG_UNAVAILABLE,
         false,
         List.of("Em làm bài tiếp nhé"),
-        turnNumber,
+        preservedTurns,
         config.maxTurnsPerAttempt(),
         interactionId);
   }
@@ -533,6 +581,127 @@ public class AiTutorService {
     return true;
   }
 
+  private boolean studentNeedsVisualSupport(String studentMessage) {
+    if (studentMessage == null || studentMessage.isBlank()) return false;
+    String lower = studentMessage.trim().toLowerCase(Locale.ROOT);
+    return lower.contains("không biết")
+        || lower.contains("ko biết")
+        || lower.contains("chưa hiểu")
+        || lower.contains("ví dụ")
+        || lower.contains("minh họa");
+  }
+
+  private AiVisualAid defaultSafeVisualAid(
+      String skillCode,
+      String studentMessage,
+      Map<String, Object> publicQuestion,
+      Map<String, Object> privateAnswerKey) {
+    String code = skillCode == null ? "" : skillCode.trim().toUpperCase(Locale.ROOT);
+    String lowerMsg =
+        studentMessage == null ? "" : studentMessage.trim().toLowerCase(Locale.ROOT);
+    String ansVal =
+        privateAnswerKey == null
+            ? ""
+            : String.valueOf(
+                privateAnswerKey.getOrDefault(
+                    "count", privateAnswerKey.getOrDefault("value", "")));
+
+    if (code.startsWith("OPS-")) {
+      String instr =
+          String.valueOf(publicQuestion == null ? "" : publicQuestion.getOrDefault("instruction", ""))
+              .toLowerCase(Locale.ROOT);
+      boolean isSub =
+          instr.contains("trừ") || instr.contains("bớt") || instr.contains("còn lại") || code.equals("OPS-04") || code.equals("OPS-05");
+      if (isSub) {
+        int left = "3".equals(ansVal) ? 5 : 4;
+        int right = 1;
+        return new AiVisualAid(
+            "ADD_SUB_GROUPS",
+            "candy",
+            null,
+            left,
+            right,
+            "SUB",
+            null,
+            null,
+            null,
+            null,
+            null,
+            "Ví dụ phép trừ: Có " + left + " viên kẹo, bớt đi " + right + " viên");
+      }
+      int left = 2;
+      int right = "3".equals(ansVal) ? 2 : 1;
+      return new AiVisualAid(
+          "ADD_SUB_GROUPS",
+          "apple",
+          null,
+          left,
+          right,
+          "ADD",
+          null,
+          null,
+          null,
+          null,
+          null,
+          "Ví dụ phép cộng: Gộp " + left + " quả táo thêm " + right + " quả táo");
+    }
+
+    if (code.matches("NUM-(08|09|1[0-6])")) {
+      int tens = "12".equals(ansVal) ? 2 : 1;
+      int ones = "12".equals(ansVal) ? 1 : 2;
+      return new AiVisualAid(
+          "TENS_UNITS",
+          null,
+          null,
+          null,
+          null,
+          null,
+          tens,
+          ones,
+          null,
+          null,
+          null,
+          "Ví dụ: " + tens + " bó chục và " + ones + " que rời");
+    }
+
+    if (code.matches("NUM-0[5-7]")) {
+      int tens = 1;
+      int ones = "12".equals(ansVal) ? 3 : 2;
+      return new AiVisualAid(
+          "TENS_UNITS",
+          null,
+          null,
+          null,
+          null,
+          null,
+          tens,
+          ones,
+          null,
+          null,
+          null,
+          "Ví dụ: 1 bó chục và " + ones + " que rời");
+    }
+
+    if ("NUM-01".equals(code) && !lowerMsg.contains("không biết") && !lowerMsg.contains("ko biết")) {
+      int sampleCount = "3".equals(ansVal) ? 4 : 3;
+      return new AiVisualAid(
+          "COUNTING_OBJECTS",
+          "star",
+          sampleCount,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "Ví dụ: Chạm từng ngôi sao để đếm từ 1 đến " + sampleCount);
+    }
+
+    return null;
+  }
+
   private AiTutorInteractResponse statelessResponse(
       String outcome,
       String responseType,
@@ -550,6 +719,7 @@ public class AiTutorService {
         usedTurns,
         maxTurns,
         "ACTIVE",
+        null,
         null);
   }
 
@@ -563,6 +733,30 @@ public class AiTutorService {
       int usedTurns,
       int maxTurns,
       long interactionId) {
+    return toInteractResponse(
+        outcome,
+        responseType,
+        supportLevel,
+        message,
+        requiresReply,
+        quickReplies,
+        usedTurns,
+        maxTurns,
+        interactionId,
+        null);
+  }
+
+  private AiTutorInteractResponse toInteractResponse(
+      String outcome,
+      String responseType,
+      Integer supportLevel,
+      String message,
+      boolean requiresReply,
+      List<String> quickReplies,
+      int usedTurns,
+      int maxTurns,
+      long interactionId,
+      AiVisualAid visualAid) {
     var item =
         new AiTutorMessageItem(
             interactionId,
@@ -584,7 +778,8 @@ public class AiTutorService {
         usedTurns,
         maxTurns,
         "ACTIVE",
-        item);
+        item,
+        visualAid);
   }
 
   private AiTutorMessageItem toMessageItem(Map<String, Object> row) {

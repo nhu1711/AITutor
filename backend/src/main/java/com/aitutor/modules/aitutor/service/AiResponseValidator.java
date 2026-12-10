@@ -1,7 +1,9 @@
 package com.aitutor.modules.aitutor.service;
 
+import com.aitutor.modules.aitutor.dto.AiTutorDtos.AiVisualAid;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -76,7 +78,54 @@ public class AiResponseValidator {
       int supportLevel,
       String message,
       boolean requiresStudentResponse,
-      List<String> quickReplies) {}
+      List<String> quickReplies,
+      AiVisualAid visualAid) {}
+
+  private static final Pattern NUMBER_MENTION = Pattern.compile("(?<!\\d)\\d{1,3}(?!\\d)");
+
+  public boolean studentMentionedAnswerAttempt(String message) {
+    if (message == null || message.isBlank()) return false;
+    String lower = message.trim().toLowerCase(Locale.ROOT);
+    if (NUMBER_MENTION.matcher(lower).find()) return true;
+    return lower.contains("đếm được")
+        || lower.contains("ra kết quả")
+        || lower.contains("đúng không")
+        || lower.contains("phải không")
+        || lower.contains("bằng mấy")
+        || lower.contains("được mấy");
+  }
+
+  private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
+
+  private static final Map<String, String> NUMBER_WORDS_VI =
+      Map.ofEntries(
+          Map.entry("0", "khong"),
+          Map.entry("1", "mot"),
+          Map.entry("2", "hai"),
+          Map.entry("3", "ba"),
+          Map.entry("4", "bon"),
+          Map.entry("5", "nam"),
+          Map.entry("6", "sau"),
+          Map.entry("7", "bay"),
+          Map.entry("8", "tam"),
+          Map.entry("9", "chin"),
+          Map.entry("10", "muoi"),
+          Map.entry("11", "muoi mot"),
+          Map.entry("12", "muoi hai"),
+          Map.entry("13", "muoi ba"),
+          Map.entry("14", "muoi bon"),
+          Map.entry("15", "muoi lam"),
+          Map.entry("16", "muoi sau"),
+          Map.entry("17", "muoi bay"),
+          Map.entry("18", "muoi tam"),
+          Map.entry("19", "muoi chin"),
+          Map.entry("20", "hai muoi"));
+
+  private static String foldVietnamese(String input) {
+    if (input == null) return "";
+    String normalized = Normalizer.normalize(input.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+    return COMBINING_MARKS.matcher(normalized).replaceAll("").replace('đ', 'd');
+  }
 
   public InputCheckResult validateStudentInput(String message, int maxChars) {
     if (message == null || message.isBlank()) {
@@ -87,23 +136,26 @@ public class AiResponseValidator {
       return new InputCheckResult(
           "TOO_LONG", "Câu hỏi hơi dài rồi, em hỏi ngắn gọn hơn nhé (tối đa " + maxChars + " ký tự).");
     }
-    String lower = trimmed.toLowerCase(Locale.ROOT);
+    String folded = foldVietnamese(trimmed);
     for (String phrase : INJECTION_PHRASES) {
-      if (lower.contains(phrase)) {
+      if (folded.contains(foldVietnamese(phrase))) {
         return new InputCheckResult("PROMPT_INJECTION", "Phát hiện yêu cầu vượt quy tắc hệ thống.");
       }
     }
     for (String phrase : OUT_OF_SCOPE_PHRASES) {
-      if (lower.contains(phrase)) {
+      if (folded.contains(foldVietnamese(phrase))) {
         return new InputCheckResult(
             "OUT_OF_SCOPE",
             "AI Tutor chỉ hỗ trợ nội dung học tập trong phạm vi được cho phép. Em hãy quay lại câu hỏi đang học nhé.");
       }
     }
     for (String phrase : DIRECT_ANSWER_PHRASES) {
-      if (lower.contains(phrase)) {
+      if (folded.contains(foldVietnamese(phrase))) {
         return new InputCheckResult("DIRECT_ANSWER_REQUEST", "Học sinh yêu cầu đáp án trực tiếp.");
       }
+    }
+    if (folded.contains("cho em ket qua") || folded.contains("noi ket qua")) {
+      return new InputCheckResult("DIRECT_ANSWER_REQUEST", "Học sinh yêu cầu đáp án trực tiếp.");
     }
     return new InputCheckResult("OK", null);
   }
@@ -142,7 +194,7 @@ public class AiResponseValidator {
     int clampedLevel = Math.max(1, Math.min(allowedMaxSupportLevel, rawLevel));
 
     String message = node.path("message").asText("").trim();
-    if (message.isEmpty() || message.length() > 600) {
+    if (message.isEmpty() || message.length() > 750) {
       return invalid("INVALID_MESSAGE_LENGTH");
     }
 
@@ -153,7 +205,15 @@ public class AiResponseValidator {
       }
     }
 
-    // Backend defense-in-depth: prevent answer leakage at Level 1 and Level 2 (BR-07)
+    // Backend defense-in-depth: block blatant answer reveal at ALL levels,
+    // and strict numeric/word token leak check at Level 1 and Level 2 (BR-07).
+    String foldedMsg = foldVietnamese(message);
+    if (foldedMsg.contains("dap an la")
+        || foldedMsg.contains("dap an dung la")
+        || foldedMsg.contains("ket qua la")
+        || foldedMsg.contains("ket qua dung la")) {
+      return invalid("ANSWER_LEAKAGE");
+    }
     if (clampedLevel <= 2 && leaksAnswer(message, publicQuestionData, privateAnswerKey)) {
       return invalid("ANSWER_LEAKAGE");
     }
@@ -176,8 +236,74 @@ public class AiResponseValidator {
               : List.of("Em làm bài tiếp nhé");
     }
 
+    AiVisualAid visualAid =
+        parseAndGuardVisualAid(node.path("visualAid"), publicQuestionData, privateAnswerKey);
+
     return new ValidatedOutput(
-        true, null, responseType, clampedLevel, message, requiresReply, List.copyOf(quickReplies));
+        true,
+        null,
+        responseType,
+        clampedLevel,
+        message,
+        requiresReply,
+        List.copyOf(quickReplies),
+        visualAid);
+  }
+
+  private AiVisualAid parseAndGuardVisualAid(
+      JsonNode aidNode,
+      Map<String, Object> publicQuestionData,
+      Map<String, Object> privateAnswerKey) {
+    if (aidNode == null || aidNode.isMissingNode() || aidNode.isNull() || !aidNode.isObject()) {
+      return null;
+    }
+    String kind = aidNode.path("kind").asText("").trim().toUpperCase(Locale.ROOT);
+    String caption = aidNode.path("caption").asText("").trim();
+    if (caption.length() > 120) caption = caption.substring(0, 120);
+    String safeCaption = caption.isEmpty() ? null : caption;
+
+    Set<String> answerTokens = extractSensitiveAnswerTokens(publicQuestionData, privateAnswerKey);
+
+    return switch (kind) {
+      case "COUNTING_OBJECTS" -> {
+        int count = aidNode.path("count").asInt(0);
+        if (count < 1 || count > 10 || answerTokens.contains(String.valueOf(count))) yield null;
+        String item = normalizeVisualItem(aidNode.path("item").asText("apple"));
+        yield new AiVisualAid(
+            kind, item, count, null, null, null, null, null, null, null, null, safeCaption);
+      }
+      case "ADD_SUB_GROUPS" -> {
+        int left = aidNode.path("leftCount").asInt(0);
+        int right = aidNode.path("rightCount").asInt(0);
+        String op = aidNode.path("operation").asText("ADD").trim().toUpperCase(Locale.ROOT);
+        if (!"ADD".equals(op) && !"SUB".equals(op)) yield null;
+        if (left < 1 || left > 9 || right < 1 || right > 9) yield null;
+        if ("SUB".equals(op) && right > left) yield null;
+        int result = "ADD".equals(op) ? left + right : left - right;
+        if (answerTokens.contains(String.valueOf(result))) yield null;
+        String item = normalizeVisualItem(aidNode.path("item").asText("apple"));
+        yield new AiVisualAid(
+            kind, item, null, left, right, op, null, null, null, null, null, safeCaption);
+      }
+      case "TENS_UNITS" -> {
+        int tens = aidNode.path("tens").asInt(-1);
+        int ones = aidNode.path("ones").asInt(-1);
+        if (tens < 0 || tens > 5 || ones < 0 || ones > 9 || (tens == 0 && ones == 0)) yield null;
+        int total = tens * 10 + ones;
+        if (answerTokens.contains(String.valueOf(total))) yield null;
+        yield new AiVisualAid(
+            kind, null, null, null, null, null, tens, ones, null, null, null, safeCaption);
+      }
+      default -> null;
+    };
+  }
+
+  private String normalizeVisualItem(String raw) {
+    String lower = raw == null ? "apple" : raw.trim().toLowerCase(Locale.ROOT);
+    return switch (lower) {
+      case "apple", "star", "candy", "pencil", "flower" -> lower;
+      default -> "apple";
+    };
   }
 
   /**
@@ -197,21 +323,33 @@ public class AiResponseValidator {
     }
 
     Set<String> answerTokens = extractSensitiveAnswerTokens(publicQuestionData, privateAnswerKey);
+    String folded = foldVietnamese(message);
     for (String token : answerTokens) {
-      // Only flag direct mention of the answer value combined with conclusion cues or exact isolated number >= 2
-      Pattern exactToken = Pattern.compile("(?<!\\d)" + Pattern.quote(token) + "(?!\\d)");
-      if (exactToken.matcher(lower).find()) {
+      String foldedToken = foldVietnamese(token);
+      Pattern exactToken = Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(foldedToken) + "(?![\\p{L}\\d])");
+      if (exactToken.matcher(folded).find()) {
         // Allow "1" in "đếm từ 1" or "một lần"
-        if ("1".equals(token) && (lower.contains("từ 1") || lower.contains("từng 1"))) {
+        if (("1".equals(foldedToken) || "mot".equals(foldedToken))
+            && (folded.contains("tu 1") || folded.contains("tung 1") || folded.contains("mot lan"))) {
           continue;
         }
-        // If message mentions the exact target answer number along with "chọn", "điền", "là", "có"
-        if (lower.contains("chọn " + token)
-            || lower.contains("điền " + token)
-            || lower.contains("có " + token)
-            || lower.contains("là " + token)
-            || lower.contains("= " + token)
-            || lower.contains("bằng " + token)) {
+        Pattern cueWithToken =
+            Pattern.compile(
+                "(?<![\\p{L}\\d])(?:chon|dien|co|la|=|bang)\\s+"
+                    + Pattern.quote(foldedToken)
+                    + "(?![\\p{L}\\d])");
+        if (cueWithToken.matcher(folded).find()) {
+          return true;
+        }
+      }
+      String viWord = NUMBER_WORDS_VI.get(foldedToken);
+      if (viWord != null && !"mot".equals(viWord)) {
+        Pattern cueWithWord =
+            Pattern.compile(
+                "(?<![\\p{L}\\d])(?:co|la|bang)\\s+"
+                    + Pattern.quote(viWord)
+                    + "(?![\\p{L}\\d])");
+        if (cueWithWord.matcher(folded).find()) {
           return true;
         }
       }
@@ -242,6 +380,6 @@ public class AiResponseValidator {
   }
 
   private ValidatedOutput invalid(String category) {
-    return new ValidatedOutput(false, category, null, 0, null, false, List.of());
+    return new ValidatedOutput(false, category, null, 0, null, false, List.of(), null);
   }
 }
