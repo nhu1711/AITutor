@@ -16,6 +16,7 @@ vi.mock("../../features/auth/api/authApi", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   setRole.mockReset();
   apiLogout.mockClear();
 });
@@ -66,6 +67,7 @@ it("opens the student menu, supports keyboard navigation, and closes on Escape a
 });
 
 it("places the circular avatar immediately before the existing logout button and shares logout flow", async () => {
+  vi.stubEnv("VITE_API_MODE", "real");
   const queryClient = new QueryClient();
   queryClient.setQueryData(["student-profile", 7, "account"], { username: "student" });
   const { container } = render(
@@ -92,6 +94,7 @@ it("places the circular avatar immediately before the existing logout button and
 });
 
 it("triggers the same shared logout flow from the avatar dropdown", async () => {
+  vi.stubEnv("VITE_API_MODE", "real");
   const queryClient = new QueryClient();
   queryClient.setQueryData(["student-profile", 7, "account"], { username: "student" });
   render(

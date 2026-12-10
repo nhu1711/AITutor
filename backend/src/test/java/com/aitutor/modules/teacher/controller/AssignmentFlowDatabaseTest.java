@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.aitutor.testsupport.DatabaseUserFixtures;
 import jakarta.transaction.Transactional;
 import java.time.Instant;
 import java.util.List;
@@ -53,13 +54,11 @@ class AssignmentFlowDatabaseTest {
   }
 
   private long teacherId() {
-    return db.queryForObject("select id from aitutor.users where role='TEACHER' and status='ACTIVE' "
-        + "and teacher_approval_status='APPROVED' and email_verified_at is not null limit 1", Long.class);
+    return DatabaseUserFixtures.approvedTeacher(db);
   }
 
   private long studentId() {
-    return db.queryForObject("select id from aitutor.users where role='STUDENT' and status='ACTIVE' "
-        + "and email_verified_at is not null limit 1", Long.class);
+    return DatabaseUserFixtures.activeStudent(db);
   }
 
   private long enrolledClass(long teacher, long student) throws Exception {

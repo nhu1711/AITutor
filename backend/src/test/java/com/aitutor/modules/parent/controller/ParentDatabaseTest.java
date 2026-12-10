@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.aitutor.testsupport.DatabaseUserFixtures;
 import jakarta.transaction.Transactional;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -87,8 +88,7 @@ class ParentDatabaseTest {
         + "question_set_version,attempt_number,status,started_at,completed_at,correct_count,total_count) "
         + "values(?,?,?,?,'parent-report-fixture',1,'COMPLETED',now()-interval '10 minutes',now(),3,5)",
         assessmentId, studentId, assessmentSkillId, lessonId);
-    long teacherId = db.queryForObject("select id from aitutor.users where role='TEACHER' and status='ACTIVE' "
-        + "and teacher_approval_status='APPROVED' and email_verified_at is not null limit 1", Long.class);
+    long teacherId = DatabaseUserFixtures.approvedTeacher(db);
     long assignmentId = db.queryForObject("insert into aitutor.assignments(teacher_id,title,assignment_type,status,assigned_at) "
         + "values(?,'Parent report fixture','PRACTICE','PUBLISHED',now()) returning id", Long.class, teacherId);
     db.update("insert into aitutor.assignment_items(assignment_id,exercise_id,order_index) values(?,?,1)",
