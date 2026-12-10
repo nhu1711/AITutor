@@ -6,6 +6,7 @@ Toàn bộ tài liệu kỹ thuật, đặc tả API, kiến trúc và hướng 
 
 ## 1. Tổng quan, Cài đặt & Bàn giao (`docs/general/`)
 - [architecture.md](./general/architecture.md) — Kiến trúc tổng thể hệ thống.
+- [use-case-specification-v2.md](./general/use-case-specification-v2.md) — Đặc tả Use Case phiên bản 2.0 (UC-01 đến UC-32) đối chiếu trực tiếp với mã nguồn thực tế.
 - [huong-dan-cai-dat-du-an.md](./general/huong-dan-cai-dat-du-an.md) — Hướng dẫn cài đặt & chạy local trên Windows.
 - [database-connection.md](./general/database-connection.md) — Cấu hình kết nối PostgreSQL & kiểm thử DB.
 - [project-handoff.md](./general/project-handoff.md) — Tài liệu bàn giao dự án tổng quan.
