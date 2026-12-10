@@ -1,0 +1,42 @@
+@startuml
+title UC-15 - Xem ho so hoc tap Student
+actor Teacher
+participant "Teacher Analytics UI" as UI
+participant TeacherLearningController as C
+participant TeacherLearningService as S
+participant TeacherLearningRepository as R
+database "PostgreSQL aitutor" as DB
+
+Teacher -> UI: Chon Student trong lop
+UI -> C: GET /api/v1/teacher/students/{studentId}/learning
+C -> S: summary(session, studentId)
+S -> R: verify teacher active and student membership
+R -> DB: check owned classroom and membership
+DB --> R: ownership/member result
+alt Teacher may access Student
+  R --> S: authorized
+  S -> R: summary(studentId)
+  R -> DB: read practice, assessment, hint, mastery, evidence
+  DB --> R: learning rows
+  R --> S: summary data
+  S --> C: summary DTO
+  C --> UI: learning profile
+  opt View Skill history
+    UI -> C: GET /{studentId}/skills/{skillCode}/history
+    C -> S: history(session, studentId, skillCode)
+    S -> R: history queries
+    R -> DB: read Attempt/Version/Session/Evidence
+    DB --> R: history rows
+    R --> S: Skill history
+    S --> C: SkillHistory DTO
+    C --> UI: Skill history
+  end
+else Student outside Teacher scope
+  R --> S: access denied
+  S --> C: reject
+  C --> UI: Student data unavailable
+end
+note over C,DB
+Source: TeacherLearningController/Service/Repository.
+end note
+@enduml

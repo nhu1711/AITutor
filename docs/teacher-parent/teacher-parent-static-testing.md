@@ -1,5 +1,23 @@
 # Báo cáo kiểm thử Teacher / Parent và trạng thái bàn giao
 
+## Addendum: audit DB V1–V25 và review tài liệu (2026-12-10–11)
+
+Nhánh/worktree: codex/kha-uc07-28-audit, HEAD ecf6740ef2c505f31a61e3ff2b738c743ff8aa65. Chỉ cập nhật tài liệu/sơ đồ; không sửa production code, migration, hoặc database ngoài target test.
+
+- Database riêng ai_tutor_kha_uc07_uc28_test_20261210 được xác nhận trống trước khi chạy; marker kiểm tra là TARGET_DB_READY_EMPTY. Spring Boot profile database đã áp dụng thành công 25 versioned migrations, schema aitutor ở V25, 0 migration lỗi. Không thay đổi V1–V25.
+- Sau seed: 58 base tables; 25 Skills, 25 Lessons, 313 Exercises, 25 Learning Materials; V25 có 1 cấu hình AI Tutor và 1 cấu hình active, mặc định enabled=false, emergency_disabled=false.
+- Backend mvn -o test trên PostgreSQL target: 155 tests, 0 failures, 0 errors, 15 skipped; 140 test thực thi đều pass. 11 DB-aware test pass: DatabaseConnection 1, TeacherCore 3, AssignmentFlow 2, TeacherInsights 4, Parent 1. 15 test migration trong VersionedAssessmentMigrationTest bị skip vì cần PostgreSQL disposable riêng; không tính skipped là pass. Fixture database tests dùng @Transactional; sau suite không còn fixture user hay rows trong classrooms/assignments/attempts/assessment_sessions/hint_usages.
+- Flyway và test kết quả là runtime evidence trên target mới; các database cũ ai_tutor_integration_kha_test và ai_tutor_num01_test không được dùng trong lượt này.
+- 13 sơ đồ UC-10–UC-22 render SVG local bằng PlantUML 1.2026.10; toàn bộ parse/render thành công. Sau review luồng quyền truy cập, default/invalid date và sự khác nhau giữa Parent progress với route /activities, các SVG được render lại. Bản preview PNG được kiểm tra trực quan; không thấy chồng chữ. UC-12/13 rộng, UC-17/18 dày thông tin nên dùng trang ngang/Phụ lục khi cần.
+- Mẫu BaoCao-Mau-ThayPhung.docx được kiểm tra cấu trúc OOXML: Chương 3 có BR/FR/NFR và từ điển dữ liệu, Chương 4 có sequence/source mapping, Chương 6 có test traceability. Không có LibreOffice/soffice trong môi trường nên chưa render DOCX để review bố cục trực quan.
+- Bản nháp UC-10–22 được rà từng flow theo v2, controller/service/repository/test; giữ riêng, không thay use-case-specification-v2.md. AC dự thảo được tách nhỏ và truy vết tới method thật. AC chưa phải yêu cầu đã duyệt.
+- Trạng thái theo draft sau review: DONE trong phạm vi đã kiểm thử với UC-10, UC-12, UC-14–16, UC-18, UC-20, UC-22; PARTIAL với UC-11 (không có full media preview), UC-13 (builder/test chưa bao phủ mọi Skill), UC-17 (guard gợi ý không phải BR chính thức), UC-19 (retention sau unlink chưa được assert riêng), UC-21 (route /activities chưa được gọi trực tiếp trong DB test và Parent UI hiện dùng progress response). Chi tiết từng AC/test nằm trong use-case-specification-kha-draft.md.
+- Frontend full suite gần nhất trong worktree trước lượt chỉnh tài liệu: lint, typecheck, build pass; Vitest 53 files, 217/217 tests pass. Không thay frontend code ở lượt này nên không rerun các bước frontend.
+- Gemini live chưa được gọi: UC-07 evaluation trong test dùng Stub. V25 schema/config được kiểm tra trên PostgreSQL; API Admin UC-28 chưa được chạy browser end-to-end trong lượt này.
+- Không thực hiện browser E2E Teacher/Parent ở lượt này. Các kết quả mô tả ở đây là backend MockMvc/DB tests và kiểm tra sơ đồ/tài liệu.
+
+## Bằng chứng lịch sử (06/12/2026)
+
 Cập nhật: 06/12/2026
 
 Base tích hợp đang review: `d935c61` (`feat/integrate-teacher-parent-uc04`)
@@ -29,25 +47,25 @@ Trạng thái dưới đây chỉ mô tả phần đã có trong source và đã
 | UC | Trạng thái | Bằng chứng và giới hạn |
 | --- | --- | --- |
 | UC-10 | DONE trong phạm vi API đã triển khai | PostgreSQL test sửa thông tin lớp, kiểm tra quyền sở hữu, rút học sinh khỏi lớp và giữ Assignment/Attempt history. Khi còn Assignment mở, thao tác rút bị chặn; chưa xác nhận bằng browser E2E lần này. |
-| UC-11 | DONE trong phạm vi curriculum/content có seed | Database test so sánh nội dung, mã và loại học liệu trả về với dữ liệu PostgreSQL đã publish/approved, không chỉ kiểm tra HTTP 200. |
+| UC-11 | PARTIAL nếu yêu cầu xem đầy đủ media | DB test lịch sử đã so sánh metadata content published/approved; code hiện tại chưa trả các media components cho Teacher để preview đầy đủ. |
 | UC-12 | DONE trong phạm vi luồng Assignment hiện có | API test kiểm tra người nhận, deadline, Hint, Attempt liên kết Assignment, submit lặp và completion; Student UI phải mở bài qua assignment endpoint để ghi kết quả vào đúng bài giao. |
-| UC-13 | DONE trong phạm vi Assessment builder hiện tại | Assessment được tạo từ Exercise đã duyệt, giao cho học sinh hợp lệ và cấu hình thời gian; AssessmentSession pin Exercise Version khi bắt đầu. Bộ nội dung đã xác minh trong test hiện tập trung vào nội dung có seed, không khẳng định mọi Skill đã được kiểm thử. |
+| UC-13 | PARTIAL về độ bao phủ nội dung | PostgreSQL test tạo builder 5 câu NUM-01 và kiểm tra pin Exercise Version/không lộ answer key. Bộ có sẵn hỗ trợ luồng khác; chưa chứng minh mọi Skill có builder, grader và test tương đương. |
 | UC-14 | DONE cho các chỉ số lớp có triển khai | Fixture DB chứa Assignment, Assessment và Mastery; test đối chiếu các chỉ số và quyền Teacher sở hữu lớp. |
 | UC-15 | DONE cho hồ sơ/historic data hiện có | Fixture có Practice, AssessmentSession/Attempt, HintUsage, Mastery và ErrorEvidence; test xác nhận dữ liệu lịch sử và ownership. |
 | UC-16 | DONE cho drill-down evidence hiện có | API/UI hiển thị từng occurrence tới Attempt/Exercise version/timestamp; DB test kiểm tra teacher ownership, membership và không trả answer key/raw answer. Schema hiện chỉ lưu các metadata/evidence đã thiết kế, không lưu toàn bộ thao tác tương tác của học sinh. |
 | UC-17 | PARTIAL | Theo thống nhất MVP giữa Kha và Như, gợi ý ôn tập yêu cầu cùng Error Type xuất hiện trong ít nhất hai Attempt khác nhau; test chặn lỗi đơn lẻ và lỗi khác loại. Đây không phải chẩn đoán năng lực hay Business Rule chính thức đã được phê duyệt. |
 | UC-18 | DONE cho quy trình review hiện có | PostgreSQL test đã chạy Accept, Modify, Reject; Accept/Modify tạo Assignment, Reject không tạo Assignment và quyết định lặp bị chặn. Recommendation không tự giao bài trước khi Teacher duyệt. |
-| UC-19 | DONE cho luồng liên kết đã triển khai | Student phát hành mã dùng một lần; Parent redeem; DB chỉ lưu hash. Unlink không xóa lịch sử học tập. |
+| UC-19 | DONE cho API link/unlink; PARTIAL assertion retention | Student phát hành mã, Parent redeem, DB chỉ lưu hash; unlink xóa link. Test chưa đọc lại Attempt/Mastery sau unlink, dù code chỉ xóa quan hệ. |
 | UC-20 | DONE cho tiến độ hiện tại | Parent chỉ đọc được Student đã liên kết; fixture có Practice/Hint/Assessment/Mastery thật và test đối chiếu dữ liệu trả về. |
-| UC-21 | DONE cho quyền Assignment hiện có | Parent đọc Assignment trong phạm vi con đã liên kết; Parent khác/không liên kết bị từ chối. |
+| UC-21 | PARTIAL về test route/UI | Progress response trả activity và Assignment của Child đã link; chưa có DB test gọi trực tiếp GET /activities. ParentPages hiện gọi progress/report, không gọi route activities riêng. |
 | UC-22 | DONE cho báo cáo theo khoảng ngày và Mastery hiện tại | DB test đã đối chiếu Practice, Hint, Assessment, Assignment và trạng thái hoàn thành theo khoảng ngày; đọc báo cáo không cập nhật Mastery. API/UI ghi rõ Mastery là hiện tại, không phải snapshot lịch sử. |
 
 “DONE” không thay thế việc nhóm xác nhận nghiệp vụ chính thức hoặc browser acceptance test. Các luồng UI Teacher/Parent và browser login cần chạy lại khi PostgreSQL, backend, frontend và tài khoản test hợp lệ sẵn sàng.
 
 ## UC-07 và UC-28: audit code chỉ đọc
 
-- **UC-07 – Tương tác AI Tutor:** chưa thấy model/provider client, API hội thoại, lưu trữ lượt chat hay orchestration theo tutoring strategy. Hiện có grading, Hint theo kịch bản được lưu trong Exercise Version/HintUsage, phản hồi cố định và TTS/nhận dạng phía client. `ExerciseChatContext` trong `frontend/src/types/learning.ts` chỉ được mô tả là context cho AI Tutor tương lai; chưa phải API chạy thật. Có bảo vệ answer key trong luồng grading/Hint, nhưng chưa thấy bộ guardrails AI tổng quát hay xử lý phản hồi từ model. |
-- **UC-28 – Quản lý chính sách AI Tutor:** chưa thấy API/service/repository/database schema hoặc màn hình quản lý policy AI Tutor. Admin module hiện mô tả UC-23–UC-27 và bộ đề đánh giá; không có quản lý chính sách AI. |
+- **UC-07 – Tương tác AI Tutor:** code có AiTutorController (state/interact/end), AiTutorService, structured prompt builder, tutoring strategy, response validator cùng Gemini và Stub provider. Mặc định APP_AI_PROVIDER=stub; test evaluation 30 tình huống chạy Stub, không gọi Gemini live. Trên database target mới, V25 đã áp dụng và có config row; chưa kiểm thử API AI trên Gemini.
+- **UC-28 – Quản lý chính sách AI Tutor:** source có AdminAiTutorConfigController/service/repository, API và UI, hỗ trợ current/history/update/restore/emergency disable/metrics với guardrail bất biến. DB target xác nhận V25 và một cấu hình active mặc định disabled; điều này xác nhận migration/seed config, không chứng minh toàn bộ Admin API/UI end-to-end trên PostgreSQL.
 - **Skill đang đi qua API thật:** `learningSource.ts` định tuyến NUM-01–NUM-16 và OPS-01–OPS-09 sang backend khi `VITE_API_MODE=real` (và trong production). Các migration seed tương ứng là V8, V13–V14, V16–V18; V23 phê duyệt các seed skill. Điều này xác nhận có dữ liệu nền và route backend cho 25 mã Skill, nhưng không tự chứng minh toàn bộ bài học, grading, nhận dạng hoặc policy đã được xác nhận chất lượng tương đương. Nội dung ngoài tập mã này chưa được chứng minh là database-backed; mock trong development không được xem là triển khai thật. |
 
 ## Giới hạn nghiệp vụ cần nhóm xác nhận
@@ -61,5 +79,7 @@ Trạng thái dưới đây chỉ mô tả phần đã có trong source và đã
 
 - `DatabaseUserFixtures.java` và các PostgreSQL tests Teacher/Parent/Assignment dùng fixture user riêng thay vì phụ thuộc người dùng tồn tại sẵn; fixtures được gọi trong test transaction.
 - `StudentAvatarMenu.test.tsx` cô lập `VITE_API_MODE=real` cho hai test logout của StudentLayout và khôi phục environment sau mỗi test. Test không thay đổi hoặc bỏ qua logic xác thực production.
-- `teacher-parent-runbook.md`, `database-connection.md` và `project-handoff.md` được đồng bộ tới migration V1–V24, database tích hợp và phạm vi Skill thực tế. `teacher-assignment-api.md` và `teacher-parent-updates.md` được đối chiếu với route controller/client hiện tại: Student Assignment UI đã được kết nối; endpoint exercises nằm dưới `/api/v1/learning/assignments`; migration assignment link là V20, không phải V12; tài liệu cũng phân biệt rõ Practice abandon với Assessment session chưa thể tự hủy khi còn hiệu lực.
+- `teacher-parent-runbook.md`, `database-connection.md` và `project-handoff.md` mô tả database tích hợp ở V1–V24 và phạm vi Skill thực tế tại lần bàn giao 06/12/2026. `teacher-assignment-api.md` và `teacher-parent-updates.md` được đối chiếu với route controller/client hiện tại: Student Assignment UI đã được kết nối; endpoint exercises nằm dưới `/api/v1/learning/assignments`; migration assignment link là V20, không phải V12; tài liệu cũng phân biệt rõ Practice abandon với Assessment session chưa thể tự hủy khi còn hiệu lực.
 - `frontend/public/mockServiceWorker.js` chỉ khác line ending trong worktree; không đưa file đó vào handoff.
+
+- Handoff Chương 3/4 và danh sách câu hỏi cần Kha/Như/GVHD xác nhận nằm trong [report-chapter-handoff-kha-draft.md](report-chapter-handoff-kha-draft.md); đây vẫn là hồ sơ DRAFT.

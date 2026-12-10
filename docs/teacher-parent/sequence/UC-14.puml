@@ -1,0 +1,37 @@
+@startuml
+title UC-14 - Xem tien do lop
+actor Teacher
+participant "Teacher Analytics UI" as UI
+participant TeacherInsightsController as C
+participant TeacherInsightsService as S
+participant TeacherLearningRepository as A
+participant TeacherInsightsRepository as R
+database "PostgreSQL aitutor" as DB
+
+Teacher -> UI: Mo tab tien do lop
+UI -> C: GET /api/v1/teacher/classes/{classroomId}/progress
+C -> S: classProgress(session, classroomId)
+S -> A: activeTeacher(teacherId)
+A -> DB: SELECT role and active/approval state
+DB --> A: Teacher access
+S -> R: ownsClass(teacherId, classroomId)
+R -> DB: SELECT classroom owner
+alt Teacher owns classroom
+  DB --> R: ownership verified
+  S -> R: classProgress(classroomId)
+  R -> DB: aggregate mastery, assessment, assignment, accuracy
+  DB --> R: aggregated rows
+  R --> S: progress rows (may be empty)
+  S --> C: ClassProgress DTO
+  C --> UI: progress metrics or empty student list
+else Teacher inactive or classroom outside scope
+  DB --> R: ownership denied
+  R --> S: deny
+  S --> C: reject access
+  C --> UI: error
+end
+note over C,DB
+Empty aggregate rows produce an empty ClassProgress DTO.
+Source: TeacherInsightsController/Service and both access/data repositories.
+end note
+@enduml

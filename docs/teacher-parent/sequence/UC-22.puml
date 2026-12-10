@@ -1,0 +1,45 @@
+@startuml
+title UC-22 - Parent report by date range
+actor Parent
+participant "Parent UI" as UI
+participant ParentController as C
+participant ParentLinkService as S
+participant ParentRepository as R
+database "PostgreSQL aitutor" as DB
+
+Parent -> UI: Chon from/to
+UI -> C: GET /api/v1/parent/children/{studentId}/report?from&to
+C -> S: report(parentSession, studentId, from, to)
+S -> R: activeParent; linked(parentId, studentId)
+R -> DB: verify parent_student_links
+alt Parent active and Child linked
+  DB --> R: authorized
+  R --> S: authorized
+  S -> S: validate UTC range; default missing dates to 30 days
+  alt Date range valid
+    S -> R: skills(studentId, range)
+    R -> DB: practice, hints, assessment, current mastery
+    DB --> R: skill aggregates
+    R --> S: skill rows
+    S -> R: activities and assignments(studentId, range)
+    R -> DB: Practice/Assessment activities and assignment completion
+    DB --> R: activity and assignment rows
+    R --> S: report data
+    S -> S: calculate counts, completed and accuracy/null
+    S --> C: Report DTO
+    C --> UI: period totals and current Mastery label
+  else Range reversed or longer than 365 days
+    S --> C: validation error
+    C --> UI: bad request
+  end
+else Parent not linked or inactive
+  R --> S: deny
+  S --> C: reject access
+  C --> UI: forbidden/unavailable
+end
+note over S,DB
+No historical Mastery snapshot; report does not update Mastery.
+When no denominator exists, accuracy is null.
+Source: ParentController, ParentLinkService, ParentRepository.
+end note
+@enduml

@@ -1,0 +1,114 @@
+@startuml
+title UC-13 - Tao/giao Assessment va pin question version
+actor Teacher
+actor Student
+participant "Teacher UI" as TUI
+participant "Student Assignment UI" as SUI
+participant TeacherCoreController as TC
+participant TeacherCoreService as TS
+participant TeacherCoreRepository as TR
+participant StudentAssignmentController as SAC
+participant AssignmentLearningService as AS
+participant AssignmentLearningRepository as AR
+participant StudentLearningController as SLC
+participant StudentLearningService as LS
+participant LearningRepository as LR
+database "PostgreSQL aitutor" as DB
+
+alt Chon Assessment da publish
+  Teacher -> TUI: Chon Assessment, recipients va time
+  TUI -> TC: POST /api/v1/teacher/assignments (ASSESSMENT)
+  TC -> TS: createAssignment(session, request)
+  TS -> TR: validate owner, published Assessment, recipients, time
+  TR -> DB: SELECT publish/grade/recipient eligibility
+  DB --> TR: eligible rows
+  TS -> TR: createAssignment; addItem; assignStudent
+  TR -> DB: INSERT assignments/items/students
+  DB --> TR: Assignment rows
+else Tao Assessment tu Exercise approved
+  Teacher -> TUI: Chon 5 Exercise khac nhau cung Skill
+  TUI -> TC: POST /api/v1/teacher/assessments
+  TC -> TS: createTeacherAssessment(session, request)
+  TS -> TR: validate count, distinctness, Skill, grade, dueAt
+  TR -> DB: SELECT approval, versions and Skill mapping
+  alt Builder content valid and supported
+    DB --> TR: eligible Exercise rows
+    TS -> TR: createAssessment; add ordered questions
+    TR -> DB: INSERT Assessment and questions
+    DB --> TR: Assessment created
+    TS -> TR: createAssignment(ASSESSMENT)
+    TR -> DB: INSERT Assignment/items/recipients
+    DB --> TR: Assignment rows
+  else Unsupported Skill, invalid question or schedule
+    DB --> TR: validation failure
+    TR --> TS: reject transaction
+  end
+end
+TR --> TS: Assignment result
+TS --> TC: Assignment DTO
+TC --> TUI: created or validation error
+
+Student -> SUI: Mo Assessment duoc giao
+SUI -> SAC: POST /api/v1/learning/assignments/{assignmentId}/assessment/sessions
+SAC -> AS: startAssessment(session, assignmentId)
+AS -> AR: verify Student recipient/status/start/due
+AR -> DB: SELECT Assignment, recipient and Assessment
+alt Assignment is available to Student
+  DB --> AR: eligible Assessment
+  AR --> AS: assessment questions
+  AS -> AR: resolve current Assessment set/questions
+  AR -> DB: SELECT eligible Exercise Versions
+  DB --> AR: ordered question/version rows
+  AR --> AS: pinned question candidates
+  AS -> AR: create AssessmentSession and snapshot questions
+  AR -> DB: INSERT session plus exercise_version_id per question
+  DB --> AR: session and snapshot
+  AR --> AS: sessionId
+  AS -> AR: markInProgress
+  AR -> DB: UPDATE assignment_students
+  AS -> LS: resumeSession(studentId, sessionId)
+  LS --> AS: session DTO without answer_key
+  AS --> SAC: session with public questions
+  SAC --> SUI: Assessment session
+else Wrong recipient, not open, expired or unavailable
+  DB --> AR: reject
+  AR --> AS: deny
+  AS --> SAC: error
+  SAC --> SUI: forbidden/unavailable
+end
+
+loop Student saves each question response
+  Student -> SUI: Tra loi
+  SUI -> SLC: POST /api/v1/learning/assessment-sessions/{sessionId}/exercises/{exerciseId}/attempts
+  SLC -> LS: attempt(session, sessionId, exerciseId)
+  LS -> LR: load pinned session question/version
+  LR -> DB: SELECT assessment_session_questions and Exercise Version
+  DB --> LR: pinned public question
+  LR --> LS: question/version
+  LS --> SLC: Attempt
+  SLC --> SUI: question attempt
+  SUI -> SLC: POST /api/v1/learning/assessment-attempts/{attemptId}/submit
+  SLC -> LS: saveAssessmentAnswer(session, attemptId, answer)
+  LS -> LR: verify owner/session; save draft answer only
+  LR -> DB: UPDATE attempts.answer_data
+  DB --> LR: saved draft
+  LR --> LS: draft saved
+  LS --> SLC: saved response
+  SLC --> SUI: answer saved
+end
+Student -> SUI: Hoan tat Assessment
+SUI -> SLC: POST /api/v1/learning/assessment-sessions/{sessionId}/complete
+SLC -> LS: completeAssessment(session, sessionId)
+LS -> LR: load all pinned Attempts; grade; build result snapshot
+LR -> DB: UPDATE Attempts/session/assignment; upsert Mastery; insert result snapshot
+DB --> LR: completion and Mastery rows
+LR --> LS: completed result
+LS --> SLC: result DTO
+SLC --> SUI: score and completion
+note over AS,DB
+AssessmentSession pins Exercise Version; grading occurs when the session completes. NUM-02/03 use existing 11-question assessments. Answer key is not returned.
+Source: TeacherCoreController/Service/Repository, StudentAssignmentController,
+AssignmentLearningService/Repository, StudentLearningController,
+StudentLearningService, LearningRepository.
+end note
+@enduml

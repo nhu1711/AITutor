@@ -1,0 +1,138 @@
+@startuml
+title UC-12 - Giao Practice va theo doi hoan thanh
+actor Teacher
+actor Student
+participant "Teacher UI" as TUI
+participant "Student Assignment UI" as SUI
+participant TeacherCoreController as TC
+participant TeacherCoreService as TS
+participant TeacherCoreRepository as TR
+participant StudentAssignmentController as SAC
+participant AssignmentLearningService as AS
+participant AssignmentLearningRepository as AR
+participant StudentLearningController as SLC
+participant StudentLearningService as LS
+participant LearningRepository as LR
+database "PostgreSQL aitutor" as DB
+
+Teacher -> TUI: Chon lop, Exercise va Student
+TUI -> TC: POST /api/v1/teacher/assignments (PRACTICE)
+TC -> TS: createAssignment(session, request)
+TS -> TR: validate owner/content/membership/time
+TR -> DB: SELECT owned class, approved Exercise, recipients
+alt Valid Teacher, content, recipients and schedule
+  DB --> TR: valid rows
+  TR --> TS: eligible recipients/content
+  TS -> TR: createAssignment; addItem; assignStudent
+  TR -> DB: INSERT assignments/items/students
+  DB --> TR: created rows
+  TR --> TS: Assignment
+  TS --> TC: Assignment DTO
+  TC --> TUI: 201 Assignment created
+else Invalid scope, content, recipient or schedule
+  DB --> TR: validation failure
+  TR --> TS: reject
+  TS --> TC: error
+  TC --> TUI: forbidden/validation response
+end
+
+Student -> SUI: Mo Bài được giao
+SUI -> SAC: GET /api/v1/learning/assignments
+SAC -> TS: studentAssignments(session)
+TS -> TR: studentAssignments(studentId from session)
+TR -> DB: SELECT assignments for session Student
+DB --> TR: assignment rows
+TR --> TS: rows
+TS --> SAC: StudentAssignment DTOs
+SAC --> SUI: danh sach
+SUI -> SAC: GET /api/v1/learning/assignments/{assignmentId}/exercises
+SAC -> AS: practiceExercises(session, assignmentId)
+AS -> AR: verify recipient/status/time; read items
+AR -> DB: SELECT recipient and assignment_items
+alt Recipient and Assignment are eligible
+  DB --> AR: exercises
+  AR --> AS: exercises
+  AS --> SAC: exercise DTOs
+  SAC --> SUI: exercises
+else Not recipient, unavailable or outside schedule
+  DB --> AR: reject
+  AR --> AS: deny
+  AS --> SAC: error
+  SAC --> SUI: forbidden/unavailable
+end
+
+Student -> SUI: Mo Exercise duoc giao
+SUI -> SAC: POST /api/v1/learning/assignments/{assignmentId}/practice/exercises/{exerciseId}/runs
+SAC -> AS: openPractice(session, assignmentId, exerciseId)
+AS -> AR: verify recipient/time/item/current run
+AR -> DB: SELECT assignment/item/recipient
+DB --> AR: access result
+alt Student may open assigned item
+  AR --> AS: valid item
+  AS -> LS: openPractice(studentId from session, exerciseId)
+  LS -> LR: create/resume Attempt at current Exercise Version
+  LR -> DB: INSERT or read Attempt
+  DB --> LR: Attempt/version
+  LR --> LS: Attempt
+  AS -> AR: linkPractice(studentId, attemptId, assignmentId)
+  AR -> DB: UPDATE attempts.assignment_id
+  DB --> AR: linked
+  AR --> AS: run linked
+  AS --> SAC: run response
+  SAC --> SUI: run and assignment
+else Wrong recipient/item or schedule closed
+  AR --> AS: deny
+  AS --> SAC: error
+  SAC --> SUI: forbidden/unavailable
+end
+
+opt Student requests Hint
+  SUI -> SLC: POST /api/v1/learning/practice/runs/{runId}/hints/next
+  SLC -> LS: nextHint(session, runId)
+  LS -> LR: verify Attempt owner/context/status/deadline; insert usage
+  LR -> DB: INSERT hint_usages
+  DB --> LR: HintUsage
+  LR --> LS: Hint response
+  LS --> SLC: safe Hint DTO
+  SLC --> SUI: Hint
+end
+Student -> SUI: Submit answer
+SUI -> SLC: POST /api/v1/learning/practice/runs/{runId}/submit
+SLC -> LS: submitPractice(session, runId, answer)
+LS -> LR: load Attempt/version; verify owner/deadline; grade
+alt Attempt still in progress and Assignment open
+  LR -> DB: UPDATE Attempt and assignment_students
+  DB --> LR: graded result and completion state
+  LR --> LS: persisted result
+  LS --> SLC: result DTO
+  SLC --> SUI: result and completion
+else Attempt already submitted
+  LR -> DB: read stored Attempt result
+  DB --> LR: existing result
+  LR --> LS: idempotent result
+  LS --> SLC: stored result; no duplicate Attempt
+  SLC --> SUI: existing completion
+else Deadline/status/ownership invalid
+  LS --> SLC: reject
+  SLC --> SUI: error
+end
+
+Teacher -> TUI: Xem tien do Assignment
+TUI -> TC: GET /api/v1/teacher/assignments/{assignmentId}/students
+TC -> TS: assignmentStatus(session, assignmentId)
+TS -> TR: verify assignment owner
+TS -> AS: teacherStatus(assignmentId)
+AS -> AR: recipient status and Attempt counts
+AR -> DB: SELECT assignment_students and Attempts
+DB --> AR: status rows
+AR --> AS: status rows
+AS --> TS: status rows
+TS --> TC: status DTOs
+TC --> TUI: progress
+note over TC,DB
+Student identity comes from HttpSession. Attempt keeps the Exercise Version.
+Source: TeacherCoreController/Service/Repository, StudentAssignmentController,
+AssignmentLearningService/Repository, StudentLearningController,
+StudentLearningService, LearningRepository.
+end note
+@enduml

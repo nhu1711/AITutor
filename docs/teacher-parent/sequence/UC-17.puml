@@ -1,0 +1,74 @@
+@startuml
+title UC-17 - Evidence grouping va review recommendation
+actor Teacher
+participant "Teacher Analytics UI" as UI
+participant TeacherInsightsController as C
+participant TeacherInsightsService as S
+participant TeacherLearningRepository as A
+participant TeacherRecommendationPolicy as P
+participant TeacherInsightsRepository as R
+database "PostgreSQL aitutor" as DB
+
+Teacher -> UI: Xem nhom evidence
+UI -> C: GET /api/v1/teacher/classes/{classId}/evidence-groups
+C -> S: evidenceGroups(session, classId)
+S -> A: activeTeacher(teacherId)
+A -> DB: verify active/approved Teacher
+DB --> A: access result
+S -> R: ownsClass(teacherId, classId)
+R -> DB: SELECT classroom owner
+alt Teacher owns class
+  DB --> R: owner verified
+  S -> R: evidenceGroups(classId)
+  R -> DB: aggregate recorded observations
+  DB --> R: grouped rows
+  loop Each group
+    S -> R: evidenceStudents(classId, skill, error)
+    R -> DB: count occurrences and distinct Attempts
+    DB --> R: student evidence rows
+  end
+  R --> S: evidence groups
+  S --> C: group DTOs
+  C --> UI: observations, possibly one occurrence
+  Teacher -> UI: Refresh goi y on tap
+  UI -> C: POST /api/v1/teacher/classes/{classId}/recommendations/refresh
+  C -> S: refreshRecommendations(session, classId)
+  S -> A: activeTeacher(teacherId)
+  S -> R: ownsClass; recommendationSignals(classId)
+  R -> DB: SELECT mastery, distinct Attempt count, approved Exercise
+  DB --> R: signal rows
+  R --> S: signals
+  loop Each signal
+    S -> P: recommendationType(mastery, evidenceAttemptCount)
+    alt Same Error Type in >=2 distinct Attempts and other guards pass
+      P --> S: REVIEW
+      S -> R: insertRecommendation(key, reason, evidence count)
+      R -> DB: INSERT pending recommendation
+      DB --> R: saved recommendation
+    else Single Attempt, different Error Type or guard fails
+      P --> S: no recommendation
+      note right of S
+        Observation remains visible. Do not infer a
+        repeated difficulty from one Attempt.
+      end note
+    end
+  end
+  S -> R: recommendations(teacherId, classId)
+  R -> DB: read current recommendations
+  DB --> R: recommendation rows
+  R --> S: Recommendation DTO data
+  S --> C: Recommendation DTOs
+  C --> UI: reason and evidence count
+else Teacher inactive or classroom outside scope
+  DB --> R: ownership denied
+  R --> S: deny
+  S --> C: reject access
+  C --> UI: forbidden/unavailable
+end
+note over P,DB
+At least two Attempts is a temporary MVP suggestion guard,
+not diagnosis and not an approved BR.
+Source: TeacherInsightsService, TeacherRecommendationPolicy,
+TeacherLearningRepository, TeacherInsightsRepository.
+end note
+@enduml

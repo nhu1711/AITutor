@@ -1,0 +1,44 @@
+@startuml
+title UC-20 - Parent view child progress
+actor Parent
+participant "Parent UI" as UI
+participant ParentController as C
+participant ParentLinkService as S
+participant ParentRepository as R
+database "PostgreSQL aitutor" as DB
+
+Parent -> UI: Chon Student da link
+UI -> C: GET /api/v1/parent/children/{studentId}/progress?from&to
+C -> S: progress(parentSession, studentId, from, to)
+S -> R: activeParent; linked(parentId, studentId)
+R -> DB: verify parent_student_links
+alt Parent active and Child linked
+  DB --> R: authorized
+  R --> S: authorized
+  S -> S: normalize UTC range; missing dates default to recent 30 days
+  alt Date range valid
+    S -> R: skills(studentId, range)
+    R -> DB: read period practice/hints/assessment and current mastery
+    DB --> R: skill rows
+    R --> S: skill progress
+    S -> R: activities and assignments(studentId, range)
+    R -> DB: read practice/assessment activities and assignment status/due
+    DB --> R: activity and assignment rows
+    R --> S: progress data
+    S --> C: assemble Progress DTO
+    C --> UI: period data and current Mastery
+  else Range reversed or longer than 365 days
+    S --> C: validation error
+    C --> UI: bad request
+  end
+else Link missing or Parent inactive
+  R --> S: link unavailable
+  S --> C: reject
+  C --> UI: forbidden/unavailable
+end
+note over S,DB
+Date-filtered activity and current Mastery are distinct.
+No historical Mastery snapshot is returned.
+Source: ParentController, ParentLinkService, ParentRepository.
+end note
+@enduml

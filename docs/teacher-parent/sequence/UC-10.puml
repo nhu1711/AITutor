@@ -1,0 +1,84 @@
+@startuml
+title UC-10 - Quan ly lop va thanh vien
+actor Teacher
+participant "Teacher UI" as UI
+participant "TeacherCoreController /api/v1/teacher" as C
+participant TeacherCoreService as S
+participant TeacherCoreRepository as R
+database "PostgreSQL aitutor" as DB
+
+Teacher -> UI: Mo /teacher
+UI -> C: GET /api/v1/teacher/classes va GET /api/v1/teacher/grades
+C -> S: classes(session), grades(session)
+S -> R: classrooms(teacherId), grades()
+R -> DB: SELECT lop cua Teacher va grade
+DB --> R: rows
+R --> S: classroom and grade rows
+S --> C: Classroom/Grade DTOs
+C --> UI: class and grade list
+
+UI -> C: GET /api/v1/teacher/classes/{classId}/students
+C -> S: students(session, classId)
+S -> R: verify owner; read roster
+R -> DB: SELECT classroom_students/users
+DB --> R: roster rows
+R --> S: Student DTO data
+S --> C: roster
+C --> UI: student list
+
+opt Tao lop
+  Teacher -> UI: Nhap ten, grade, school year
+  UI -> C: POST /api/v1/teacher/classes
+  C -> S: createClass(session, request)
+  S -> R: gradeExists; createClass
+  R -> DB: INSERT classrooms
+  DB --> R: inserted row
+  R --> S: class row
+  S --> C: Classroom DTO
+  C --> UI: 201 created
+end
+opt Sua lop
+  UI -> C: PUT /api/v1/teacher/classes/{classId}
+  C -> S: updateClass(session, classId, request)
+  S -> R: classroom(owner, lock); updateClass
+  R -> DB: verify owner; UPDATE classroom
+  DB --> R: updated row
+  R --> S: class row
+  S --> C: Classroom DTO
+  C --> UI: updated
+end
+opt Them Student
+  UI -> C: POST /api/v1/teacher/classes/{classId}/students
+  C -> S: enroll(session, classId, username)
+  S -> R: activeStudent; enroll
+  R -> DB: verify role/status; INSERT classroom_students
+  DB --> R: member row
+  R --> S: Student DTO
+  S --> C: Student DTO
+  C --> UI: enrolled
+end
+opt Rut Student
+  UI -> C: DELETE /api/v1/teacher/classes/{classId}/students/{studentId}
+  C -> S: removeStudent(session, classId, studentId)
+  S -> R: verify owner/member; hasOpenAssignment
+  R -> DB: check class scope, membership and assignment status
+  alt Assignment still open
+    DB --> R: open assignment found
+    R --> S: removal blocked
+    S --> C: reject removal
+    C --> UI: error response
+  else No open assignment
+    S -> R: removeStudent(classId, studentId)
+    R -> DB: DELETE classroom_students
+    DB --> R: membership removed
+    R --> S: relation removed; learning rows untouched
+    S --> C: success
+    C --> UI: 204
+  end
+end
+note over C,DB
+Source: TeacherCoreController, TeacherCoreService,
+TeacherCoreRepository. Open-assignment removal policy needs
+business confirmation if the group's approved rules differ.
+end note
+@enduml

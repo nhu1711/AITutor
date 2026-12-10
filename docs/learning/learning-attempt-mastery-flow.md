@@ -2,7 +2,7 @@
 
 ## Current implementation boundary
 
-Phase 2 learning currently runs in **mock mode**. MSW handlers call the in-memory store in `frontend/src/mocks/learningStore.ts`. Records are held per `studentId` and reset on browser reload or mock-store reset; they are not yet PostgreSQL records.
+This document began as the Phase 2 mock learning contract. In development with the mock API mode, MSW handlers call the in-memory store in frontend/src/mocks/learningStore.ts; those records are held per studentId and are not PostgreSQL records. In VITE_API_MODE=real (and production), NUM-01–NUM-16 and OPS-01–OPS-09 route to the Spring backend; other skill routes still use mock data in development. Mock-specific behavior below describes that mock path and is not evidence of database support for every Skill.
 
 The TypeScript contracts in `frontend/src/types/learning.ts` are the intended API boundary. React pages call `features/learning/api/learningApi.ts`; question components do not calculate correct answers or mastery.
 
@@ -170,11 +170,11 @@ If the complete Assessment does not satisfy all Mastered conditions:
 
 After an existing `MASTERED` result, a lower later Assessment result does not automatically demote the learner in the current mock rule.
 
-## Production migration guidance
+## Persistence and security guidance for remaining mock skills
 
-- Treat mock answer keys as non-secure development fixtures. In production, the Spring Boot backend must own answer keys, grading, evidence validation, session snapshotting, and mastery evaluation.
+- Treat mock answer keys as non-secure development fixtures. For backend-backed skills, Spring Boot owns answer keys, grading, evidence validation, session snapshotting, and mastery evaluation; do not route a remaining mock-only Skill into a real assessment flow.
 - Preserve the API contract/types, but persist the documented fields through reviewed DTOs, services, repositories, and migrations.
-- Do not change existing applied Flyway V1/V2 migrations or development data for this feature.
+- Do not change already-applied Flyway migrations or existing learning data. Use a new forward migration only when persistence needs schema changes.
 - Run migrations against an isolated test database first and add backend integration tests for ownership, idempotent submit, session immutability, and mastery thresholds.
 
 ## Dấu hiệu bài luyện tập đã làm
@@ -183,6 +183,6 @@ After an existing `MASTERED` result, a lower later Assessment result does not au
 
 ## Bộ đề mặc định
 
-Mỗi assessment dùng một phiên bản bộ do admin chọn cho lượt mới; nếu chưa cấu hình thì mặc định bộ A. Mock vẫn chọn bộ đầu tiên. Lượt đang làm tiếp tục bộ/version đã lưu. Bộ được chọn phải đã công bố và được backend xác thực theo policy của skill; nếu không hợp lệ, backend từ chối mở lượt mới thay vì tự chuyển bộ. V15 lưu lựa chọn, không thay migration cũ hoặc dữ liệu lịch sử. Xem [quản lý bộ đề](admin-assessment-set-design.md) về khả năng và giới hạn. Việc lặp cùng nội dung có thể ảnh hưởng ý nghĩa đánh giá độc lập và cần được xem xét trước khi dùng kết quả cho quyết định sư phạm.
+Mỗi assessment dùng một phiên bản bộ do admin chọn cho lượt mới; nếu chưa cấu hình thì mặc định bộ A. Mock vẫn chọn bộ đầu tiên. Lượt đang làm tiếp tục bộ/version đã lưu. Bộ được chọn phải đã công bố và được backend xác thực theo policy của skill; nếu không hợp lệ, backend từ chối mở lượt mới thay vì tự chuyển bộ. V15 lưu lựa chọn, không thay migration cũ hoặc dữ liệu lịch sử. Xem [quản lý bộ đề](../admin/admin-assessment-set-design.md) về khả năng và giới hạn. Việc lặp cùng nội dung có thể ảnh hưởng ý nghĩa đánh giá độc lập và cần được xem xét trước khi dùng kết quả cho quyết định sư phạm.
 
 Khi mở lại câu luyện tập đã nộp, học sinh chọn **Làm lại** để bắt đầu lượt mới; nút kiểm tra xuất hiện sau khi lượt mới được tạo. Nếu không tạo được lượt mới, giao diện hiện lỗi và cho thử lại.

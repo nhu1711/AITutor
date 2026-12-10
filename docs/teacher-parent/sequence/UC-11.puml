@@ -1,0 +1,47 @@
+@startuml
+title UC-11 - Xem curriculum va danh muc hoc lieu
+actor Teacher
+participant "Teacher UI" as UI
+participant TeacherCoreController as C
+participant TeacherCoreService as S
+participant TeacherCoreRepository as R
+database "PostgreSQL aitutor" as DB
+
+Teacher -> UI: Chon lop va tab curriculum/hoc lieu
+UI -> C: GET /api/v1/teacher/classes/{classId}/curriculum
+C -> S: curriculum(session, classId)
+S -> R: classroom(owner)
+R -> DB: SELECT class owner and grade
+alt Teacher owns class
+  DB --> R: owner and grade
+  R --> S: authorized class
+  S -> R: curriculum(gradeId)
+  R -> DB: SELECT Lesson PUBLISHED theo grade
+  DB --> R: curriculum rows
+  R --> S: curriculum rows
+  S --> C: CurriculumLesson DTOs
+  C --> UI: curriculum
+  UI -> C: GET /api/v1/teacher/classes/{classId}/content
+  C -> S: content(session, classId)
+  S -> R: classroom(owner); content(gradeId)
+  R -> DB: SELECT content metadata by grade
+  DB --> R: lesson/material/exercise/assessment rows
+  R --> S: candidate metadata
+  S -> R: approvedExercise; publishedAssessment
+  R -> DB: validate approval, publication, grade and creator
+  DB --> R: eligible rows
+  R --> S: eligible metadata
+  S --> C: filtered Content DTOs
+  C --> UI: content list
+else Class outside Teacher scope
+  DB --> R: owner not found or mismatch
+  R --> S: deny
+  S --> C: reject access
+  C --> UI: forbidden/unavailable
+end
+note over UI,DB
+Teacher API returns metadata, not the full media components
+available through the Student material API.
+Source: TeacherCoreController, TeacherCoreService, TeacherCoreRepository.
+end note
+@enduml

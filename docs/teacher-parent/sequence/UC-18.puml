@@ -1,0 +1,61 @@
+@startuml
+title UC-18 - Teacher review Recommendation
+actor Teacher
+participant "Teacher Analytics UI" as UI
+participant TeacherInsightsController as C
+participant TeacherInsightsService as S
+participant TeacherLearningRepository as A
+participant TeacherInsightsRepository as R
+participant TeacherCoreService as AS
+participant TeacherCoreRepository as AR
+database "PostgreSQL aitutor" as DB
+
+Teacher -> UI: Chon Accept, Modify hoac Reject
+UI -> C: POST /api/v1/teacher/recommendations/{recommendationId}/review
+C -> S: review(session, recommendationId, decision)
+S -> A: activeTeacher(teacherId)
+A -> DB: verify active Teacher
+S -> R: recommendationForUpdate(teacherId, id)
+R -> DB: SELECT recommendation FOR UPDATE
+DB --> R: recommendation row
+R --> S: owner/status/class/student/skill
+alt Teacher owns class and Recommendation is PENDING
+  S -> R: verify ownership and current state
+  R -> DB: SELECT classroom owner
+  DB --> R: authorized
+  alt Reject
+    S -> R: review(id, REJECTED, null)
+    R -> DB: UPDATE recommendation
+    DB --> R: rejected status
+    R --> S: REJECTED
+    S --> C: result
+    C --> UI: REJECTED; no Assignment
+  else Accept or Modify
+    opt Modify
+      S -> R: exerciseChoices(skillId)
+      R -> DB: validate approved Exercise in same Skill
+      DB --> R: eligible choices
+    end
+    S -> AS: createAssignment(PRACTICE, target Student)
+    AS -> AR: verify class, recipient and Exercise
+    AR -> DB: INSERT assignment/items/recipient
+    DB --> AR: assignmentId
+    AR --> AS: created Assignment
+    AS --> S: Assignment
+    S -> R: review(id, ACCEPTED or MODIFIED, assignmentId)
+    R -> DB: UPDATE recommendation state/link
+    DB --> R: updated recommendation
+    R --> S: review result
+    S --> C: decision and assignmentId
+    C --> UI: result
+  end
+else Unauthorized or already handled
+  S --> C: reject access/repeated review
+  C --> UI: error; no new Assignment
+end
+note over C,DB
+Assignment is created only after accepted/modified review.
+Source: TeacherInsightsController/Service, TeacherLearningRepository,
+TeacherInsightsRepository, TeacherCoreService/Repository.
+end note
+@enduml

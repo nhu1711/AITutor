@@ -1,0 +1,66 @@
+@startuml
+title UC-16 - Drill-down Error Evidence den Attempt
+actor Teacher
+participant "Teacher Analytics UI" as UI
+participant TeacherInsightsController as C
+participant TeacherInsightsService as S
+participant TeacherLearningRepository as A
+participant TeacherInsightsRepository as R
+database "PostgreSQL aitutor" as DB
+
+Teacher -> UI: Mo Error Evidence cua lop
+UI -> C: GET /api/v1/teacher/classes/{classroomId}/evidence-groups
+C -> S: evidenceGroups(session, classroomId)
+S -> A: activeTeacher(teacherId)
+A -> DB: verify active/approved Teacher
+DB --> A: access result
+S -> R: ownsClass(teacherId, classroomId)
+R -> DB: SELECT classroom owner
+alt Teacher owns class
+  DB --> R: ownership verified
+  R --> S: authorized
+  S -> R: evidenceGroups(classroomId)
+  R -> DB: group Skill/Error Type and occurrence counts
+  DB --> R: grouped evidence rows
+  loop Each evidence group
+    S -> R: evidenceStudents(classId, skill, error)
+    R -> DB: count students and distinct Attempts
+    DB --> R: student evidence counts
+    R --> S: counts
+  end
+  R --> S: evidence groups
+  S --> C: EvidenceGroup DTOs
+  C --> UI: groups and counts
+  Teacher -> UI: Chon Student, Skill, Error Type
+  UI -> C: GET /api/v1/teacher/classes/{classroomId}/evidence-groups/{skillCode}/{errorCode}/students/{studentId}/occurrences
+  C -> S: evidenceOccurrences(session, classId, skill, error, studentId)
+  S -> A: activeTeacher(teacherId)
+  S -> R: ownsClass and studentInClass
+  R -> DB: verify class ownership and membership
+  alt Student is in owned class
+    DB --> R: authorized
+    S -> R: evidenceOccurrences(classId, studentId, skill, error)
+    R -> DB: join evidence, attempts, exercises and versions
+    DB --> R: Attempt/time/version/context rows
+    R --> S: safe occurrences
+    S --> C: EvidenceOccurrence DTOs
+    C --> UI: evidence details
+  else Student outside scope or Teacher unauthorized
+    DB --> R: deny
+    R --> S: deny
+    S --> C: reject access
+    C --> UI: forbidden/unavailable
+  end
+else Teacher inactive or outside scope
+  DB --> R: ownership denied
+  R --> S: deny
+  S --> C: reject access
+  C --> UI: forbidden/unavailable
+end
+note over UI,DB
+Response omits answer_data, answer_key and grading rule.
+Only recorded evidence and Attempt metadata are shown.
+Source: TeacherInsightsController/Service, TeacherLearningRepository,
+TeacherInsightsRepository.
+end note
+@enduml

@@ -1,0 +1,42 @@
+@startuml
+title UC-21 - Parent view child activities and assigned work
+actor Parent
+participant "Parent UI" as UI
+participant ParentController as C
+participant ParentLinkService as S
+participant ParentRepository as R
+database "PostgreSQL aitutor" as DB
+
+Parent -> UI: Mo muc tien do/hoat dong cua Child
+UI -> C: GET /api/v1/parent/children/{studentId}/progress?from&to
+C -> S: progress(parentSession, studentId, from, to)
+S -> R: activeParent; linked(parentId, studentId)
+R -> DB: verify Parent-Student link
+alt Parent active and Child linked
+  DB --> R: authorized
+  R --> S: authorized
+  S -> S: normalize date range
+  S -> R: activities(studentId, range)
+  R -> DB: SELECT Practice/Assessment activities
+  DB --> R: activity rows
+  R --> S: activity DTOs
+  S -> R: assignments(studentId, range)
+  R -> DB: SELECT assignment/status/due/content count
+  DB --> R: assignment rows
+  R --> S: Assignment DTOs
+  S --> C: Progress DTO with activities and assignments
+  C --> UI: activity and assigned-work summaries (read only)
+else Parent is not authorized
+  DB --> R: no active link or inactive role
+  R --> S: deny
+  S --> C: reject access
+  C --> UI: forbidden/unavailable
+end
+note over UI,DB
+ParentPages currently reads activity and Assignment data from the
+progress response. GET /api/v1/parent/children/{studentId}/activities
+exists, but this page does not call that endpoint and the DB test
+does not call it directly.
+Source: ParentController, ParentLinkService, ParentRepository, ParentPages.
+end note
+@enduml

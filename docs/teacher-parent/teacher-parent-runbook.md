@@ -8,15 +8,15 @@
 
 ## Khởi động backend
 
-Từ `backend`, chọn profile `database` và cấu hình database đích theo [database connection](./database-connection.md):
+Từ `backend`, chọn profile `database` và cấu hình database đích theo [database connection](../general/database-connection.md):
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "database"
-$env:DB_NAME = "ai_tutor_integration_kha_test"
+$env:DB_NAME = "ai_tutor_kha_uc07_uc28_test_20261210"
 mvn spring-boot:run
 ```
 
-Flyway đang có các migration V1–V24. Profile database chỉ áp dụng migration còn thiếu; Hibernate dùng `ddl-auto=validate`. Trước khi chạy trên database đã có dữ liệu, xác nhận `DB_NAME` là database thử nghiệm được chỉ định và kiểm tra `aitutor.flyway_schema_history`. Không sửa migration đã áp dụng, không reset database.
+Repository hiện có migration V1–V25 (V25 bổ sung AI Tutor sessions/config). Database tích hợp cũ ở V24 không phải đích cho lần xác minh này; chỉ dùng database mới riêng sau khi xác nhận đã tạo đúng target. Profile database chỉ áp dụng migration còn thiếu; Hibernate dùng `ddl-auto=validate`. Trước khi chạy trên database đã có dữ liệu, xác nhận `DB_NAME` là database thử nghiệm được chỉ định và kiểm tra `aitutor.flyway_schema_history`. Không sửa migration đã áp dụng, không reset database.
 
 ## Khởi động frontend
 
@@ -47,7 +47,7 @@ npm test -- --run
 npm run build
 ```
 
-Các database integration tests chỉ chạy khi `TEACHER_DB_TEST=true`; `DatabaseConnectionTest` cần `DB_CONNECTION_TEST=true`. Từ thư mục `backend`, nạp các biến kết nối cục bộ vào **process hiện tại** mà không in giá trị, rồi đặt đúng đích test:
+Các database integration tests chỉ chạy khi `TEACHER_DB_TEST=true`; `DatabaseConnectionTest` cần `DB_CONNECTION_TEST=true`. Ví dụ dưới đây giả định có file `backend/.env` cục bộ đã bị Git ignore. Worktree mới không tự nhận file ignored từ checkout khác; nếu thiếu, hãy nạp DB_* từ nguồn bí mật cục bộ vào process hiện tại hoặc cấu hình biến môi trường an toàn, không đưa credential vào Git hay chat. Từ thư mục `backend`, nạp các biến kết nối cục bộ vào **process hiện tại** mà không in giá trị, rồi đặt đúng đích test:
 
 ```powershell
 foreach ($line in Get-Content .env) {
@@ -57,8 +57,8 @@ foreach ($line in Get-Content .env) {
     Set-Item -Path "Env:$key" -Value $value
   }
 }
-$env:DB_NAME = 'ai_tutor_integration_kha_test'
-$env:TEST_DB_NAME = 'ai_tutor_integration_kha_test'
+$env:DB_NAME = 'ai_tutor_kha_uc07_uc28_test_20261210'
+$env:TEST_DB_NAME = 'ai_tutor_kha_uc07_uc28_test_20261210'
 $env:TEST_DB_HOST = $env:DB_HOST
 $env:TEST_DB_PORT = $env:DB_PORT
 $env:TEST_DB_USERNAME = $env:DB_USERNAME
@@ -68,7 +68,7 @@ $env:DB_CONNECTION_TEST = 'true'
 mvn test
 ```
 
-Lệnh trên không hiển thị credential. Chỉ chạy khi đã xác nhận database đích là `ai_tutor_integration_kha_test` hoặc một database test disposable được nhóm chỉ định. Test fixture tạo user duy nhất theo từng test và các database test dùng transaction rollback; chúng cần curriculum seed đã có. Không chạy trên production hoặc database quan trọng. Một số test riêng yêu cầu PostgreSQL disposable và sẽ được báo skipped nếu không cấu hình môi trường đó; skipped không phải là test đã chạy.
+Lệnh trên không hiển thị credential. Chỉ chạy khi đã xác nhận database đích là `ai_tutor_kha_uc07_uc28_test_20261210` hoặc một database test disposable được nhóm chỉ định. Test fixture tạo user duy nhất theo từng test và các database test dùng transaction rollback; chúng cần curriculum seed đã có. Không chạy trên production hoặc database quan trọng. Một số test riêng yêu cầu PostgreSQL disposable và sẽ được báo skipped nếu không cấu hình môi trường đó; skipped không phải là test đã chạy.
 
 ## Hợp đồng Teacher–Student
 

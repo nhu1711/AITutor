@@ -1,0 +1,56 @@
+@startuml
+title UC-19 - Link and unlink Parent-Student
+actor Student
+actor Parent
+participant "Student Parent-link UI" as SUI
+participant "Parent UI" as PUI
+participant ParentController as C
+participant ParentLinkService as S
+participant ParentRepository as R
+database "PostgreSQL aitutor" as DB
+
+Student -> SUI: Tao ma lien ket
+SUI -> C: POST /api/v1/parent/link-code
+C -> S: issueCode(studentSession)
+S -> R: createLinkCode(studentId, SHA-256(code), expiry)
+R -> DB: INSERT code hash and expiry
+DB --> R: saved
+R --> S: saved
+S --> C: raw code and expiry (one-time response)
+C --> SUI: code
+
+Student -> Parent: Share code outside system
+Parent -> PUI: Nhap ma
+PUI -> C: POST /api/v1/parent/links
+C -> C: rate limit and validate format
+C -> S: redeemCode(parentSession, code)
+S -> R: redeemLinkCode(parentId, SHA-256(code))
+R -> DB: atomically redeem unused/unexpired code
+alt Code valid and both accounts active
+  DB --> R: linked child; link row inserted
+  R --> S: Child
+  S --> C: Child DTO
+  C --> PUI: linked child
+else Invalid, expired, used code or inactive role
+  DB --> R: no link
+  R --> S: reject
+  S --> C: reject
+  C --> PUI: generic invalid/expired response
+end
+opt Parent unlink
+  PUI -> C: DELETE /api/v1/parent/children/{studentId}
+  C -> S: unlink(parentSession, studentId)
+  S -> R: unlink(parentId, studentId)
+  R -> DB: DELETE parent_student_links only
+  DB --> R: relationship deleted
+  R --> S: unlinked
+  S --> C: success
+  C --> PUI: 204; access revoked
+end
+note over C,DB
+The code is 43 URL-safe characters, expires in 15 minutes,
+and only its hash is stored. Unlink test does not re-read learning
+history after deletion; source deletes the link row only.
+Source: ParentController, ParentLinkService, ParentRepository.
+end note
+@enduml
