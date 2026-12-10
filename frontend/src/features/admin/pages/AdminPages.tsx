@@ -1,4 +1,13 @@
 import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  BookOpen,
+  Bot,
+  ClipboardCheck,
+  FileText,
+  Layers,
+  Users,
+} from "lucide-react";
 import QRCode from "qrcode";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../../../components/ui/Button";
@@ -255,28 +264,67 @@ export function AdminDashboardPage() {
       </section>
       <section className="admin-overview-grid" aria-label="Các phân hệ quản trị">
         <Link className="admin-overview-card" to="/admin/users">
-          <h2>Tài khoản & Phân quyền</h2>
+          <div className="admin-overview-card-head">
+            <span className="admin-overview-icon" aria-hidden="true">
+              <Users size={19} />
+            </span>
+            <h2>Tài khoản & Phân quyền</h2>
+          </div>
           <p>Duyệt giáo viên chờ phê duyệt, phân vai trò và khóa/mở khóa tài khoản.</p>
         </Link>
         <Link className="admin-overview-card" to="/admin/curriculum">
-          <h2>Chương trình học</h2>
+          <div className="admin-overview-card-head">
+            <span className="admin-overview-icon" aria-hidden="true">
+              <BookOpen size={19} />
+            </span>
+            <h2>Chương trình học</h2>
+          </div>
           <p>Quản lý Môn học, Chủ đề, Chuẩn đầu ra, Kỹ năng (tiên quyết) và Bài học.</p>
         </Link>
         <Link className="admin-overview-card" to="/admin/materials">
-          <h2>Quản lý học liệu</h2>
+          <div className="admin-overview-card-head">
+            <span className="admin-overview-icon" aria-hidden="true">
+              <FileText size={19} />
+            </span>
+            <h2>Quản lý học liệu</h2>
+          </div>
           <p>Soạn học liệu đa thành phần, gắn bài học/kỹ năng và phê duyệt phát hành.</p>
         </Link>
         <Link className="admin-overview-card" to="/admin/exercises">
-          <h2>Ngân hàng bài tập</h2>
+          <div className="admin-overview-card-head">
+            <span className="admin-overview-icon" aria-hidden="true">
+              <Layers size={19} />
+            </span>
+            <h2>Ngân hàng bài tập</h2>
+          </div>
           <p>Soạn bản nháp, xem lịch sử phiên bản, kiểm định đề/đáp án và nhân bản an toàn.</p>
         </Link>
         <Link className="admin-overview-card" to="/admin/errors">
-          <h2>Danh mục lỗi & Ánh xạ kỹ năng</h2>
+          <div className="admin-overview-card-head">
+            <span className="admin-overview-icon" aria-hidden="true">
+              <AlertTriangle size={19} />
+            </span>
+            <h2>Danh mục lỗi & Ánh xạ kỹ năng</h2>
+          </div>
           <p>Quản lý danh mục lỗi quan sát được và ánh xạ với từng kỹ năng chương trình.</p>
         </Link>
         <Link className="admin-overview-card" to="/admin/assessment-sets">
-          <h2>Quản lý bộ đề đánh giá</h2>
+          <div className="admin-overview-card-head">
+            <span className="admin-overview-icon" aria-hidden="true">
+              <ClipboardCheck size={19} />
+            </span>
+            <h2>Quản lý bộ đề đánh giá</h2>
+          </div>
           <p>Xem câu hỏi, nhân bản nháp, sắp xếp thứ tự, công bố và chọn bộ đề đang áp dụng.</p>
+        </Link>
+        <Link className="admin-overview-card" to="/admin/ai-tutor-config">
+          <div className="admin-overview-card-head">
+            <span className="admin-overview-icon" aria-hidden="true">
+              <Bot size={19} />
+            </span>
+            <h2>Cấu hình AI Tutor</h2>
+          </div>
+          <p>Bật/tắt AI Tutor, giới hạn phạm vi kỹ năng, mức gợi ý, guardrail và tắt khẩn cấp.</p>
         </Link>
       </section>
       <section className="admin-panel">
