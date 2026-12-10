@@ -1,9 +1,19 @@
-import { useEffect, useState } from "react";
-import { Bot, Send, Sparkles, Volume2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bot, Mic, MicOff, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
-import type { AiTutorMessage, AiTutorRequestType, AiTutorState } from "../../../types/aiTutor";
+import type {
+  AiTutorMessage,
+  AiTutorRequestType,
+  AiTutorState,
+  AiVisualAid,
+} from "../../../types/aiTutor";
 import { aiTutorApi } from "../api/aiTutorApi";
+import {
+  isVietnameseSpeechSupported,
+  startVietnameseFreeSpeech,
+} from "../recognition/speechRecognition";
 import { speakVietnamese } from "../recognition/vietnameseTts";
+import { AiVisualAidCard } from "./AiVisualAidCard";
 import "./aiTutorPanel.css";
 
 type AiTutorPanelProps = {
@@ -21,6 +31,7 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<AiTutorState | null>(null);
   const [messages, setMessages] = useState<AiTutorMessage[]>([]);
+  const [visualAids, setVisualAids] = useState<Record<number, AiVisualAid>>({});
   const [quickReplies, setQuickReplies] = useState<string[]>([
     "Gợi ý cho em",
     "Em chưa hiểu đề",
@@ -31,14 +42,35 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [statusNotice, setStatusNotice] = useState("");
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [listening, setListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const stopSpeechRef = useRef<(() => void) | null>(null);
+  const speechSupported = isVietnameseSpeechSupported();
 
   useEffect(() => {
     setState(null);
     setMessages([]);
+    setVisualAids({});
     setDraft("");
     setError("");
     setStatusNotice("");
+    setVoiceNotice("");
+    stopSpeechRef.current?.();
+    stopSpeechRef.current = null;
   }, [runId]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeechRef.current?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+  }, [open, messages, sending]);
 
   useEffect(() => {
     if (!open || !runId) return;
@@ -74,7 +106,9 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
     setError("");
     setStatusNotice("");
 
-    if (cleanText) {
+    const bubbleText =
+      cleanText || (requestType === "HINT_REQUEST" ? "Gợi ý cho em" : "");
+    if (bubbleText) {
       setMessages((prev) => [
         ...prev,
         {
@@ -84,12 +118,12 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
           requestType,
           responseType: null,
           supportLevel: null,
-          message: cleanText,
+          message: bubbleText,
           outcome: "STUDENT_INPUT",
           createdAt: new Date().toISOString(),
         },
       ]);
-      setDraft("");
+      if (cleanText) setDraft("");
     }
 
     try {
@@ -100,6 +134,13 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
       if (response.interaction) {
         const added = response.interaction;
         setMessages((prev) => [...prev, added]);
+        if (response.visualAid) {
+          const aid = response.visualAid;
+          setVisualAids((prev) => ({ ...prev, [added.id]: aid }));
+        }
+        if (autoSpeak && added.role === "AI_TUTOR") {
+          speakVietnamese(added.message);
+        }
       } else {
         setStatusNotice(response.message);
       }
@@ -124,9 +165,28 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
     }
   }
 
+  const turnLimitReached = Boolean(state && state.usedTurns >= state.maxTurns);
+
+  function toggleVoiceInput() {
+    if (listening) {
+      stopSpeechRef.current?.();
+      stopSpeechRef.current = null;
+      return;
+    }
+    setVoiceNotice("");
+    stopSpeechRef.current = startVietnameseFreeSpeech({
+      onTranscript: (text) => {
+        setDraft(text);
+        setVoiceNotice("");
+      },
+      onListeningChange: (active) => setListening(active),
+      onError: (msg) => setVoiceNotice(msg),
+    });
+  }
+
   function handleFormSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!draft.trim()) return;
+    if (!draft.trim() || turnLimitReached) return;
     void sendRequest("STUDENT_REPLY", draft);
   }
 
@@ -161,14 +221,31 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
                 </small>
               </div>
             </div>
-            <button
-              type="button"
-              className="ai-tutor-close"
-              aria-label="Đóng AI Tutor"
-              onClick={() => setOpen(false)}
-            >
-              <X aria-hidden="true" size={20} />
-            </button>
+            <div className="ai-tutor-header-actions">
+              <button
+                type="button"
+                className={`ai-tutor-voice-toggle ${autoSpeak ? "is-on" : ""}`}
+                aria-pressed={autoSpeak}
+                aria-label={autoSpeak ? "Tắt tự động đọc gợi ý" : "Bật tự động đọc gợi ý"}
+                title={autoSpeak ? "Đang bật tự động đọc" : "Đang tắt tự động đọc"}
+                onClick={() => setAutoSpeak((prev) => !prev)}
+              >
+                {autoSpeak ? (
+                  <Volume2 aria-hidden="true" size={16} />
+                ) : (
+                  <VolumeX aria-hidden="true" size={16} />
+                )}
+                <span>{autoSpeak ? "Tự đọc" : "Tắt đọc"}</span>
+              </button>
+              <button
+                type="button"
+                className="ai-tutor-close"
+                aria-label="Đóng AI Tutor"
+                onClick={() => setOpen(false)}
+              >
+                <X aria-hidden="true" size={20} />
+              </button>
+            </div>
           </header>
 
           {loading ? (
@@ -239,6 +316,9 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
                       className={`ai-tutor-bubble ai-tutor-bubble--${msg.role.toLowerCase()}`}
                     >
                       <p>{msg.message}</p>
+                      {msg.role === "AI_TUTOR" && visualAids[msg.id] ? (
+                        <AiVisualAidCard aid={visualAids[msg.id]} />
+                      ) : null}
                       {msg.role === "AI_TUTOR" ? (
                         <div className="ai-tutor-bubble-meta">
                           {msg.outcome === "APPROVED_HINT_FALLBACK" ? (
@@ -263,60 +343,99 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
                     AI Tutor đang suy nghĩ gợi ý cho em…
                   </p>
                 ) : null}
+                <div ref={messagesEndRef} />
               </div>
 
-              <div className="ai-tutor-quick-bar">
-                <button
-                  type="button"
-                  className="ai-tutor-chip-btn ai-tutor-chip-btn--primary"
-                  disabled={sending}
-                  onClick={() => void sendRequest("HINT_REQUEST")}
-                >
-                  Gợi ý cho em
-                </button>
-                {quickReplies
-                  .filter((label) => label !== "Gợi ý cho em")
-                  .map((label) => (
+              {turnLimitReached ? (
+                <div className="ai-tutor-notice" role="status">
+                  <p>Em đã dùng hết lượt hỏi cho câu này. Em hãy tiếp tục làm bài nhé!</p>
+                  <Button className="secondary" type="button" onClick={() => setOpen(false)}>
+                    Em tiếp tục làm bài
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="ai-tutor-quick-bar">
                     <button
-                      key={label}
                       type="button"
-                      className="ai-tutor-chip-btn"
+                      className="ai-tutor-chip-btn ai-tutor-chip-btn--primary"
                       disabled={sending}
-                      onClick={() => {
-                        if (label === "Em làm bài tiếp nhé") {
-                          setOpen(false);
-                          return;
-                        }
-                        if (label.toLowerCase().includes("gợi ý thêm") || label.toLowerCase().includes("từng bước")) {
-                          void sendRequest("NEXT_STEP", label);
-                        } else {
-                          void sendRequest("STUDENT_REPLY", label);
-                        }
-                      }}
+                      onClick={() => void sendRequest("HINT_REQUEST")}
                     >
-                      {label}
+                      Gợi ý cho em
                     </button>
-                  ))}
-              </div>
+                    {quickReplies
+                      .filter((label) => label !== "Gợi ý cho em")
+                      .map((label) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className="ai-tutor-chip-btn"
+                          disabled={sending}
+                          onClick={() => {
+                            if (label === "Em làm bài tiếp nhé" || label === "Em bấm Kiểm tra ngay") {
+                              setOpen(false);
+                              return;
+                            }
+                            if (label.toLowerCase().includes("gợi ý thêm") || label.toLowerCase().includes("từng bước")) {
+                              void sendRequest("NEXT_STEP", label);
+                            } else {
+                              void sendRequest("STUDENT_REPLY", label);
+                            }
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                  </div>
 
-              <form className="ai-tutor-form" onSubmit={handleFormSubmit}>
-                <label className="sr-only" htmlFor="ai-tutor-input">
-                  Nhập câu hỏi cho AI Tutor
-                </label>
-                <input
-                  id="ai-tutor-input"
-                  className="ai-tutor-input"
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  placeholder="Em muốn hỏi điều gì về bài này?"
-                  maxLength={300}
-                  disabled={sending}
-                />
-                <Button type="submit" disabled={sending || !draft.trim()} aria-label="Gửi câu hỏi">
-                  <Send aria-hidden="true" size={18} />
-                  <span>Gửi</span>
-                </Button>
-              </form>
+                  {voiceNotice ? (
+                    <p className="ai-tutor-voice-notice" role="status">
+                      {voiceNotice}
+                    </p>
+                  ) : null}
+
+                  <form className="ai-tutor-form" onSubmit={handleFormSubmit}>
+                    <label className="sr-only" htmlFor="ai-tutor-input">
+                      Nhập câu hỏi cho AI Tutor
+                    </label>
+                    {speechSupported ? (
+                      <button
+                        type="button"
+                        className={`ai-tutor-mic-btn ${listening ? "is-listening" : ""}`}
+                        onClick={toggleVoiceInput}
+                        disabled={sending}
+                        aria-label={listening ? "Dừng nói" : "Nói câu hỏi bằng giọng nói"}
+                        aria-pressed={listening}
+                        title={listening ? "Đang nghe em nói..." : "Bấm để nói câu hỏi"}
+                      >
+                        {listening ? (
+                          <MicOff aria-hidden="true" size={18} />
+                        ) : (
+                          <Mic aria-hidden="true" size={18} />
+                        )}
+                      </button>
+                    ) : null}
+                    <input
+                      id="ai-tutor-input"
+                      className="ai-tutor-input"
+                      value={draft}
+                      onChange={(event) => setDraft(event.target.value)}
+                      placeholder={
+                        listening
+                          ? "Đang nghe em nói…"
+                          : "Em muốn hỏi điều gì về bài này?"
+                      }
+                      maxLength={300}
+                      disabled={sending}
+                    />
+                    <Button type="submit" disabled={sending || !draft.trim()} aria-label="Gửi câu hỏi">
+                      <Send aria-hidden="true" size={18} />
+                      <span>Gửi</span>
+                    </Button>
+                  </form>
+                </>
+              )}
             </>
           ) : null}
         </div>

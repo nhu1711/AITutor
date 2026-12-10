@@ -118,3 +118,85 @@ export function startVietnameseNumberRecognition(
     onUpdate({ status: "IDLE", provider });
   };
 }
+
+export function isVietnameseSpeechSupported(): boolean {
+  if (typeof window === "undefined") return false;
+  const browser = window as typeof window & {
+    SpeechRecognition?: RecognitionConstructor;
+    webkitSpeechRecognition?: RecognitionConstructor;
+  };
+  return Boolean(browser.SpeechRecognition ?? browser.webkitSpeechRecognition);
+}
+
+/** Free-form Vietnamese speech recognition for AI Tutor voice questions. */
+export function startVietnameseFreeSpeech(callbacks: {
+  onTranscript: (text: string) => void;
+  onListeningChange: (listening: boolean) => void;
+  onError?: (message: string) => void;
+}): () => void {
+  if (typeof window === "undefined") {
+    callbacks.onError?.("Trình duyệt chưa hỗ trợ thu âm giọng nói.");
+    return () => undefined;
+  }
+  const browser = window as typeof window & {
+    SpeechRecognition?: RecognitionConstructor;
+    webkitSpeechRecognition?: RecognitionConstructor;
+  };
+  const Constructor =
+    browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+  if (!Constructor) {
+    callbacks.onError?.("Trình duyệt chưa hỗ trợ thu âm giọng nói.");
+    return () => undefined;
+  }
+
+  const recognition = new Constructor();
+  recognition.lang = "vi-VN";
+  recognition.interimResults = false;
+  let closed = false;
+
+  recognition.onstart = () => {
+    if (!closed) callbacks.onListeningChange(true);
+  };
+  recognition.onresult = (event) => {
+    if (closed) return;
+    const transcript = event.results[0]?.[0]?.transcript?.trim() ?? "";
+    if (transcript) {
+      callbacks.onTranscript(transcript);
+    } else {
+      callbacks.onError?.("Mình chưa nghe rõ, em thử nói lại nhé.");
+    }
+  };
+  recognition.onerror = ({ error }) => {
+    if (closed) return;
+    callbacks.onListeningChange(false);
+    if (error === "not-allowed" || error === "service-not-allowed") {
+      callbacks.onError?.("Em hãy cho phép trình duyệt dùng micro nhé.");
+    } else if (error !== "aborted") {
+      callbacks.onError?.("Chưa nghe rõ giọng nói. Em thử nói lại hoặc gõ câu hỏi nhé.");
+    }
+  };
+  recognition.onend = () => {
+    if (!closed) callbacks.onListeningChange(false);
+  };
+
+  try {
+    recognition.start();
+  } catch {
+    callbacks.onListeningChange(false);
+    callbacks.onError?.("Không mở được micro lúc này.");
+  }
+
+  return () => {
+    closed = true;
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    recognition.onstart = null;
+    try {
+      recognition.abort();
+    } catch {
+      // ignore
+    }
+    callbacks.onListeningChange(false);
+  };
+}
