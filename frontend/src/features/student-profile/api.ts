@@ -99,11 +99,18 @@ export type HistoryItem = {
   snapshotAvailable: boolean;
 };
 
+export type StudentClassroom = {
+  classroomName: string;
+  teacherName: string | null;
+};
+
 export type StudentAccount = {
   username: string;
   fullName: string | null;
   gradeName: string | null;
   classroom: string | null;
+  teacherName?: string | null;
+  classrooms?: StudentClassroom[];
 };
 
 export const studentProfileApi = {

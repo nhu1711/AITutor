@@ -41,8 +41,15 @@ public class StudentProfileService {
       Integer attemptCount,
       Integer correctAttemptCount) {}
 
+  public record ClassroomTeacher(String classroomName, String teacherName) {}
+
   public record Account(
-      String username, String fullName, String gradeName, String classroom) {}
+      String username,
+      String fullName,
+      String gradeName,
+      String classroom,
+      String teacherName,
+      List<ClassroomTeacher> classrooms) {}
 
   public record Page<T>(List<T> items, boolean hasMore) {}
 
@@ -148,11 +155,23 @@ public class StudentProfileService {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     var row = rows.get(0);
+    var classroomRows = repo.accountClassrooms(student);
+    List<ClassroomTeacher> classrooms = classroomRows.stream()
+        .map(c -> new ClassroomTeacher(str(c.get("classroom_name")), str(c.get("teacher_name"))))
+        .toList();
+    String teacherName = classrooms.stream()
+        .map(ClassroomTeacher::teacherName)
+        .filter(name -> name != null && !name.isBlank())
+        .distinct()
+        .reduce((a, b) -> a + ", " + b)
+        .orElse(null);
     return new Account(
         str(row.get("username")),
         str(row.get("full_name")),
         str(row.get("grade_name")),
-        str(row.get("classroom")));
+        str(row.get("classroom")),
+        teacherName,
+        classrooms);
   }
 
   public Page<Activity> history(long student, String type, int page) {

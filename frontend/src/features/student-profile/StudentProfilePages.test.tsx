@@ -230,6 +230,26 @@ it("redirects /student/profile to personal information and displays real account
   );
 });
 
+it("pairs each classroom with its teacher when student joins multiple classrooms", async () => {
+  vi.mocked(studentProfileApi.account).mockResolvedValueOnce({
+    username: "student1",
+    fullName: "Bé Minh",
+    gradeName: "Lớp 1",
+    classroom: "Hoa Mai, Hoa Sen",
+    teacherName: "Cô Nguyễn Thị Lan, Thầy Trần Văn Minh",
+    classrooms: [
+      { classroomName: "Hoa Mai", teacherName: "Cô Nguyễn Thị Lan" },
+      { classroomName: "Hoa Sen", teacherName: "Thầy Trần Văn Minh" },
+    ],
+  });
+  view("/student/profile/info");
+  expect(await screen.findByText("2 lớp")).toBeInTheDocument();
+  expect(screen.getByText("Hoa Mai")).toBeInTheDocument();
+  expect(screen.getByText("Cô Nguyễn Thị Lan")).toBeInTheDocument();
+  expect(screen.getByText("Hoa Sen")).toBeInTheDocument();
+  expect(screen.getByText("Thầy Trần Văn Minh")).toBeInTheDocument();
+});
+
 it("shows curriculum context and completed assessment summary without revealing answers", async () => {
   view("/student/profile/results");
   expect(

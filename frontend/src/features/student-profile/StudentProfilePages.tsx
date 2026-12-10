@@ -516,27 +516,80 @@ export function StudentPersonalInfoPage() {
               <span className="profile-badge is-role">Tài khoản học sinh</span>
             </div>
           </div>
-          <dl className="profile-info-grid">
-            <div className="profile-info-item">
-              <dt>
-                <GraduationCap aria-hidden="true" size={18} />
-                Lớp
-              </dt>
-              <dd>
-                Lớp:{" "}
-                {query.data?.classroom ||
-                  query.data?.gradeName ||
-                  "Chưa có thông tin"}
-              </dd>
-            </div>
-            <div className="profile-info-item">
-              <dt>
-                <UserRound aria-hidden="true" size={18} />
-                Giáo viên
-              </dt>
-              <dd>Giáo viên: Chưa có thông tin</dd>
-            </div>
-          </dl>
+          {(() => {
+            const classrooms = query.data?.classrooms ?? [];
+            if (classrooms.length > 1) {
+              return (
+                <section
+                  className="profile-classroom-section"
+                  aria-label="Danh sách lớp học và giáo viên"
+                >
+                  <div className="profile-classroom-header">
+                    <h3>
+                      <GraduationCap aria-hidden="true" size={18} />
+                      Lớp học &amp; Giáo viên
+                    </h3>
+                    <span className="profile-badge is-role">
+                      {classrooms.length} lớp
+                    </span>
+                  </div>
+                  <ul className="profile-classroom-list">
+                    {classrooms.map((item, idx) => (
+                      <li
+                        key={`${item.classroomName}-${idx}`}
+                        className="profile-classroom-row"
+                      >
+                        <div className="profile-classroom-cell">
+                          <span className="profile-classroom-label">
+                            <GraduationCap aria-hidden="true" size={15} />
+                            Lớp
+                          </span>
+                          <strong>{item.classroomName}</strong>
+                        </div>
+                        <div className="profile-classroom-cell">
+                          <span className="profile-classroom-label">
+                            <UserRound aria-hidden="true" size={15} />
+                            Giáo viên
+                          </span>
+                          <strong>
+                            {item.teacherName || "Chưa có thông tin"}
+                          </strong>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            }
+            const single = classrooms[0];
+            const classroomText =
+              single?.classroomName ||
+              query.data?.classroom ||
+              query.data?.gradeName ||
+              "Chưa có thông tin";
+            const teacherText =
+              single?.teacherName ||
+              query.data?.teacherName ||
+              "Chưa có thông tin";
+            return (
+              <dl className="profile-info-grid">
+                <div className="profile-info-item">
+                  <dt>
+                    <GraduationCap aria-hidden="true" size={18} />
+                    Lớp
+                  </dt>
+                  <dd>Lớp: {classroomText}</dd>
+                </div>
+                <div className="profile-info-item">
+                  <dt>
+                    <UserRound aria-hidden="true" size={18} />
+                    Giáo viên
+                  </dt>
+                  <dd>Giáo viên: {teacherText}</dd>
+                </div>
+              </dl>
+            );
+          })()}
         </>
       )}
     </article>

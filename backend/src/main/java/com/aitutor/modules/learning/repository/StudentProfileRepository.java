@@ -35,6 +35,20 @@ public class StudentProfileRepository {
         student);
   }
 
+  public List<Map<String, Object>> accountClassrooms(long student) {
+    return db.queryForList(
+        """
+        select c.name as classroom_name,
+               coalesce(nullif(trim(t.full_name), ''), t.username) as teacher_name
+          from aitutor.classroom_students cs
+          join aitutor.classrooms c on c.id = cs.classroom_id
+          left join aitutor.users t on t.id = c.teacher_id
+         where cs.student_id = ?
+         order by c.name, c.id
+        """,
+        student);
+  }
+
   public List<Map<String, Object>> history(
       long student,
       String type,
