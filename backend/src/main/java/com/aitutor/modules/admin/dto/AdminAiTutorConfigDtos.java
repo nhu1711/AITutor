@@ -68,4 +68,18 @@ public final class AdminAiTutorConfigDtos {
 
   public record RestoreDefaultsRequest(
       @NotNull @Min(1) Integer expectedVersion, @Size(max = 500) String reason) {}
+
+  public record AiTutorSkillMetricItem(
+      String skillCode, String skillName, long sessionCount, long interactionCount) {}
+
+  public record AiTutorMetricsResponse(
+      long totalSessions,
+      long totalResponses,
+      long aiGeneratedCount,
+      long fallbackCount,
+      long safetyBlockedCount,
+      long outOfScopeCount,
+      long unavailableCount,
+      int avgLatencyMs,
+      List<AiTutorSkillMetricItem> topSkills) {}
 }

@@ -118,6 +118,33 @@ public class AdminAiTutorConfigRepository {
             + "where review_status<>'DEPRECATED' order by code");
   }
 
+  public Map<String, Object> findMetricsSummary() {
+    return db.queryForMap(
+        "select (select count(*) from aitutor.ai_tutor_sessions) total_sessions,"
+            + "count(*) filter (where role<>'STUDENT') total_responses,"
+            + "count(*) filter (where outcome='AI_HINT_GENERATED') ai_generated_count,"
+            + "count(*) filter (where outcome='APPROVED_HINT_FALLBACK') fallback_count,"
+            + "count(*) filter (where outcome='SAFETY_BLOCKED') safety_blocked_count,"
+            + "count(*) filter (where outcome='OUT_OF_SCOPE') out_of_scope_count,"
+            + "count(*) filter (where outcome='AI_UNAVAILABLE') unavailable_count,"
+            + "coalesce(round(avg(latency_ms) filter (where outcome='AI_HINT_GENERATED' and latency_ms is not null)), 0) avg_latency_ms "
+            + "from aitutor.ai_tutor_interactions");
+  }
+
+  public List<Map<String, Object>> findTopSkillMetrics(int limit) {
+    return db.queryForList(
+        "select s.code skill_code,s.name skill_name,"
+            + "count(distinct sess.id) session_count,"
+            + "count(i.id) filter (where i.role<>'STUDENT') interaction_count "
+            + "from aitutor.ai_tutor_sessions sess "
+            + "join aitutor.skills s on s.id=sess.skill_id "
+            + "left join aitutor.ai_tutor_interactions i on i.session_id=sess.id "
+            + "group by s.id,s.code,s.name "
+            + "order by session_count desc,interaction_count desc,s.code "
+            + "limit ?",
+        limit);
+  }
+
   public List<Long> findGradeOneIds() {
     return db.queryForList("select id from aitutor.grades where grade_number=1", Long.class);
   }

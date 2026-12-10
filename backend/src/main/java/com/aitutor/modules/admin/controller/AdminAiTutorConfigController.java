@@ -2,6 +2,7 @@ package com.aitutor.modules.admin.controller;
 
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorConfigCurrentResponse;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorConfigVersionItem;
+import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorMetricsResponse;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.EmergencyDisableRequest;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.RestoreDefaultsRequest;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.UpdateAiTutorConfigRequest;
@@ -36,6 +37,11 @@ public class AdminAiTutorConfigController {
   @GetMapping("/history")
   public List<AiTutorConfigVersionItem> history(HttpSession session) {
     return service.listHistory(session);
+  }
+
+  @GetMapping("/metrics")
+  public AiTutorMetricsResponse metrics(HttpSession session) {
+    return service.getMetrics(session);
   }
 
   @GetMapping("/versions/{versionNumber}")

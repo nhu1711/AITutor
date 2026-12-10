@@ -4,6 +4,8 @@ import type {
   adminAiTutorConfigVersionSchema,
   adminAiTutorGradeOptionSchema,
   adminAiTutorGuardrailSchema,
+  adminAiTutorMetricsSchema,
+  adminAiTutorSkillMetricSchema,
   adminAiTutorSkillOptionSchema,
   adminAiTutorTopicOptionSchema,
   adminCurriculumOverviewSchema,
@@ -111,3 +113,5 @@ export type AdminAiTutorTopicOption = Infer<typeof adminAiTutorTopicOptionSchema
 export type AdminAiTutorSkillOption = Infer<typeof adminAiTutorSkillOptionSchema>;
 export type AdminAiTutorGuardrail = Infer<typeof adminAiTutorGuardrailSchema>;
 export type AdminAiTutorConfigCurrent = Infer<typeof adminAiTutorConfigCurrentSchema>;
+export type AdminAiTutorSkillMetric = Infer<typeof adminAiTutorSkillMetricSchema>;
+export type AdminAiTutorMetrics = Infer<typeof adminAiTutorMetricsSchema>;

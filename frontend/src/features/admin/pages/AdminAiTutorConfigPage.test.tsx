@@ -17,6 +17,7 @@ vi.mock("../api/adminAiTutorConfigApi", () => ({
   adminAiTutorConfigApi: {
     current: vi.fn(),
     history: vi.fn(),
+    metrics: vi.fn(),
     update: vi.fn(),
     restoreDefaults: vi.fn(),
     emergencyDisable: vi.fn(),
@@ -80,6 +81,24 @@ describe("AdminAiTutorConfigPage (UC-28)", () => {
       ],
     });
     vi.mocked(adminAiTutorConfigApi.history).mockResolvedValue([baseVersion]);
+    vi.mocked(adminAiTutorConfigApi.metrics).mockResolvedValue({
+      totalSessions: 4,
+      totalResponses: 10,
+      aiGeneratedCount: 8,
+      fallbackCount: 1,
+      safetyBlockedCount: 1,
+      outOfScopeCount: 0,
+      unavailableCount: 0,
+      avgLatencyMs: 1450,
+      topSkills: [
+        {
+          skillCode: "NUM-01",
+          skillName: "Đếm đối tượng trong phạm vi 10",
+          sessionCount: 4,
+          interactionCount: 10,
+        },
+      ],
+    });
     vi.mocked(adminAiTutorConfigApi.update).mockResolvedValue({
       ...baseVersion,
       id: 11,

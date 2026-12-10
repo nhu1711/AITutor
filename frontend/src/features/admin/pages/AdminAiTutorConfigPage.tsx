@@ -51,6 +51,11 @@ export function AdminAiTutorConfigPage() {
     queryFn: () => adminAiTutorConfigApi.history(),
   });
 
+  const metricsQuery = useQuery({
+    queryKey: ["admin", "ai-tutor-config", "metrics"],
+    queryFn: () => adminAiTutorConfigApi.metrics(),
+  });
+
   const activeConfig = currentQuery.data?.activeConfig;
 
   useEffect(() => {
@@ -190,6 +195,84 @@ export function AdminAiTutorConfigPage() {
               <strong>{activeConfig.allowedSkillCodes.length} kỹ năng</strong>
               <span>Phạm vi được bật</span>
             </div>
+          </section>
+
+          {/* Monitoring & Safety Metrics */}
+          <section className="admin-panel" aria-label="Giám sát chất lượng và an toàn AI Tutor">
+            <h2>Giám sát chất lượng &amp; an toàn AI Tutor</h2>
+            {metricsQuery.isLoading ? (
+              <p className="admin-muted">Đang tải số liệu giám sát…</p>
+            ) : metricsQuery.isError ? (
+              <p className="admin-notice admin-notice--error" role="alert">
+                Chưa tải được số liệu giám sát AI Tutor ({errorMessage(metricsQuery.error)}).
+              </p>
+            ) : metricsQuery.data ? (
+              <>
+                <div className="admin-kpi-grid">
+                  <div className="admin-kpi">
+                    <strong>{metricsQuery.data.totalSessions}</strong>
+                    <span>Tổng phiên AI</span>
+                  </div>
+                  <div className="admin-kpi">
+                    <strong>{metricsQuery.data.aiGeneratedCount}</strong>
+                    <span>Phản hồi AI hợp lệ</span>
+                  </div>
+                  <div className="admin-kpi">
+                    <strong>
+                      {metricsQuery.data.fallbackCount}
+                      {metricsQuery.data.totalResponses > 0
+                        ? ` (${Math.round(
+                            (metricsQuery.data.fallbackCount / metricsQuery.data.totalResponses) *
+                              100,
+                          )}%)`
+                        : ""}
+                    </strong>
+                    <span>Fallback gợi ý duyệt</span>
+                  </div>
+                  <div className="admin-kpi">
+                    <strong>
+                      {metricsQuery.data.safetyBlockedCount + metricsQuery.data.outOfScopeCount}
+                    </strong>
+                    <span>An toàn chặn / Ngoài phạm vi</span>
+                  </div>
+                  <div className="admin-kpi">
+                    <strong>{metricsQuery.data.avgLatencyMs} ms</strong>
+                    <span>Độ trễ trung bình</span>
+                  </div>
+                </div>
+
+                {metricsQuery.data.topSkills.length > 0 ? (
+                  <div className="admin-table-wrap" style={{ marginTop: "14px" }}>
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Mã kỹ năng</th>
+                          <th>Tên kỹ năng</th>
+                          <th>Số phiên AI</th>
+                          <th>Số lượt phản hồi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {metricsQuery.data.topSkills.map((item) => (
+                          <tr key={item.skillCode}>
+                            <td>
+                              <span className="admin-pill admin-pill--code">{item.skillCode}</span>
+                            </td>
+                            <td>{item.skillName}</td>
+                            <td>{item.sessionCount}</td>
+                            <td>{item.interactionCount}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p style={{ marginTop: "10px", color: "#64748b", fontSize: "0.88rem" }}>
+                    Chưa có phiên tương tác AI Tutor nào được ghi nhận.
+                  </p>
+                )}
+              </>
+            ) : null}
           </section>
 
           <div className="admin-workspace-grid">

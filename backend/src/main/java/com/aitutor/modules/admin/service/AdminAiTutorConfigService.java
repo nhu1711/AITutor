@@ -2,6 +2,8 @@ package com.aitutor.modules.admin.service;
 
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorConfigCurrentResponse;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorConfigVersionItem;
+import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorMetricsResponse;
+import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorSkillMetricItem;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.EmergencyDisableRequest;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.GradeOption;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.MandatoryGuardrail;
@@ -158,6 +160,32 @@ public class AdminAiTutorConfigService {
     var row = repo.findVersionByNumber(versionNumber);
     if (row == null) throw new IllegalArgumentException("Không tìm thấy phiên bản cấu hình.");
     return toItem(row, Boolean.TRUE.equals(row.get("is_active")));
+  }
+
+  @Transactional(readOnly = true)
+  public AiTutorMetricsResponse getMetrics(HttpSession session) {
+    requireAdmin(session);
+    var summary = repo.findMetricsSummary();
+    var topSkills =
+        repo.findTopSkillMetrics(8).stream()
+            .map(
+                row ->
+                    new AiTutorSkillMetricItem(
+                        String.valueOf(row.get("skill_code")),
+                        String.valueOf(row.get("skill_name")),
+                        longVal(row.get("session_count")),
+                        longVal(row.get("interaction_count"))))
+            .toList();
+    return new AiTutorMetricsResponse(
+        longVal(summary.get("total_sessions")),
+        longVal(summary.get("total_responses")),
+        longVal(summary.get("ai_generated_count")),
+        longVal(summary.get("fallback_count")),
+        longVal(summary.get("safety_blocked_count")),
+        longVal(summary.get("out_of_scope_count")),
+        longVal(summary.get("unavailable_count")),
+        intVal(summary.get("avg_latency_ms")),
+        topSkills);
   }
 
   @Transactional

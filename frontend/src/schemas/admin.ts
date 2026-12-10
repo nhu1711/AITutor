@@ -426,3 +426,22 @@ export const adminAiTutorConfigCurrentSchema = z.object({
   supportedStrategies: z.array(z.string()),
   mandatoryGuardrails: z.array(adminAiTutorGuardrailSchema),
 });
+
+export const adminAiTutorSkillMetricSchema = z.object({
+  skillCode: z.string(),
+  skillName: z.string(),
+  sessionCount: z.number().int().nonnegative(),
+  interactionCount: z.number().int().nonnegative(),
+});
+
+export const adminAiTutorMetricsSchema = z.object({
+  totalSessions: z.number().int().nonnegative(),
+  totalResponses: z.number().int().nonnegative(),
+  aiGeneratedCount: z.number().int().nonnegative(),
+  fallbackCount: z.number().int().nonnegative(),
+  safetyBlockedCount: z.number().int().nonnegative(),
+  outOfScopeCount: z.number().int().nonnegative(),
+  unavailableCount: z.number().int().nonnegative(),
+  avgLatencyMs: z.number().int().nonnegative(),
+  topSkills: z.array(adminAiTutorSkillMetricSchema),
+});

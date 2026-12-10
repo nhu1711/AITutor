@@ -2,10 +2,12 @@ import { z } from "zod";
 import {
   adminAiTutorConfigCurrentSchema,
   adminAiTutorConfigVersionSchema,
+  adminAiTutorMetricsSchema,
 } from "../../../schemas/admin";
 import type {
   AdminAiTutorConfigCurrent,
   AdminAiTutorConfigVersion,
+  AdminAiTutorMetrics,
 } from "../../../types/admin";
 import { adminRequest } from "./adminAuthApi";
 
@@ -18,6 +20,11 @@ export const adminAiTutorConfigApi = {
   async history(): Promise<AdminAiTutorConfigVersion[]> {
     const raw = await adminRequest<unknown>("/admin/ai-tutor-config/history");
     return z.array(adminAiTutorConfigVersionSchema).parse(raw);
+  },
+
+  async metrics(): Promise<AdminAiTutorMetrics> {
+    const raw = await adminRequest<unknown>("/admin/ai-tutor-config/metrics");
+    return adminAiTutorMetricsSchema.parse(raw);
   },
 
   async update(body: {
