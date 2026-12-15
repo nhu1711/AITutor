@@ -1,6 +1,8 @@
 package com.aitutor.modules.parent.controller;
 
 import com.aitutor.modules.parent.dto.ParentDtos.Activity;
+import com.aitutor.modules.parent.dto.ParentDtos.Assignment;
+import com.aitutor.modules.parent.dto.ParentDtos.AssignmentDetail;
 import com.aitutor.modules.parent.dto.ParentDtos.Child;
 import com.aitutor.modules.parent.dto.ParentDtos.LinkCode;
 import com.aitutor.modules.parent.dto.ParentDtos.Progress;
@@ -64,19 +66,36 @@ public class ParentController {
   public Progress progress(@PathVariable long studentId,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-      HttpSession session) { return service.progress(session, studentId, from, to); }
+      @RequestParam(required = false) String timeZone, HttpSession session) {
+    return service.progress(session, studentId, from, to, timeZone);
+  }
 
   @GetMapping("/children/{studentId}/activities")
   public List<Activity> activities(@PathVariable long studentId,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-      HttpSession session) { return service.activities(session, studentId, from, to); }
+      @RequestParam(required = false) String timeZone, HttpSession session) {
+    return service.activities(session, studentId, from, to, timeZone);
+  }
+
+  @GetMapping("/children/{studentId}/assignments")
+  public List<Assignment> assignments(@PathVariable long studentId, HttpSession session) {
+    return service.assignments(session, studentId);
+  }
+
+  @GetMapping("/children/{studentId}/assignments/{assignmentId}")
+  public AssignmentDetail assignmentDetail(@PathVariable long studentId,
+      @PathVariable long assignmentId, HttpSession session) {
+    return service.assignmentDetail(session, studentId, assignmentId);
+  }
 
   @GetMapping("/children/{studentId}/report")
   public Report report(@PathVariable long studentId,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-      HttpSession session) { return service.report(session, studentId, from, to); }
+      @RequestParam(required = false) String timeZone, HttpSession session) {
+    return service.report(session, studentId, from, to, timeZone);
+  }
 
   public record LinkRequest(@NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String code) {}
 }

@@ -30,6 +30,11 @@ public final class TeacherResponses {
   public record CurriculumLesson(long id, String code, String title,
       String subjectName, String topicName) {}
 
+  public record MaterialComponent(String componentType, int orderIndex, String text,
+      String storageUrl, String altText, String transcript) {}
+  public record MaterialPreview(long id, String code, String title, String materialType,
+      String description, List<MaterialComponent> components) {}
+
   public record Assignment(long id, long classroomId, String title, String description,
       String kind, String status, Instant assignedAt, Instant availableFrom, Instant dueAt,
       List<Long> contentIds, List<Long> studentIds) {}

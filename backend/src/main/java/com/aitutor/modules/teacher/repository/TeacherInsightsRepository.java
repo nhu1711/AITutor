@@ -19,26 +19,53 @@ public class TeacherInsightsRepository {
         classroomId, teacherId).isEmpty();
   }
 
-  public List<Map<String, Object>> classProgress(long classroomId) {
-    return db.queryForList("with mastery_by_student as ("
+  public boolean hasApprovedSkillInClass(long classroomId, String skillCode) {
+    return !db.queryForList("select 1 from aitutor.classrooms c join aitutor.skills s "
+        + "on s.grade_id=c.grade_id where c.id=? and s.code=? and s.review_status='APPROVED'",
+        classroomId, skillCode).isEmpty();
+  }
+
+  public List<Map<String, Object>> classProgress(long classroomId, String skillCode,
+      String activity, java.time.Instant from, java.time.Instant toExclusive) {
+    Timestamp fromTimestamp = from == null ? null : Timestamp.from(from);
+    Timestamp toTimestamp = toExclusive == null ? null : Timestamp.from(toExclusive);
+    return db.queryForList("with filters as (select ?::varchar skill_code,?::varchar activity,"
+        + "?::timestamptz from_at,?::timestamptz to_before), mastery_by_student as ("
         + "select m.student_id,count(*) filter(where m.mastery_level='MASTERED') mastered,"
         + "count(*) filter(where m.mastery_level in ('DEVELOPING','NEARLY_MASTERED')) developing,"
         + "count(*) filter(where m.last_assessed_at is not null) assessed from aitutor.mastery m "
         + "join aitutor.skills sk on sk.id=m.skill_id join aitutor.classrooms scope on scope.grade_id=sk.grade_id "
-        + "where scope.id=? group by m.student_id),"
+        + "cross join filters f where scope.id=? and (f.skill_code is null or sk.code=f.skill_code) "
+        + "group by m.student_id),"
         + "work_by_student as (select ast.student_id,count(*) assigned,"
         + "count(*) filter(where ast.status='COMPLETED') completed from aitutor.assignment_students ast "
-        + "join aitutor.assignments a on a.id=ast.assignment_id where a.classroom_id=? group by ast.student_id),"
+        + "join aitutor.assignments a on a.id=ast.assignment_id cross join filters f where a.classroom_id=? "
+        + "and (f.activity is null or (f.activity='ASSESSMENT' and a.assignment_type='ASSESSMENT') "
+        + "or (f.activity='PRACTICE' and a.assignment_type in ('PRACTICE','REMEDIAL','ENRICHMENT'))) "
+        + "and (f.from_at is null or a.assigned_at>=f.from_at) and (f.to_before is null or a.assigned_at<f.to_before) "
+        + "and (f.skill_code is null or exists(select 1 from aitutor.assignment_items ai "
+        + "where ai.assignment_id=a.id and (exists(select 1 from aitutor.exercise_skills es "
+        + "join aitutor.skills s on s.id=es.skill_id where es.exercise_id=ai.exercise_id and s.code=f.skill_code) "
+        + "or exists(select 1 from aitutor.assessment_exercises ae join aitutor.exercise_skills es on es.exercise_id=ae.exercise_id "
+        + "join aitutor.skills s on s.id=es.skill_id where ae.assessment_id=ai.assessment_id and s.code=f.skill_code) "
+        + "or exists(select 1 from aitutor.lesson_skills ls join aitutor.skills s on s.id=ls.skill_id "
+        + "where ls.lesson_id=ai.lesson_id and s.code=f.skill_code) "
+        + "or exists(select 1 from aitutor.material_skills ms join aitutor.skills s on s.id=ms.skill_id "
+        + "where ms.material_id=ai.material_id and s.code=f.skill_code)))) group by ast.student_id),"
         + "assessment_by_student as (select x.student_id,round(100.0*sum(x.correct_count)::numeric/nullif(sum(x.total_count),0)) accuracy "
         + "from aitutor.assessment_sessions x join aitutor.skills sk on sk.id=x.skill_id "
-        + "join aitutor.classrooms scope on scope.grade_id=sk.grade_id where x.status='COMPLETED' and scope.id=? group by x.student_id) "
+        + "join aitutor.classrooms scope on scope.grade_id=sk.grade_id cross join filters f "
+        + "where x.status='COMPLETED' and scope.id=? and (f.activity is null or f.activity='ASSESSMENT') "
+        + "and (f.skill_code is null or sk.code=f.skill_code) "
+        + "and (f.from_at is null or x.completed_at>=f.from_at) and (f.to_before is null or x.completed_at<f.to_before) "
+        + "group by x.student_id) "
         + "select u.id student_id,u.username,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,coalesce(m.mastered,0) mastered,"
         + "coalesce(m.developing,0) developing,coalesce(m.assessed,0) assessed,"
         + "coalesce(w.assigned,0) assigned,coalesce(w.completed,0) completed,x.accuracy "
         + "from aitutor.classroom_students cs join aitutor.users u on u.id=cs.student_id "
         + "left join mastery_by_student m on m.student_id=u.id left join work_by_student w on w.student_id=u.id "
         + "left join assessment_by_student x on x.student_id=u.id where cs.classroom_id=? order by coalesce(nullif(btrim(u.full_name),''),u.username),u.id",
-        classroomId, classroomId, classroomId, classroomId);
+        skillCode, activity, fromTimestamp, toTimestamp, classroomId, classroomId, classroomId, classroomId);
   }
 
   public List<Map<String, Object>> evidenceGroups(long classroomId) {
@@ -95,6 +122,40 @@ public class TeacherInsightsRepository {
         + "order by ee.detected_at desc,ee.id desc", classroomId, studentId, skillCode, errorCode);
   }
 
+  /**
+   * Related Skills are provisionally defined as Skills co-listed on one published lesson.
+   * This is a transparent implementation assumption because the current schema has no Skill-group entity.
+   */
+  public List<Map<String, Object>> difficultyGroupStudents(long classroomId) {
+    return db.queryForList("with valid_attempt_skills as ("
+        + "select a.id attempt_id,a.student_id,a.submitted_at,es.skill_id from aitutor.attempts a "
+        + "join aitutor.exercise_skills es on es.exercise_id=a.exercise_id "
+        + "where a.context='PRACTICE' and a.status='SUBMITTED' and a.submitted_at is not null "
+        + "union all select a.id attempt_id,a.student_id,a.submitted_at,x.skill_id from aitutor.attempts a "
+        + "join aitutor.assessment_sessions x on x.id=a.assessment_session_id and x.status='COMPLETED' "
+        + "where a.context='ASSESSMENT' and a.status='SUBMITTED' and a.submitted_at is not null), "
+        + "evidence_by_student as (select l.id lesson_id,l.code lesson_code,l.title lesson_title,"
+        + "et.code error_code,et.name error_name,u.id student_id,"
+        + "coalesce(nullif(btrim(u.full_name),''),u.username) full_name,"
+        + "count(distinct vas.attempt_id) attempt_count,count(distinct ee.id) occurrences,"
+        + "max(ee.detected_at) last_observed_at,"
+        + "string_agg(distinct sk.code,',' order by sk.code) skill_codes "
+        + "from aitutor.classroom_students cs join aitutor.classrooms c on c.id=cs.classroom_id "
+        + "join aitutor.users u on u.id=cs.student_id and u.role='STUDENT' "
+        + "join valid_attempt_skills vas on vas.student_id=cs.student_id "
+        + "join aitutor.error_evidences ee on ee.attempt_id=vas.attempt_id "
+        + "join aitutor.error_types et on et.id=ee.error_type_id "
+        + "join aitutor.error_type_skills ets on ets.error_type_id=et.id and ets.skill_id=vas.skill_id "
+        + "join aitutor.skills sk on sk.id=vas.skill_id and sk.grade_id=c.grade_id and sk.review_status='APPROVED' "
+        + "join aitutor.lesson_skills ls on ls.skill_id=sk.id "
+        + "join aitutor.lessons l on l.id=ls.lesson_id and l.status='PUBLISHED' "
+        + "join aitutor.topics t on t.id=l.topic_id and t.grade_id=c.grade_id "
+        + "where cs.classroom_id=? group by l.id,l.code,l.title,et.code,et.name,u.id,"
+        + "coalesce(nullif(btrim(u.full_name),''),u.username)) "
+        + "select * from evidence_by_student order by lesson_code,error_code,full_name,student_id",
+        classroomId);
+  }
+
   public List<Map<String, Object>> recommendationSignals(long classroomId) {
     return db.queryForList("select cs.classroom_id,cs.student_id,"
         + "coalesce(nullif(btrim(u.full_name),''),u.username) full_name,s.id skill_id,s.code skill_code,s.name skill_name,"
@@ -118,6 +179,86 @@ public class TeacherInsightsRepository {
         + "join aitutor.lessons l on l.id=le.lesson_id where le.exercise_id=e.id and l.status='PUBLISHED') "
         + "order by e.id limit 1) ex on true where cs.classroom_id=? "
         + "order by coalesce(nullif(btrim(u.full_name),''),u.username),s.code", classroomId);
+  }
+
+  public List<Map<String, Object>> relatedSkillRecommendationSignals(long classroomId) {
+    return db.queryForList("""
+        with attempt_skills as (
+          select a.id attempt_id,a.student_id,a.exercise_id,a.submitted_at,es.skill_id
+          from aitutor.attempts a
+          join aitutor.exercise_skills es on es.exercise_id=a.exercise_id
+          where a.context='PRACTICE' and a.status='SUBMITTED'
+          union all
+          select a.id attempt_id,a.student_id,a.exercise_id,a.submitted_at,x.skill_id
+          from aitutor.attempts a
+          join aitutor.assessment_sessions x on x.id=a.assessment_session_id and x.status='COMPLETED'
+          where a.context='ASSESSMENT' and a.status='SUBMITTED'
+        ), evidence as (
+          select cs.classroom_id,cs.student_id,l.id lesson_id,et.id error_type_id,et.code error_code,
+            et.name error_name,ast.skill_id,observed_skill.code skill_code,ast.attempt_id,
+            ast.submitted_at,ee.detected_at observed_at
+          from aitutor.classroom_students cs
+          join aitutor.classrooms c on c.id=cs.classroom_id
+          join aitutor.users u on u.id=cs.student_id and u.role='STUDENT'
+          join aitutor.lessons l on l.status='PUBLISHED'
+          join aitutor.topics topic on topic.id=l.topic_id and topic.grade_id=c.grade_id
+          join aitutor.lesson_skills group_skill on group_skill.lesson_id=l.id
+          join aitutor.skills observed_skill on observed_skill.id=group_skill.skill_id
+            and observed_skill.grade_id=c.grade_id and observed_skill.review_status='APPROVED'
+          join attempt_skills ast on ast.student_id=cs.student_id and ast.skill_id=observed_skill.id
+          join aitutor.error_evidences ee on ee.attempt_id=ast.attempt_id
+          join aitutor.error_types et on et.id=ee.error_type_id
+          join aitutor.error_type_skills ets on ets.error_type_id=et.id and ets.skill_id=ast.skill_id
+          where cs.classroom_id=?
+        ), patterns as (
+          select classroom_id,student_id,lesson_id,error_type_id,error_code,error_name,
+            count(distinct attempt_id) evidence_attempt_count,count(distinct skill_id) evidence_skill_count,
+            max(observed_at) last_observed_at,
+            string_agg(distinct skill_code, ', ' order by skill_code) related_skill_codes
+          from evidence
+          group by classroom_id,student_id,lesson_id,error_type_id,error_code,error_name
+        ), qualified as (
+          select p.*,target.skill_id target_skill_id
+          from patterns p
+          join lateral (
+            select e.skill_id from evidence e
+            where e.classroom_id=p.classroom_id and e.student_id=p.student_id and e.lesson_id=p.lesson_id
+              and e.error_type_id=p.error_type_id
+            order by e.observed_at desc,e.submitted_at desc,e.attempt_id desc,e.skill_id
+            limit 1
+          ) target on true
+          where p.evidence_attempt_count>=2 and p.evidence_skill_count>=2
+            and not exists (
+              select 1 from evidence e
+              where e.classroom_id=p.classroom_id and e.student_id=p.student_id and e.lesson_id=p.lesson_id
+                and e.error_type_id=p.error_type_id
+              group by e.skill_id
+              having count(distinct e.attempt_id)>=2
+            )
+        )
+        select q.classroom_id,q.student_id,
+          coalesce(nullif(btrim(u.full_name),''),u.username) full_name,
+          target_skill.id skill_id,target_skill.code skill_code,target_skill.name skill_name,
+          coalesce(m.mastery_level,'NOT_STARTED') mastery_level,q.evidence_attempt_count,
+          q.last_observed_at,q.error_code error_codes,q.error_name,q.related_skill_codes,
+          ex.id exercise_id,ex.title exercise_title
+        from qualified q
+        join aitutor.classrooms c on c.id=q.classroom_id
+        join aitutor.users u on u.id=q.student_id
+        join aitutor.skills target_skill on target_skill.id=q.target_skill_id
+        left join aitutor.mastery m on m.student_id=q.student_id and m.skill_id=target_skill.id
+        left join lateral (
+          select e.id,e.title from aitutor.exercises e
+          join aitutor.exercise_skills es on es.exercise_id=e.id and es.skill_id=target_skill.id
+          where e.status='APPROVED' and exists (
+            select 1 from aitutor.lesson_exercises le join aitutor.lessons published_lesson
+              on published_lesson.id=le.lesson_id and published_lesson.status='PUBLISHED'
+            where le.exercise_id=e.id
+          )
+          order by e.id limit 1
+        ) ex on true
+        order by coalesce(nullif(btrim(u.full_name),''),u.username),target_skill.code,q.last_observed_at desc
+        """, classroomId);
   }
 
   public List<Map<String, Object>> exerciseChoices(long skillId) {

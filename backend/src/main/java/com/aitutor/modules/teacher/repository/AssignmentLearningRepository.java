@@ -18,7 +18,7 @@ public class AssignmentLearningRepository {
         + "a.available_from,a.due_at,x.status student_status,x.completed_at,c.name classroom_name "
         + "from aitutor.assignment_students x join aitutor.assignments a on a.id=x.assignment_id "
         + "join aitutor.classrooms c on c.id=a.classroom_id "
-        + "where x.student_id=? and x.assignment_id=?" + (lock ? " for update of x" : ""),
+        + "where x.student_id=? and x.assignment_id=?" + (lock ? " for update of x,a" : ""),
         studentId, assignmentId);
     return rows.isEmpty() ? null : rows.get(0);
   }

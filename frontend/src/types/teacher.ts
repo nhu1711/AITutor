@@ -12,12 +12,15 @@ import type {
   teacherCurriculumLessonSchema,
   teacherEvidenceGroupSchema,
   teacherEvidenceOccurrenceSchema,
+  teacherDifficultyGroupSchema,
   teacherGradeSchema,
   teacherLearningSnapshotSchema,
+  teacherMaterialPreviewSchema,
   teacherRecommendationReviewResultSchema,
   teacherRecommendationSchema,
   teacherSkillHistorySchema,
   teacherStudentSchema,
+  updateTeacherPracticeAssignmentSchema,
   updateTeacherClassSchema,
   reviewTeacherRecommendationSchema,
 } from "../schemas/teacher";
@@ -27,12 +30,20 @@ export type TeacherClass = Infer<typeof teacherClassSchema>;
 export type TeacherStudent = Infer<typeof teacherStudentSchema>;
 export type TeacherContent = Infer<typeof teacherContentSchema>;
 export type TeacherCurriculumLesson = Infer<typeof teacherCurriculumLessonSchema>;
+export type TeacherMaterialPreview = Infer<typeof teacherMaterialPreviewSchema>;
 export type TeacherAssignment = Infer<typeof teacherAssignmentSchema>;
 export type AssignmentStudentStatus = Infer<typeof assignmentStudentStatusSchema>;
 export type TeacherClassProgress = Infer<typeof teacherClassProgressSchema>;
 export type TeacherStudentProgress = TeacherClassProgress["students"][number];
+export type TeacherProgressFilters = {
+  skillCode?: string;
+  activity?: "PRACTICE" | "ASSESSMENT";
+  from?: string;
+  to?: string;
+};
 export type TeacherEvidenceGroup = Infer<typeof teacherEvidenceGroupSchema>;
 export type TeacherEvidenceOccurrence = Infer<typeof teacherEvidenceOccurrenceSchema>;
+export type TeacherDifficultyGroup = Infer<typeof teacherDifficultyGroupSchema>;
 export type TeacherRecommendation = Infer<typeof teacherRecommendationSchema>;
 export type TeacherLearningSnapshot = Infer<typeof teacherLearningSnapshotSchema>;
 export type TeacherSkillHistory = Infer<typeof teacherSkillHistorySchema>;
@@ -42,5 +53,6 @@ export type CreateTeacherClassRequest = Infer<typeof createTeacherClassSchema>;
 export type UpdateTeacherClassRequest = Infer<typeof updateTeacherClassSchema>;
 export type EnrollTeacherStudentRequest = Infer<typeof enrollTeacherStudentSchema>;
 export type CreateTeacherAssignmentRequest = Infer<typeof createTeacherAssignmentSchema>;
+export type UpdateTeacherPracticeAssignmentRequest = Infer<typeof updateTeacherPracticeAssignmentSchema>;
 export type CreateTeacherAssessmentRequest = Infer<typeof createTeacherAssessmentSchema>;
 export type ReviewTeacherRecommendationRequest = Infer<typeof reviewTeacherRecommendationSchema>;

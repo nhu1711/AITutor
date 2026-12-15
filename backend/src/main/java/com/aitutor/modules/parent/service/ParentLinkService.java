@@ -4,6 +4,7 @@ import com.aitutor.modules.auth.exception.AccountAccessDeniedException;
 import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
 import com.aitutor.modules.parent.dto.ParentDtos.Activity;
 import com.aitutor.modules.parent.dto.ParentDtos.Assignment;
+import com.aitutor.modules.parent.dto.ParentDtos.AssignmentDetail;
 import com.aitutor.modules.parent.dto.ParentDtos.Child;
 import com.aitutor.modules.parent.dto.ParentDtos.LinkCode;
 import com.aitutor.modules.parent.dto.ParentDtos.Progress;
@@ -14,8 +15,10 @@ import jakarta.servlet.http.HttpSession;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -71,8 +74,13 @@ public class ParentLinkService {
 
   @Transactional(readOnly = true)
   public Progress progress(HttpSession session, long studentId, LocalDate from, LocalDate to) {
+    return progress(session, studentId, from, to, null);
+  }
+
+  @Transactional(readOnly = true)
+  public Progress progress(HttpSession session, long studentId, LocalDate from, LocalDate to, String timeZone) {
     authorizeChild(session, studentId);
-    DateRange range = range(from, to);
+    DateRange range = range(from, to, zone(timeZone));
     Map<String, Object> child = repo.child(studentId);
     if (child == null) throw new AccountAccessDeniedException("Linked child unavailable");
     var skills = skills(studentId, range);
@@ -87,15 +95,48 @@ public class ParentLinkService {
 
   @Transactional(readOnly = true)
   public List<Activity> activities(HttpSession session, long studentId, LocalDate from, LocalDate to) {
-    DateRange range = range(from, to);
+    return activities(session, studentId, from, to, null);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Activity> activities(HttpSession session, long studentId, LocalDate from, LocalDate to, String timeZone) {
+    DateRange range = range(from, to, zone(timeZone));
     authorizeChild(session, studentId);
     return activities(studentId, range);
   }
 
   @Transactional(readOnly = true)
-  public Report report(HttpSession session, long studentId, LocalDate from, LocalDate to) {
+  public List<Assignment> assignments(HttpSession session, long studentId) {
     authorizeChild(session, studentId);
-    DateRange range = range(from, to);
+    return repo.visibleAssignments(studentId).stream()
+        .map(row -> new Assignment(longNumber(row.get("assignment_id")), text(row.get("title")),
+            text(row.get("assignment_type")), text(row.get("status")), instant(row.get("assigned_at")),
+            instant(row.get("available_from")), instant(row.get("due_at")),
+            number(row.get("content_count")))).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public AssignmentDetail assignmentDetail(HttpSession session, long studentId, long assignmentId) {
+    authorizeChild(session, studentId);
+    var row = repo.assignmentDetail(studentId, assignmentId);
+    if (row == null) throw new AccountAccessDeniedException("Assigned activity unavailable");
+    return new AssignmentDetail(assignmentId, text(row.get("title")),
+        text(row.get("assignment_type")), text(row.get("status")), instant(row.get("assigned_at")),
+        instant(row.get("available_from")), instant(row.get("due_at")),
+        instant(row.get("completed_at")), repo.assignmentContentTitles(assignmentId),
+        number(row.get("practice_attempts")), number(row.get("practice_correct")),
+        nullableNumber(row.get("assessment_correct")), nullableNumber(row.get("assessment_total")));
+  }
+
+  @Transactional(readOnly = true)
+  public Report report(HttpSession session, long studentId, LocalDate from, LocalDate to) {
+    return report(session, studentId, from, to, null);
+  }
+
+  @Transactional(readOnly = true)
+  public Report report(HttpSession session, long studentId, LocalDate from, LocalDate to, String timeZone) {
+    authorizeChild(session, studentId);
+    DateRange range = range(from, to, zone(timeZone));
     List<SkillProgress> skills = skills(studentId, range);
     List<Activity> activities = activities(studentId, range);
     int practiceAttempts = 0, practiceCorrect = 0, hints = 0;
@@ -113,10 +154,12 @@ public class ParentLinkService {
     }
     List<Map<String, Object>> assigned = repo.assignments(studentId, range.start(), range.end());
     int completed = (int) assigned.stream().filter(row -> "COMPLETED".equals(row.get("status"))).count();
+    long studyTimeMs = activities.stream().map(Activity::elapsedMs).filter(java.util.Objects::nonNull)
+        .mapToLong(value -> Math.max(0L, value)).sum();
     return new Report(studentId, range.from().toString(), range.to().toString(), practiceAttempts,
         practiceCorrect, percent(practiceCorrect, practiceAttempts), hints, assessments,
         assessmentCorrect, assessmentTotal, percent(assessmentCorrect, assessmentTotal),
-        assigned.size(), completed, skills);
+        assigned.size(), completed, studyTimeMs, skills);
   }
 
   private long authorizeChild(HttpSession session, long studentId) {
@@ -168,13 +211,23 @@ public class ParentLinkService {
         text(row.get("grade_name")), instant(row.get("linked_at")));
   }
 
-  private DateRange range(LocalDate from, LocalDate to) {
-    LocalDate end = to == null ? LocalDate.now(ZoneOffset.UTC) : to;
+  private ZoneId zone(String timeZone) {
+    if (timeZone == null || timeZone.isBlank()) return ZoneOffset.UTC;
+    if (timeZone.length() > 64) throw new IllegalArgumentException("Múi giờ không hợp lệ.");
+    try {
+      return ZoneId.of(timeZone);
+    } catch (DateTimeException error) {
+      throw new IllegalArgumentException("Múi giờ không hợp lệ.");
+    }
+  }
+
+  private DateRange range(LocalDate from, LocalDate to, ZoneId zone) {
+    LocalDate end = to == null ? LocalDate.now(zone) : to;
     LocalDate start = from == null ? end.minusDays(30) : from;
     if (start.isAfter(end) || start.isBefore(end.minusDays(365)))
       throw new IllegalArgumentException("Khoảng thời gian phải nằm trong 365 ngày và ngày bắt đầu không sau ngày kết thúc.");
-    return new DateRange(start, end, start.atStartOfDay(ZoneOffset.UTC).toInstant(),
-        end.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
+    return new DateRange(start, end, start.atStartOfDay(zone).toInstant(),
+        end.plusDays(1).atStartOfDay(zone).toInstant());
   }
 
   private Integer percent(int correct, int total) { return total == 0 ? null : Math.round(100f * correct / total); }

@@ -77,10 +77,17 @@ public class AssignmentLearningService {
   public List<Map<String, Object>> practiceExercises(HttpSession session, long assignmentId) {
     long studentId = learning.student(session);
     var row = assigned(studentId, assignmentId, "PRACTICE", false, false);
-    if (!"PUBLISHED".equals(row.get("status")))
+    boolean completed = "COMPLETED".equals(row.get("student_status"));
+    if (!completed && row.get("due_at") instanceof Date due
+        && !due.toInstant().isAfter(Instant.now()))
+      throw new IllegalArgumentException("Bài được giao đã hết hạn.");
+    if ("PUBLISHED".equals(row.get("status"))) {
+      if (row.get("available_from") instanceof Date start && Instant.now().isBefore(start.toInstant()))
+        throw new IllegalArgumentException("Bài được giao chưa bắt đầu.");
+    } else if (!("CLOSED".equals(row.get("status"))
+        && "IN_PROGRESS".equals(row.get("student_status")))) {
       throw new IllegalArgumentException("Bài được giao đã đóng.");
-    if (row.get("available_from") instanceof Date start && Instant.now().isBefore(start.toInstant()))
-      throw new IllegalArgumentException("Bài được giao chưa bắt đầu.");
+    }
     return assignments.practiceExercises(assignmentId, studentId).stream().map(item -> {
       var entry = new LinkedHashMap<String, Object>();
       entry.put("exerciseId", String.valueOf(item.get("public_id")));
@@ -99,7 +106,17 @@ public class AssignmentLearningService {
   @Transactional
   public Map<String, Object> openPractice(HttpSession session, long assignmentId, String exerciseId) {
     long studentId = learning.student(session);
-    assigned(studentId, assignmentId, "PRACTICE", true, true);
+    var assignedRow = assigned(studentId, assignmentId, "PRACTICE", true, false);
+    boolean published = "PUBLISHED".equals(assignedRow.get("status"));
+    boolean closed = "CLOSED".equals(assignedRow.get("status"));
+    if (!published && !closed)
+      throw new IllegalArgumentException("Bài được giao không còn khả dụng.");
+    if (published && assignedRow.get("available_from") instanceof Date start
+        && Instant.now().isBefore(start.toInstant()))
+      throw new IllegalArgumentException("Bài được giao chưa bắt đầu.");
+    if (assignedRow.get("due_at") instanceof Date due
+        && !due.toInstant().isAfter(Instant.now()))
+      throw new IllegalArgumentException("Bài được giao đã hết hạn.");
     var item = assignments.practiceItem(assignmentId, exerciseId);
     String publicLessonId = item == null
         ? null
@@ -113,8 +130,12 @@ public class AssignmentLearningService {
         return Map.of("assignmentId", assignmentId,
             "run", learning.run(studentId, "attempt-" + activeId));
       }
+      if (closed)
+        throw new IllegalArgumentException("Bài đã ngừng; chỉ có thể tiếp tục lượt đang làm.");
       learning.abandonPracticeAttempt(studentId, activeId);
     }
+    if (!published)
+      throw new IllegalArgumentException("Bài đã ngừng; chỉ có thể tiếp tục lượt đang làm.");
     var opened = learning.openPractice(studentId, exerciseId, publicLessonId, true);
     var run = (Map<?, ?>) opened.get("run");
     if (run == null) throw new IllegalStateException("Không mở được lượt làm bài.");
@@ -129,9 +150,19 @@ public class AssignmentLearningService {
   @Transactional
   public Map<String, Object> startAssessment(HttpSession session, long assignmentId) {
     long studentId = learning.student(session);
-    var assignedRow = assigned(studentId, assignmentId, "ASSESSMENT", true, true);
+    var assignedRow = assigned(studentId, assignmentId, "ASSESSMENT", true, false);
     if ("COMPLETED".equals(assignedRow.get("student_status")))
       throw new IllegalArgumentException("Em đã hoàn thành bài đánh giá được giao này rồi.");
+    boolean assignmentOpen = "PUBLISHED".equals(assignedRow.get("status"));
+    if (assignmentOpen) {
+      Instant now = Instant.now();
+      if (assignedRow.get("available_from") instanceof Date start && now.isBefore(start.toInstant()))
+        throw new IllegalArgumentException("Bài được giao chưa bắt đầu.");
+      if (assignedRow.get("due_at") instanceof Date due && !now.isBefore(due.toInstant()))
+        throw new IllegalArgumentException("Bài được giao đã hết hạn.");
+    } else if (!"CLOSED".equals(assignedRow.get("status"))) {
+      throw new IllegalArgumentException("Bài được giao đã đóng.");
+    }
     var assessment = assignments.assessmentItem(assignmentId);
     if (assessment == null || !List.of("PUBLISHED", "ASSIGNED").contains(assessment.get("status")))
       throw new IllegalArgumentException("Bài đánh giá không còn khả dụng.");
@@ -142,6 +173,8 @@ public class AssignmentLearningService {
       long activeId = ((Number) active.get("id")).longValue();
       if (!(active.get("assignment_id") instanceof Number owner)
           || owner.longValue() != assignmentId) {
+        if (!assignmentOpen)
+          throw new IllegalArgumentException("Bài được giao đã đóng.");
         if (!learning.abandonIfExpiredAssignmentSession(studentId, activeId)) {
           throw new IllegalArgumentException("Đang có phiên đánh giá khác chưa hoàn tất.");
         }
@@ -150,6 +183,8 @@ public class AssignmentLearningService {
         return learning.resumeSession(studentId, activeId);
       }
     }
+    if (!assignmentOpen)
+      throw new IllegalArgumentException("Bài đã ngừng; chỉ có thể tiếp tục phiên đang làm.");
     int previous = Math.toIntExact(assignments.sessionCount(studentId, assessmentId));
     if (assessment.get("created_by_teacher_id") == null) {
       var resolved = learning.resolvePublishedSet(assessmentId);

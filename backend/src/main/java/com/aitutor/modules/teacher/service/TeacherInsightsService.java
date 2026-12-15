@@ -7,6 +7,8 @@ import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceStudent;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyGroup;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyStudent;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ExerciseChoice;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReview;
@@ -48,9 +50,18 @@ public class TeacherInsightsService {
   }
 
   @Transactional(readOnly = true)
-  public ClassProgress classProgress(HttpSession session, long classroomId) {
+  public ClassProgress classProgress(HttpSession session, long classroomId, String skillCode,
+      String activity, Instant from, Instant toExclusive) {
     authorizedTeacher(session, classroomId);
-    var students = repo.classProgress(classroomId).stream().map(row -> new StudentProgress(
+    if (activity != null && !activity.equals("PRACTICE") && !activity.equals("ASSESSMENT"))
+      throw new IllegalArgumentException("Activity must be PRACTICE or ASSESSMENT.");
+    if (from != null && toExclusive != null && !from.isBefore(toExclusive))
+      throw new IllegalArgumentException("The start of the reporting period must be before its end.");
+    String normalizedSkill = skillCode == null || skillCode.isBlank() ? null : skillCode.trim();
+    if (normalizedSkill != null && !repo.hasApprovedSkillInClass(classroomId, normalizedSkill))
+      throw new IllegalArgumentException("Skill is unavailable for this classroom.");
+    var students = repo.classProgress(classroomId, normalizedSkill, activity, from, toExclusive)
+        .stream().map(row -> new StudentProgress(
         longValue(row.get("student_id")), text(row.get("username")), text(row.get("full_name")),
         number(row.get("mastered")), number(row.get("developing")), number(row.get("assessed")),
         number(row.get("assigned")), number(row.get("completed")), nullableNumber(row.get("accuracy"))))
@@ -74,6 +85,31 @@ public class TeacherInsightsService {
   }
 
   @Transactional(readOnly = true)
+  public List<DifficultyGroup> difficultyGroups(HttpSession session, long classroomId) {
+    authorizedTeacher(session, classroomId);
+    var grouped = new java.util.LinkedHashMap<String, List<Map<String, Object>>>();
+    for (var row : repo.difficultyGroupStudents(classroomId)) {
+      String status = number(row.get("attempt_count")) >= 2 ? "STABLE_PATTERN" : "POTENTIAL_DIFFICULTY";
+      String key = longValue(row.get("lesson_id")) + ":" + text(row.get("error_code")) + ":" + status;
+      grouped.computeIfAbsent(key, ignored -> new ArrayList<>()).add(row);
+    }
+    return grouped.values().stream().map(rows -> {
+      Map<String, Object> first = rows.get(0);
+      var students = rows.stream().map(row -> new DifficultyStudent(
+          longValue(row.get("student_id")), text(row.get("full_name")), number(row.get("attempt_count")),
+          number(row.get("occurrences")), instant(row.get("last_observed_at")))).toList();
+      var skillCodes = rows.stream().flatMap(row -> text(row.get("skill_codes")).lines())
+          .flatMap(value -> java.util.Arrays.stream(value.split(",")))
+          .map(String::trim).filter(value -> !value.isBlank()).distinct().sorted().toList();
+      int occurrences = rows.stream().mapToInt(row -> number(row.get("occurrences"))).sum();
+      return new DifficultyGroup(longValue(first.get("lesson_id")), text(first.get("lesson_code")),
+          text(first.get("lesson_title")), text(first.get("error_code")), text(first.get("error_name")),
+          number(first.get("attempt_count")) >= 2 ? "STABLE_PATTERN" : "POTENTIAL_DIFFICULTY",
+          skillCodes, occurrences, students);
+    }).toList();
+  }
+
+  @Transactional(readOnly = true)
   public List<EvidenceOccurrence> evidenceOccurrences(HttpSession session, long classroomId,
       String skillCode, String errorCode, long studentId) {
     authorizedTeacher(session, classroomId);
@@ -91,7 +127,9 @@ public class TeacherInsightsService {
   @Transactional
   public List<Recommendation> refreshRecommendations(HttpSession session, long classroomId) {
     long teacherId = authorizedTeacher(session, classroomId);
-    for (var signal : repo.recommendationSignals(classroomId)) {
+    var signals = new ArrayList<Map<String, Object>>(repo.recommendationSignals(classroomId));
+    signals.addAll(repo.relatedSkillRecommendationSignals(classroomId));
+    for (var signal : signals) {
       String mastery = text(signal.get("mastery_level"));
       int evidenceAttemptCount = number(signal.get("evidence_attempt_count"));
       String type = policy.recommendationType(mastery, evidenceAttemptCount);
@@ -107,8 +145,12 @@ public class TeacherInsightsService {
       String skillLabel = text(signal.get("skill_name")).isBlank()
           ? text(signal.get("skill_code"))
           : text(signal.get("skill_name"));
-      String reason = "Ghi nhận lỗi lặp lại ở " + evidenceAttemptCount + " lượt làm riêng biệt ("
-          + errorLabel + ") ở kỹ năng " + skillLabel + "; mức hiện tại: " + masteryLabel(mastery)
+      String relatedSkillCodes = text(signal.get("related_skill_codes"));
+      String evidenceContext = relatedSkillCodes.isBlank()
+          ? "ở kỹ năng " + skillLabel
+          : "trong nhóm kỹ năng " + relatedSkillCodes + " (gợi ý bài thuộc kỹ năng " + skillLabel + ")";
+      String reason = "Ghi nhận cùng loại lỗi " + errorLabel + " ở " + evidenceAttemptCount
+          + " lượt làm riêng biệt " + evidenceContext + "; mức hiện tại: " + masteryLabel(mastery)
           + ". Đây là gợi ý ôn tập từ các bản ghi, không kết luận nguyên nhân hoặc năng lực học sinh.";
       repo.insertRecommendation(key, teacherId, classroomId, studentId, skillId, exerciseId, reason,
           evidenceAttemptCount, mastery, java.time.Instant.parse(observedAt));
@@ -125,6 +167,12 @@ public class TeacherInsightsService {
   @Transactional
   public RecommendationReviewResult review(HttpSession session, long recommendationId,
       RecommendationReview request) {
+    return review(session, recommendationId, request, false);
+  }
+
+  @Transactional
+  public RecommendationReviewResult review(HttpSession session, long recommendationId,
+      RecommendationReview request, boolean confirmedSimilar) {
     Object rawId = session.getAttribute("userId");
     if (!(rawId instanceof Number number)) throw new AuthenticationRequiredException();
     long teacherId = number.longValue();
@@ -155,7 +203,8 @@ public class TeacherInsightsService {
         : request.title().trim();
     var created = assignments.createAssignment(session, new CreateAssignment(classroomId, title,
         "Gợi ý được giáo viên duyệt: " + recommendation.get("id"), "PRACTICE",
-        List.of(chosen), List.of(longValue(recommendation.get("student_id"))), Instant.now(), null));
+        List.of(chosen), List.of(longValue(recommendation.get("student_id"))), Instant.now(), null),
+        confirmedSimilar);
     String status = "MODIFIED".equals(decision) ? "MODIFIED" : "ACCEPTED";
     repo.review(recommendationId, status, created.id());
     return new RecommendationReviewResult(recommendationId, status, created.id());

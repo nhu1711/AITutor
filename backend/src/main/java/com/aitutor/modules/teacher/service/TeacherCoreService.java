@@ -7,6 +7,7 @@ import com.aitutor.modules.learning.service.CurriculumLearningService;
 import com.aitutor.modules.teacher.dto.TeacherRequests.CreateAssignment;
 import com.aitutor.modules.teacher.dto.TeacherRequests.CreateAssessmentAssignment;
 import com.aitutor.modules.teacher.dto.TeacherRequests.CreateClass;
+import com.aitutor.modules.teacher.dto.TeacherRequests.UpdatePracticeAssignment;
 import com.aitutor.modules.teacher.dto.TeacherRequests.UpdateClass;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Assignment;
 import com.aitutor.modules.teacher.dto.TeacherResponses.AssignmentStudentStatus;
@@ -14,14 +15,19 @@ import com.aitutor.modules.teacher.dto.TeacherResponses.Classroom;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Content;
 import com.aitutor.modules.teacher.dto.TeacherResponses.CurriculumLesson;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Grade;
+import com.aitutor.modules.teacher.dto.TeacherResponses.MaterialComponent;
+import com.aitutor.modules.teacher.dto.TeacherResponses.MaterialPreview;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Student;
 import com.aitutor.modules.teacher.dto.TeacherResponses.StudentAssignment;
 import com.aitutor.modules.teacher.repository.TeacherCoreRepository;
 import com.aitutor.modules.teacher.repository.AssignmentLearningRepository;
 import jakarta.servlet.http.HttpSession;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -179,8 +185,30 @@ public class TeacherCoreService {
         String.valueOf(row.get("topic_name")))).toList();
   }
 
+  @Transactional(readOnly = true)
+  public MaterialPreview materialPreview(HttpSession session, long classId, long materialId) {
+    long teacherId = teacher(session);
+    long gradeId = ((Number) ownedClass(teacherId, classId, false).get("grade_id")).longValue();
+    var material = repo.approvedMaterial(gradeId, materialId);
+    if (material == null) throw new IllegalArgumentException("Học liệu không còn khả dụng cho lớp.");
+    var components = repo.materialComponents(materialId).stream().map(row ->
+        new MaterialComponent(String.valueOf(row.get("component_type")),
+            ((Number) row.get("order_index")).intValue(), (String) row.get("text"),
+            (String) row.get("storage_url"), (String) row.get("alt_text"),
+            (String) row.get("transcript"))).toList();
+    return new MaterialPreview(materialId, String.valueOf(material.get("code")),
+        String.valueOf(material.get("title")), String.valueOf(material.get("material_type")),
+        (String) material.get("description"), components);
+  }
+
   @Transactional
   public Assignment createAssignment(HttpSession session, CreateAssignment request) {
+    return createAssignment(session, request, false);
+  }
+
+  @Transactional
+  public Assignment createAssignment(HttpSession session, CreateAssignment request,
+      boolean confirmedSimilar) {
     long teacherId = teacher(session);
     var classroom = ownedClass(teacherId, request.classroomId(), true);
     if (!"PRACTICE".equals(request.kind()) && !"ASSESSMENT".equals(request.kind()))
@@ -209,6 +237,9 @@ public class TeacherCoreService {
       if (!repo.enrolled(request.classroomId(), studentId))
         throw new AccountAccessDeniedException("Student is not in this classroom");
     }
+    String similarWarning = similarAssignmentWarning(teacherId, request);
+    if (similarWarning != null && !confirmedSimilar)
+      throw new SimilarAssignmentException(similarWarning);
     long id = repo.createAssignment(teacherId, request.classroomId(), request.title().trim(),
         request.description(), request.kind(), start, due);
     int order = 0;
@@ -218,7 +249,94 @@ public class TeacherCoreService {
   }
 
   @Transactional
+  public Assignment updatePracticeAssignment(HttpSession session, long assignmentId,
+      UpdatePracticeAssignment request) {
+    return updatePracticeAssignment(session, assignmentId, request, false);
+  }
+
+  @Transactional
+  public Assignment updatePracticeAssignment(HttpSession session, long assignmentId,
+      UpdatePracticeAssignment request, boolean confirmedSimilar) {
+    long teacherId = teacher(session);
+    var current = repo.assignment(teacherId, assignmentId, true);
+    if (current == null) throw new AccountAccessDeniedException("Assignment is unavailable");
+    if (!"PRACTICE".equals(current.get("assignment_type")))
+      throw new IllegalArgumentException("Chỉ có thể chỉnh sửa bài luyện tập tại đây.");
+    if (!"PUBLISHED".equals(current.get("status")))
+      throw new IllegalArgumentException("Bài đã ngừng giao và không thể chỉnh sửa.");
+    if (new HashSet<>(request.contentIds()).size() != request.contentIds().size()
+        || new HashSet<>(request.studentIds()).size() != request.studentIds().size())
+      throw new IllegalArgumentException("Danh sách nội dung hoặc học sinh bị trùng.");
+
+    var classroom = ownedClass(teacherId, request.classroomId(), true);
+    long existingClassroomId = ((Number) current.get("classroom_id")).longValue();
+    if (existingClassroomId != request.classroomId())
+      throw new IllegalArgumentException("Không thể chuyển bài đã giao sang lớp khác.");
+    long gradeId = ((Number) classroom.get("grade_id")).longValue();
+    for (long exerciseId : request.contentIds()) {
+      if (!repo.approvedExercise(exerciseId, gradeId))
+        throw new IllegalArgumentException("Nội dung không còn khả dụng cho lớp.");
+    }
+    for (long studentId : request.studentIds()) {
+      if (!repo.enrolled(request.classroomId(), studentId))
+        throw new AccountAccessDeniedException("Student is not in this classroom");
+    }
+    Instant now = Instant.now();
+    if (request.dueAt() != null && !request.dueAt().isAfter(now))
+      throw new IllegalArgumentException("Hạn hoàn thành phải ở tương lai.");
+    if (request.dueAt() != null
+        && !request.dueAt().isAfter(request.availableFrom() == null ? now : request.availableFrom()))
+      throw new IllegalArgumentException("Hạn hoàn thành phải sau thời gian bắt đầu.");
+
+    List<Long> currentContentIds = repo.itemIds(assignmentId, "PRACTICE");
+    List<Long> currentStudentIds = repo.assignedStudentIds(assignmentId);
+    boolean contentChanged = !currentContentIds.equals(request.contentIds());
+    boolean recipientsChanged = !currentStudentIds.equals(
+        request.studentIds().stream().sorted().toList());
+    boolean hasHistory = repo.hasLearningHistory(assignmentId);
+    boolean scheduleChanged = !java.util.Objects.equals(time(current.get("available_from")),
+        request.availableFrom()) || !java.util.Objects.equals(time(current.get("due_at")),
+            request.dueAt());
+    if (hasHistory && (contentChanged || recipientsChanged || scheduleChanged))
+      throw new IllegalArgumentException(
+          "Không thể thay đổi nội dung, người nhận hoặc thời gian sau khi đã có lượt làm bài.");
+    if (contentChanged || recipientsChanged) {
+      var requestedSkills = new HashMap<Long, String>();
+      for (long contentId : request.contentIds())
+        requestedSkills.putAll(repo.contentSkills("PRACTICE", contentId));
+      String warning = similarAssignmentWarning(teacherId, "PRACTICE", request.contentIds(),
+          request.studentIds(), requestedSkills, assignmentId);
+      if (warning != null && !confirmedSimilar) throw new SimilarAssignmentException(warning);
+    }
+
+    repo.updatePracticeAssignment(teacherId, assignmentId, request.title().trim(),
+        request.description(), request.availableFrom(), request.dueAt());
+    if (contentChanged) repo.replacePracticeItems(assignmentId, request.contentIds());
+    if (recipientsChanged) repo.replaceAssignmentStudents(assignmentId, request.studentIds());
+    return assignment(teacherId, assignmentId);
+  }
+
+  @Transactional
+  public Assignment closeAssignment(HttpSession session, long assignmentId) {
+    long teacherId = teacher(session);
+    var current = repo.assignment(teacherId, assignmentId, true);
+    if (current == null) throw new AccountAccessDeniedException("Assignment is unavailable");
+    if ("CLOSED".equals(current.get("status"))) return assignment(teacherId, assignmentId);
+    if (!"PUBLISHED".equals(current.get("status")))
+      throw new IllegalArgumentException("Bài giao không ở trạng thái có thể ngừng.");
+    // Soft-close only: keep recipients, items, Attempts, and AssessmentSessions intact.
+    repo.closeAssignment(teacherId, assignmentId);
+    return assignment(teacherId, assignmentId);
+  }
+
+  @Transactional
   public Assignment createTeacherAssessment(HttpSession session, CreateAssessmentAssignment request) {
+    return createTeacherAssessment(session, request, false);
+  }
+
+  @Transactional
+  public Assignment createTeacherAssessment(HttpSession session, CreateAssessmentAssignment request,
+      boolean confirmedSimilar) {
     long teacherId = teacher(session);
     long gradeId = ((Number) ownedClass(teacherId, request.classroomId(), true)
         .get("grade_id")).longValue();
@@ -233,6 +351,20 @@ public class TeacherCoreService {
     }
     if (repo.distinctSkillCount(request.exerciseIds()) != 1)
       throw new IllegalArgumentException("5 câu hỏi của bài đánh giá phải thuộc cùng một kỹ năng.");
+    if (request.dueAt() == null || !request.dueAt().isAfter(Instant.now()))
+      throw new IllegalArgumentException("Hạn hoàn thành phải ở tương lai.");
+    if (request.availableFrom() != null && !request.dueAt().isAfter(request.availableFrom()))
+      throw new IllegalArgumentException("Hạn hoàn thành phải sau thời gian bắt đầu.");
+    for (long studentId : request.studentIds()) {
+      if (!repo.enrolled(request.classroomId(), studentId))
+        throw new AccountAccessDeniedException("Student is not in this classroom");
+    }
+    var selectedSkills = new HashMap<Long, String>();
+    for (long exerciseId : request.exerciseIds())
+      selectedSkills.putAll(repo.contentSkills("PRACTICE", exerciseId));
+    String warning = similarAssignmentWarning(teacherId, "ASSESSMENT", List.of(),
+        request.studentIds(), selectedSkills);
+    if (warning != null && !confirmedSimilar) throw new SimilarAssignmentException(warning);
     String code = "assessment-teacher-" + UUID.randomUUID().toString().replace("-", "");
     long assessmentId = repo.createAssessment(teacherId, request.title().trim(),
         request.description(), code, request.availableFrom(), request.dueAt());
@@ -241,7 +373,52 @@ public class TeacherCoreService {
       repo.addAssessmentExercise(assessmentId, exerciseId, ++order);
     return createAssignment(session, new CreateAssignment(request.classroomId(), request.title(),
         request.description(), "ASSESSMENT", List.of(assessmentId), request.studentIds(),
-        request.availableFrom(), request.dueAt()));
+        request.availableFrom(), request.dueAt()), confirmedSimilar);
+  }
+
+  private String similarAssignmentWarning(long teacherId, CreateAssignment request) {
+    var requestedSkills = new HashMap<Long, String>();
+    for (long contentId : request.contentIds())
+      requestedSkills.putAll(repo.contentSkills(request.kind(), contentId));
+    return similarAssignmentWarning(teacherId, request.kind(), request.contentIds(),
+        request.studentIds(), requestedSkills);
+  }
+
+  private String similarAssignmentWarning(long teacherId, String kind, List<Long> contentIds,
+      List<Long> studentIds, Map<Long, String> requestedSkills) {
+    return similarAssignmentWarning(teacherId, kind, contentIds, studentIds, requestedSkills, null);
+  }
+
+  private String similarAssignmentWarning(long teacherId, String kind, List<Long> contentIds,
+      List<Long> studentIds, Map<Long, String> requestedSkills, Long excludedAssignmentId) {
+    Instant recentSince = Instant.now().minus(Duration.ofDays(7));
+    var priorSkills = new HashMap<Long, Map<Long, String>>();
+    var warnings = new LinkedHashSet<String>();
+    for (long studentId : studentIds) {
+      for (var candidate : repo.similarCandidates(teacherId, studentId, kind, recentSince,
+          excludedAssignmentId)) {
+        long oldContentId = ((Number) candidate.get("PRACTICE".equals(kind)
+            ? "exercise_id" : "assessment_id")).longValue();
+        String reason = null;
+        if (contentIds.contains(oldContentId)) {
+          reason = "trùng nội dung";
+        } else {
+          var oldSkills = priorSkills.computeIfAbsent(oldContentId,
+              id -> repo.contentSkills(kind, id));
+          for (var skill : oldSkills.entrySet()) {
+            if (requestedSkills.containsKey(skill.getKey())) {
+              reason = "trùng kỹ năng " + skill.getValue();
+              break;
+            }
+          }
+        }
+        if (reason != null) warnings.add(candidate.get("student_name") + " — bài #"
+            + candidate.get("assignment_id") + " “" + candidate.get("assignment_title")
+            + "”: " + reason);
+      }
+    }
+    return warnings.isEmpty() ? null : "Có bài giao tương tự:\n"
+        + String.join("\n", warnings) + "\nKiểm tra trước khi xác nhận Vẫn giao bài.";
   }
 
   @Transactional(readOnly = true)

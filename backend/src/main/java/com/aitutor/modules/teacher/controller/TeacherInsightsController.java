@@ -3,12 +3,14 @@ package com.aitutor.modules.teacher.controller;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyGroup;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReview;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReviewResult;
 import com.aitutor.modules.teacher.service.TeacherInsightsService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,13 +32,23 @@ public class TeacherInsightsController {
   public TeacherInsightsController(TeacherInsightsService service) { this.service = service; }
 
   @GetMapping("/classes/{classroomId}/progress")
-  public ClassProgress progress(@PathVariable long classroomId, HttpSession session) {
-    return service.classProgress(session, classroomId);
+  public ClassProgress progress(@PathVariable long classroomId,
+      @RequestParam(required = false) String skillCode,
+      @RequestParam(required = false) String activity,
+      @RequestParam(required = false) Instant from,
+      @RequestParam(required = false) Instant to,
+      HttpSession session) {
+    return service.classProgress(session, classroomId, skillCode, activity, from, to);
   }
 
   @GetMapping("/classes/{classroomId}/evidence-groups")
   public List<EvidenceGroup> evidenceGroups(@PathVariable long classroomId, HttpSession session) {
     return service.evidenceGroups(session, classroomId);
+  }
+
+  @GetMapping("/classes/{classroomId}/difficulty-groups")
+  public List<DifficultyGroup> difficultyGroups(@PathVariable long classroomId, HttpSession session) {
+    return service.difficultyGroups(session, classroomId);
   }
 
   @GetMapping("/classes/{classroomId}/evidence-groups/{skillCode}/{errorCode}/students/{studentId}/occurrences")
@@ -58,7 +71,8 @@ public class TeacherInsightsController {
   @PostMapping("/recommendations/{recommendationId}/review")
   @ResponseStatus(HttpStatus.OK)
   public RecommendationReviewResult review(@PathVariable long recommendationId,
-      @Valid @RequestBody RecommendationReview request, HttpSession session) {
-    return service.review(session, recommendationId, request);
+      @Valid @RequestBody RecommendationReview request,
+      @RequestParam(defaultValue = "false") boolean confirmedSimilar, HttpSession session) {
+    return service.review(session, recommendationId, request, confirmedSimilar);
   }
 }

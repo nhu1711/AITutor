@@ -49,6 +49,21 @@ export const parentAssignmentSchema = z.object({
   dueAt: nullableText,
   contentCount: z.number().int().nonnegative(),
 });
+export const parentAssignmentDetailSchema = z.object({
+  assignmentId: positiveId,
+  title: z.string(),
+  kind: z.string(),
+  status: z.string(),
+  assignedAt: z.string(),
+  availableFrom: nullableText,
+  dueAt: nullableText,
+  completedAt: nullableText,
+  contentTitles: z.array(z.string()),
+  practiceAttempts: z.number().int().nonnegative(),
+  practiceCorrect: z.number().int().nonnegative(),
+  assessmentCorrect: nullableCount,
+  assessmentTotal: nullableCount,
+});
 export const parentProgressSchema = z.object({
   studentId: positiveId,
   fullName: z.string(),
@@ -73,6 +88,7 @@ export const parentReportSchema = z.object({
   assessmentAccuracyPercent: z.number().nullable(),
   assignedWork: z.number().int().nonnegative(),
   completedWork: z.number().int().nonnegative(),
+  studyTimeMs: z.number().int().nonnegative(),
   skills: z.array(parentSkillProgressSchema),
 });
 

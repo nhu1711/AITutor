@@ -6,12 +6,15 @@ import type {
   CreateTeacherClassRequest,
   EnrollTeacherStudentRequest,
   ReviewTeacherRecommendationRequest,
+  TeacherProgressFilters,
+  UpdateTeacherPracticeAssignmentRequest,
   UpdateTeacherClassRequest,
 } from "../../../types/teacher";
 import {
   assignmentStudentStatusSchema,
   createTeacherAssessmentSchema,
   createTeacherAssignmentSchema,
+  updateTeacherPracticeAssignmentSchema,
   createTeacherClassSchema,
   enrollTeacherStudentSchema,
   reviewTeacherRecommendationSchema,
@@ -22,8 +25,10 @@ import {
   teacherCurriculumLessonSchema,
   teacherEvidenceGroupSchema,
   teacherEvidenceOccurrenceSchema,
+  teacherDifficultyGroupSchema,
   teacherGradeSchema,
   teacherLearningSnapshotSchema,
+  teacherMaterialPreviewSchema,
   teacherRecommendationReviewResultSchema,
   teacherRecommendationSchema,
   teacherSkillHistorySchema,
@@ -49,21 +54,41 @@ export const teacherApi = {
     api<void>(`${root}/classes/${id}/students/${studentId}`, { method: "DELETE" }),
   content: (id: number) => parsed(`${root}/classes/${id}/content`, z.array(teacherContentSchema)),
   curriculum: (id: number) => parsed(`${root}/classes/${id}/curriculum`, z.array(teacherCurriculumLessonSchema)),
+  materialPreview: (classId: number, materialId: number) =>
+    parsed(`${root}/classes/${classId}/materials/${materialId}/preview`, teacherMaterialPreviewSchema),
   assignments: (id: number) => parsed(`${root}/classes/${id}/assignments`, z.array(teacherAssignmentSchema)),
   assignmentStatus: (id: number) => parsed(`${root}/assignments/${id}/students`, z.array(assignmentStudentStatusSchema)),
-  createAssignment: async (body: CreateTeacherAssignmentRequest) =>
-    parsed(`${root}/assignments`, teacherAssignmentSchema, { method: "POST", body: createTeacherAssignmentSchema.parse(body) }),
-  createAssessment: async (body: CreateTeacherAssessmentRequest) =>
-    parsed(`${root}/assessments`, teacherAssignmentSchema, { method: "POST", body: createTeacherAssessmentSchema.parse(body) }),
-  classProgress: (id: number) => parsed(`${root}/classes/${id}/progress`, teacherClassProgressSchema),
+  createAssignment: async (body: CreateTeacherAssignmentRequest, confirmedSimilar = false) =>
+    parsed(`${root}/assignments?confirmedSimilar=${confirmedSimilar}`, teacherAssignmentSchema,
+      { method: "POST", body: createTeacherAssignmentSchema.parse(body) }),
+  updatePracticeAssignment: async (id: number, body: UpdateTeacherPracticeAssignmentRequest,
+      confirmedSimilar = false) =>
+    parsed(`${root}/assignments/${id}?confirmedSimilar=${confirmedSimilar}`, teacherAssignmentSchema,
+      { method: "PUT", body: updateTeacherPracticeAssignmentSchema.parse(body) }),
+  closeAssignment: (id: number) =>
+    parsed(`${root}/assignments/${id}/close`, teacherAssignmentSchema, { method: "POST" }),
+  createAssessment: async (body: CreateTeacherAssessmentRequest, confirmedSimilar = false) =>
+    parsed(`${root}/assessments?confirmedSimilar=${confirmedSimilar}`, teacherAssignmentSchema,
+      { method: "POST", body: createTeacherAssessmentSchema.parse(body) }),
+  classProgress: (id: number, filters: TeacherProgressFilters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.skillCode) params.set("skillCode", filters.skillCode);
+    if (filters.activity) params.set("activity", filters.activity);
+    if (filters.from) params.set("from", filters.from);
+    if (filters.to) params.set("to", filters.to);
+    const query = params.size ? `?${params.toString()}` : "";
+    return parsed(`${root}/classes/${id}/progress${query}`, teacherClassProgressSchema);
+  },
   evidenceGroups: (id: number) => parsed(`${root}/classes/${id}/evidence-groups`, z.array(teacherEvidenceGroupSchema)),
+  difficultyGroups: (id: number) => parsed(`${root}/classes/${id}/difficulty-groups`, z.array(teacherDifficultyGroupSchema)),
   evidenceOccurrences: (classroomId: number, skillCode: string, errorCode: string, studentId: number) =>
     parsed(`${root}/classes/${classroomId}/evidence-groups/${encodeURIComponent(skillCode)}/${encodeURIComponent(errorCode)}/students/${studentId}/occurrences`,
       z.array(teacherEvidenceOccurrenceSchema)),
   recommendations: (id: number) => parsed(`${root}/classes/${id}/recommendations`, z.array(teacherRecommendationSchema)),
   refreshRecommendations: (id: number) => parsed(`${root}/classes/${id}/recommendations/refresh`, z.array(teacherRecommendationSchema), { method: "POST" }),
-  reviewRecommendation: async (id: number, body: ReviewTeacherRecommendationRequest) =>
-    parsed(`${root}/recommendations/${id}/review`, teacherRecommendationReviewResultSchema, { method: "POST", body: reviewTeacherRecommendationSchema.parse(body) }),
+  reviewRecommendation: async (id: number, body: ReviewTeacherRecommendationRequest, confirmedSimilar = false) =>
+    parsed(`${root}/recommendations/${id}/review?confirmedSimilar=${confirmedSimilar}`,
+      teacherRecommendationReviewResultSchema, { method: "POST", body: reviewTeacherRecommendationSchema.parse(body) }),
   studentLearning: (studentId: number) => parsed(`${root}/students/${studentId}/learning`, teacherLearningSnapshotSchema),
   skillHistory: (studentId: number, code: string) => parsed(`${root}/students/${studentId}/skills/${encodeURIComponent(code)}/history`, teacherSkillHistorySchema),
 };
