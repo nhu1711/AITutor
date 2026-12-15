@@ -31,6 +31,7 @@ import { MatchingExercise, SortingExercise } from "./CardInteractions";
 import { PlaceValueExercise } from "./PlaceValueExercise";
 import { CompareExercise } from "./CompareExercise";
 import { OperationsExercise, initialOperationsAnswer } from "./OperationsExercise";
+import { MathObjectArtwork } from "./MathObjectArtwork";
 import {
   hasVietnameseVoice,
   speakVietnamese,
@@ -196,7 +197,7 @@ function ObjectBoard({
             aria-pressed={selected}
             aria-label={`${selected ? "Bỏ chọn" : "Chọn"} ${item.label}`}
           >
-            <span aria-hidden="true">{item.symbol}</span>
+            <MathObjectArtwork symbol={item.symbol} />
           </button>
         );
       })}
@@ -301,7 +302,7 @@ function DraggableObject({
       {...attributes}
       {...listeners}
     >
-      <span aria-hidden="true">{item.symbol}</span>
+      <MathObjectArtwork symbol={item.symbol} />
     </button>
   );
 }
@@ -341,11 +342,11 @@ function BasketDropZone({
             onClick={() => onToggle(item.id)}
             aria-label={`Lấy ${item.label} ra khỏi giỏ`}
           >
-            {item.symbol}
+            <MathObjectArtwork symbol={item.symbol} className="math-object-art is-basket" />
           </button>
           ) : <span className="ten-slot" key={`slot-${index}`} aria-hidden="true">{index + 1}</span>;
         }) : movedObjects.map((item) => (
-          <button className="basket-item" key={item.id} type="button" onClick={() => onToggle(item.id)} aria-label={`Lấy ${item.label} ra khỏi giỏ`}>{item.symbol}</button>
+          <button className="basket-item" key={item.id} type="button" onClick={() => onToggle(item.id)} aria-label={`Lấy ${item.label} ra khỏi giỏ`}><MathObjectArtwork symbol={item.symbol} className="math-object-art is-basket" /></button>
         ))}
       </div>
       {isTenGroup && movedObjects.length === (exercise.targetCount ?? 10) ? <p className="ten-group-ready" role="status">Đủ 1 chục — nhấn Kiểm tra để xác nhận!</p> : null}
@@ -419,7 +420,7 @@ export function DragDropExercise({
       <DragOverlay dropAnimation={null}>
         {activeObject ? (
           <div className="drag-overlay-object" aria-hidden="true">
-            {activeObject.symbol}
+            <MathObjectArtwork symbol={activeObject.symbol} />
           </div>
         ) : null}
       </DragOverlay>

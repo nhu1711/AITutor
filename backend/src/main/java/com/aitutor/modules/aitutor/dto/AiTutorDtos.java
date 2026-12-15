@@ -48,6 +48,7 @@ public final class AiTutorDtos {
       Integer start,
       Integer end,
       Integer highlight,
+      List<Integer> sequence,
       String caption) {}
 
   public record AiTutorInteractResponse(

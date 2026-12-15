@@ -1,0 +1,241 @@
+/* Catemy V4 — Student Assignments Page */
+
+.sav4-page {
+  width: 100%;
+  color: #1b2559;
+  background: #ffffff;
+}
+
+.sav4-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.sav4-hero-wrap {
+  padding: 20px 0 28px;
+}
+
+.sav4-hero {
+  border-radius: 20px;
+  padding: 28px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background: linear-gradient(135deg, #7c00ff 0%, #b800ff 100%);
+  box-shadow: 0 12px 30px rgba(124, 0, 255, 0.22);
+}
+
+.sav4-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.sav4-hero-heading {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sav4-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sav4-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1b2559;
+  font-size: 0.88rem;
+  font-weight: 900;
+  border: 2px solid #1b2559;
+}
+
+.sav4-stat-pill strong {
+  font-size: 1rem;
+  color: #7c00ff;
+}
+
+.sav4-hero-cat {
+  width: 148px;
+  height: 128px;
+  border-radius: 16px;
+  border: 3px solid #1b2559;
+  box-shadow: 0 6px 0 #1b2559;
+  flex-shrink: 0;
+}
+
+/* Main Band */
+.sav4-band {
+  width: 100%;
+  padding: 36px 0 52px;
+  background: linear-gradient(135deg, #00d2ff 0%, #00e8a5 100%);
+}
+
+.sav4-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.sav4-card {
+  background: #ffffff;
+  border-radius: 16px;
+  border: 2.5px solid #1b2559;
+  border-left-width: 10px;
+  border-left-color: #7c00ff;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.sav4-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 0 #1b2559;
+}
+
+.sav4-card--completed {
+  border-left-color: #00b86b;
+}
+
+.sav4-card--in_progress {
+  border-left-color: #ff6b00;
+}
+
+.sav4-card--upcoming,
+.sav4-card--expired {
+  border-left-color: #94a3b8;
+}
+
+.sav4-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sav4-card-cat {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  border: 2px solid #1b2559;
+  flex-shrink: 0;
+}
+
+.sav4-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.sav4-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 900;
+  background: #eef4ff;
+  color: #2b4eff;
+}
+
+.sav4-pill--assessment {
+  background: #fce7f3;
+  color: #be185d;
+}
+
+.sav4-pill--class {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.sav4-pill--done {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.sav4-pill--progress {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.sav4-pill--muted {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.sav4-card-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #1b2559;
+}
+
+.sav4-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.sav4-meta dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.sav4-meta dd {
+  margin: 3px 0 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #1b2559;
+}
+
+.sav4-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 860px) {
+  .sav4-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .sav4-hero {
+    flex-direction: column;
+    text-align: center;
+    padding: 22px 18px;
+  }
+
+  .sav4-hero-copy,
+  .sav4-hero-heading,
+  .sav4-stats {
+    align-items: center;
+    justify-content: center;
+  }
+}

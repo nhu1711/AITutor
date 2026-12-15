@@ -57,7 +57,7 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
             "temperature",
             0.4,
             "maxOutputTokens",
-            768,
+            1024,
             "responseMimeType",
             "application/json",
             "responseSchema",
@@ -117,7 +117,12 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
             "type",
             "STRING",
             "enum",
-            List.of("COUNTING_OBJECTS", "ADD_SUB_GROUPS", "TENS_UNITS")));
+            List.of(
+                "COUNTING_OBJECTS",
+                "COMPARE_GROUPS",
+                "NUMBER_SEQUENCE_EXAMPLE",
+                "ADD_SUB_GROUPS",
+                "TENS_UNITS")));
     visualProps.put("item", Map.of("type", "STRING"));
     visualProps.put("count", Map.of("type", "INTEGER"));
     visualProps.put("leftCount", Map.of("type", "INTEGER"));
@@ -128,6 +133,9 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
     visualProps.put("start", Map.of("type", "INTEGER"));
     visualProps.put("end", Map.of("type", "INTEGER"));
     visualProps.put("highlight", Map.of("type", "INTEGER"));
+    visualProps.put(
+        "sequence",
+        Map.of("type", "ARRAY", "items", Map.of("type", "INTEGER", "nullable", true)));
     visualProps.put("caption", Map.of("type", "STRING"));
     props.put(
         "visualAid",

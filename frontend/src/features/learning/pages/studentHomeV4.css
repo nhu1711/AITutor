@@ -1,0 +1,626 @@
+/* Catemy V4 — Student Home Page (Tate Kids × ABC Reading Eggs × Storybook Catemy) */
+
+.student-home-v4 {
+  width: 100%;
+  color: #1b2559;
+  background: #ffffff;
+}
+
+.shv4-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* Chunky tactile 3D buttons */
+.shv4-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 22px;
+  border-radius: 10px;
+  font-weight: 900;
+  font-size: 1rem;
+  text-decoration: none;
+  border: 2.5px solid #1b2559;
+  box-shadow: 0 4px 0 #1b2559;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+  cursor: pointer;
+}
+
+.shv4-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #1b2559;
+}
+
+.shv4-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #1b2559;
+}
+
+.shv4-btn:focus-visible {
+  outline: 3px solid #ffe01b;
+  outline-offset: 3px;
+}
+
+.shv4-btn--yellow {
+  background: #ffe01b;
+  color: #1b2559;
+}
+
+.shv4-btn--white {
+  background: #ffffff;
+  color: #1b2559;
+}
+
+.shv4-btn--sm {
+  min-height: 44px;
+  padding: 9px 16px;
+  font-size: 0.9rem;
+}
+
+/* 1. HERO SECTION */
+.shv4-hero-wrap {
+  padding: 24px 0 32px;
+}
+
+.shv4-hero {
+  border-radius: 20px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr);
+  align-items: stretch;
+  background: linear-gradient(135deg, #d60087 0%, #ea3ca6 100%);
+  box-shadow: 0 12px 32px rgba(214, 0, 135, 0.18);
+}
+
+.shv4-hero-art {
+  position: relative;
+  min-height: 320px;
+  background: #131b3a;
+  overflow: hidden;
+}
+
+.shv4-hero-art img,
+.shv4-hero-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+.shv4-hero-body {
+  padding: 36px 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.shv4-sticker-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.shv4-sticker-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.shv4-sticker {
+  display: inline-block;
+  padding: 6px 20px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  clip-path: polygon(2% 0%, 100% 0%, 98% 100%, 0% 100%);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18);
+}
+
+.shv4-sticker--green {
+  background: #7ac70c;
+  color: #ffffff;
+  font-size: clamp(1.85rem, 3.2vw, 2.65rem);
+  transform: rotate(-1.5deg);
+}
+
+.shv4-sticker--yellow {
+  background: #ffe01b;
+  color: #1b2559;
+  font-size: clamp(1.5rem, 2.5vw, 2.1rem);
+  transform: rotate(1deg);
+}
+
+.shv4-sticker--sky {
+  background: #29b6f6;
+  color: #ffffff;
+  font-size: clamp(1.5rem, 2.5vw, 2.1rem);
+  transform: rotate(-1deg);
+}
+
+.shv4-hero-subtitle {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 800;
+  opacity: 0.96;
+}
+
+.shv4-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+/* SHARED COLOR BAND */
+.shv4-band {
+  width: 100%;
+  padding: 44px 0;
+}
+
+.shv4-band--violet {
+  background: linear-gradient(135deg, #b800ff 0%, #d85bff 100%);
+}
+
+.shv4-band--cyan {
+  background: linear-gradient(135deg, #00d2ff 0%, #00e8a5 100%);
+}
+
+.shv4-band--orange {
+  background: linear-gradient(135deg, #ff6b00 0%, #ff8e1f 100%);
+}
+
+.shv4-band--yellow {
+  background: linear-gradient(135deg, #ffd600 0%, #ffe84a 100%);
+}
+
+.shv4-band-head {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.shv4-band-title {
+  margin: 0;
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.shv4-band--yellow .shv4-band-title {
+  color: #1b2559;
+}
+
+.shv4-band-underline {
+  width: 64px;
+  height: 6px;
+  border-radius: 999px;
+  background: #ffe01b;
+  margin: 10px auto 0;
+}
+
+.shv4-band--yellow .shv4-band-underline {
+  background: #1b2559;
+}
+
+/* 2. TATE KIDS FULL-BLEED TOPIC CARDS */
+.shv4-topic-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.shv4-tate-card {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 14px;
+  text-decoration: none;
+  transition: transform 180ms ease;
+}
+
+.shv4-tate-card:hover {
+  transform: translateY(-4px);
+}
+
+.shv4-tate-card:focus-visible {
+  outline: 3px solid #ffe01b;
+  outline-offset: 3px;
+}
+
+.shv4-tate-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.shv4-tate-pill {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 9px 13px;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 900;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.shv4-tate-card:hover .shv4-tate-pill,
+.shv4-tate-card:focus-visible .shv4-tate-pill {
+  background: #000000;
+  color: #ffffff;
+  transform: scale(1.04);
+}
+
+/* 3. TATE PAINT 50/50 SPLIT FEATURE CARD + ASSIGNMENTS */
+.shv4-split-card {
+  border-radius: 14px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #ffffff;
+  margin-bottom: 18px;
+}
+
+.shv4-split-left {
+  padding: 28px 32px;
+  background: #d8a6ff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.shv4-chip {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1b2559;
+  font-weight: 900;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.shv4-split-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.2vw, 1.95rem);
+  font-weight: 900;
+  color: #1b2559;
+}
+
+.shv4-split-desc {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1b2559;
+  opacity: 0.9;
+}
+
+.shv4-progress-track {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  overflow: hidden;
+}
+
+.shv4-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #1b2559;
+}
+
+.shv4-split-right {
+  min-height: 220px;
+  background: #131b3a;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+
+.shv4-split-numbers {
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  font-weight: 900;
+  color: #ffe01b;
+  letter-spacing: 0.14em;
+}
+
+.shv4-split-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #00e8a5;
+  color: #131b3a;
+  font-weight: 900;
+  font-size: 0.82rem;
+}
+
+.shv4-assign-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.shv4-assign-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 18px 20px;
+  border-left: 8px solid #ff6b00;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.shv4-assign-card--violet {
+  border-left-color: #7c00ff;
+}
+
+.shv4-assign-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.shv4-assign-tag {
+  font-size: 0.76rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #ff6b00;
+}
+
+.shv4-assign-card--violet .shv4-assign-tag {
+  color: #7c00ff;
+}
+
+.shv4-assign-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #1b2559;
+}
+
+/* 4. ADVENTURE MAP BAND */
+.shv4-adventure-box {
+  border-radius: 18px;
+  padding: 24px 28px;
+  background: linear-gradient(180deg, #e0f7fa 0%, #c8f5d4 100%);
+  border: 3px solid #1b2559;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.shv4-adventure-lead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.shv4-adventure-cat {
+  width: 124px;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 2.5px solid #1b2559;
+  background: #fff9ee;
+  flex-shrink: 0;
+}
+
+.shv4-adventure-kicker {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #ffe01b;
+  color: #1b2559;
+  font-weight: 900;
+  font-size: 0.76rem;
+}
+
+.shv4-adventure-title {
+  margin: 6px 0 4px;
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #1b2559;
+}
+
+.shv4-adventure-sub {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.shv4-stones {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.shv4-stone {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 1rem;
+  text-decoration: none;
+  border: 2.5px solid #1b2559;
+  background: #ffffff;
+  color: #1b2559;
+  transition: transform 140ms ease;
+}
+
+.shv4-stone:hover {
+  transform: translateY(-3px);
+}
+
+.shv4-stone--done {
+  background: #00b86b;
+  color: #ffffff;
+}
+
+.shv4-stone--current {
+  width: 60px;
+  height: 60px;
+  font-size: 1.15rem;
+  background: #ffe01b;
+  color: #1b2559;
+  border-width: 4px;
+  box-shadow: 0 4px 0 #1b2559;
+}
+
+/* 5. PROGRESS STATS BAND */
+.shv4-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.shv4-stat-tile {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 20px 16px;
+  text-align: center;
+  border: 2.5px solid #1b2559;
+  text-decoration: none;
+  color: #1b2559;
+  transition: transform 140ms ease;
+}
+
+.shv4-stat-tile:hover {
+  transform: translateY(-3px);
+}
+
+.shv4-stat-val {
+  font-size: 1.9rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.shv4-stat-val--blue { color: #2b4eff; }
+.shv4-stat-val--orange { color: #ff6b00; }
+.shv4-stat-val--emerald { color: #00b86b; }
+
+.shv4-stat-label {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #475569;
+}
+
+/* 6. FOOTER */
+.shv4-footer {
+  width: 100%;
+  background: #131b3a;
+  color: #ffffff;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+
+.shv4-footer img,
+.shv4-footer-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* RESPONSIVE */
+@media (max-width: 1024px) {
+  .shv4-topic-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .shv4-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .shv4-hero-art {
+    min-height: 240px;
+  }
+
+  .shv4-hero-body {
+    padding: 24px 20px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .shv4-sticker-row,
+  .shv4-hero-actions {
+    justify-content: center;
+  }
+
+  .shv4-topic-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .shv4-split-card,
+  .shv4-assign-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .shv4-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shv4-btn,
+  .shv4-tate-card,
+  .shv4-tate-pill,
+  .shv4-stone,
+  .shv4-stat-tile {
+    transition: none;
+  }
+}

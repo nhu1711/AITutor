@@ -3,16 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Calculator,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  ClipboardCheck,
   Clock3,
-  Play,
-  Sparkles,
-  Target,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../../app/auth";
@@ -28,6 +19,12 @@ import {
   hasRenderableMaterialContent,
 } from "../components/LessonMaterialContent";
 import { ExerciseRenderer } from "../components/ExerciseRenderer";
+import { StudentHomePageV4 } from "./StudentHomePageV4";
+import { StudentTopicsPageV4 } from "./StudentTopicsPageV4";
+import { StudentLessonDetailPageV4 } from "./StudentLessonDetailPageV4";
+import { StudentGradesPageV4, StudentSubjectsPageV4 } from "./StudentCatalogPagesV4";
+import { CatemyMiniCatSvg } from "../../../components/ui/CatemyMascot";
+import "../components/studentSessionV4.css";
 import { AiTutorPanel } from "../components/AiTutorPanel";
 import { CelebrationEffect } from "../components/CelebrationEffect";
 import { ExerciseSessionFrame } from "../components/ExerciseSessionFrame";
@@ -35,16 +32,11 @@ import { NumberLine } from "../components/NumberSequenceExercises";
 import { celebrationConfig } from "../config/celebrationConfig";
 import {
   useAssessment,
-  useGrades,
   useLesson,
-  useLatestAssessmentResult,
   useLessons,
   useMaterial,
-  useMastery,
   usePracticeExercises,
   useCompletedPractice,
-  useSubjects,
-  useSubjectOutline,
 } from "../hooks/useLearning";
 import { learningApi } from "../api/learningApi";
 import { formatMasteryLabel } from "../domain/mastery";
@@ -90,265 +82,20 @@ export function LearningBreadcrumb({
   );
 }
 
-function CatalogCard({
-  title,
-  description,
-  to,
-  badge,
-}: {
-  title: string;
-  description: string;
-  to: string;
-  badge?: string;
-}) {
-  return (
-    <article className="learning-catalog-card">
-      {badge ? <span className="learning-chip">{badge}</span> : null}
-      <h2>{title}</h2>
-      <p>{description}</p>
-      <Link className="button" to={to}>
-        Khám phá
-      </Link>
-    </article>
-  );
-}
-
 export function StudentDashboardPage() {
-  return (
-    <section className="learning-dashboard">
-      <div className="learning-hero">
-        <span className="learning-chip">Hành trình hôm nay</span>
-        <h1>Hãy bắt đầu khám phá cùng gia sư Catemy nhé.</h1>
-        <div className="learning-actions">
-          <Link className="button" to="/student/assignments">
-            Bài được giao
-          </Link>
-          <Link className="button secondary" to="/student/grades">
-            Vào học bài
-          </Link>
-        </div>
-        <img
-          className="learning-hero-cat"
-          src="/images/cat-encourage-cutout-v2.png"
-          alt=""
-          aria-hidden="true"
-        />
-      </div>
-      <section className="learning-step-grid" aria-label="Ba bước học tập">
-        <article>
-          <BookOpen aria-hidden="true" />
-          <h2>Học</h2>
-          <p>Xem hướng dẫn ngắn gọn.</p>
-        </article>
-        <article>
-          <Sparkles aria-hidden="true" />
-          <h2>Luyện tập</h2>
-          <p>Đếm, chạm và kéo thả.</p>
-        </article>
-        <article>
-          <ClipboardCheck aria-hidden="true" />
-          <h2>Kiểm tra</h2>
-          <p>Nhìn lại kỹ năng của em.</p>
-        </article>
-      </section>
-    </section>
-  );
+  return <StudentHomePageV4 />;
 }
 
 export function GradesPage() {
-  const query = useGrades();
-  return (
-    <section className="learning-page">
-      <LearningBreadcrumb
-        items={[{ label: "Trang chủ", to: "/student" }, { label: "Chọn lớp" }]}
-      />
-      <header className="learning-page-heading">
-        <span>Lộ trình học</span>
-        <h1>Em đang học lớp mấy?</h1>
-        <p>Chọn lớp để xem những môn học đang sẵn sàng.</p>
-      </header>
-      <QueryState loading={query.isLoading} error={query.error}>
-        <div className="learning-card-grid">
-          {query.data?.map((grade) => (
-            <CatalogCard
-              key={grade.id}
-              title={grade.name}
-              description={grade.description}
-              to={`/student/grades/${grade.id}/subjects`}
-              badge={`Khối ${grade.code}`}
-            />
-          ))}
-        </div>
-      </QueryState>
-    </section>
-  );
+  return <StudentGradesPageV4 />;
 }
 
 export function SubjectsPage() {
-  const { gradeId = "" } = useParams();
-  const query = useSubjects(gradeId);
-  return (
-    <section className="learning-page">
-      <LearningBreadcrumb
-        items={[
-          { label: "Trang chủ", to: "/student" },
-          { label: "Lớp 1", to: "/student/grades" },
-          { label: "Môn học" },
-        ]}
-      />
-      <header className="curriculum-intro">
-        <span className="learning-chip">Lớp 1</span>
-        <div>
-          <p className="curriculum-eyebrow">Chương trình của em</p>
-          <h1>Hôm nay em muốn học môn gì?</h1>
-          <p>Mỗi môn có một hành trình riêng để em khám phá từng bước.</p>
-        </div>
-      </header>
-      <QueryState loading={query.isLoading} error={query.error}>
-        <div className="subject-tiles">
-          {query.data?.map((subject) =>
-            subject.available ? (
-              <article className="subject-tile" key={subject.id}>
-                <div className="subject-tile-icon" aria-hidden="true">
-                  <Calculator size={30} />
-                </div>
-                <div className="subject-tile-content">
-                  <h2>{subject.name}</h2>
-                  <p>{subject.description}</p>
-                </div>
-                <Link
-                  className="subject-tile-action"
-                  to={`/student/subjects/${subject.id}/topics`}
-                >
-                  Vào học
-                  <ArrowRight aria-hidden="true" size={20} />
-                </Link>
-              </article>
-            ) : (
-              <article className="subject-tile is-disabled" key={subject.id}>
-                <div className="subject-tile-icon" aria-hidden="true">
-                  <BookOpen size={30} />
-                </div>
-                <div className="subject-tile-content">
-                  <h2>{subject.name}</h2>
-                  <p>{subject.description}</p>
-                  <span>Đang chuẩn bị</span>
-                </div>
-              </article>
-            ),
-          )}
-        </div>
-      </QueryState>
-    </section>
-  );
+  return <StudentSubjectsPageV4 />;
 }
 
 export function TopicsPage() {
-  const { subjectId = "" } = useParams();
-  const query = useSubjectOutline(subjectId);
-  const [collapsedTopicIds, setCollapsedTopicIds] = useState<Set<string>>(
-    () => new Set(),
-  );
-
-  function toggleTopic(topicId: string) {
-    setCollapsedTopicIds((current) => {
-      const next = new Set(current);
-      if (next.has(topicId)) {
-        next.delete(topicId);
-      } else {
-        next.add(topicId);
-      }
-      return next;
-    });
-  }
-
-  return (
-    <section className="learning-page">
-      <LearningBreadcrumb
-        items={[
-          { label: "Trang chủ", to: "/student" },
-          { label: "Lớp 1", to: "/student/grades" },
-          { label: "Toán", to: "/student/grades/grade-1/subjects" },
-          { label: "Chủ đề" },
-        ]}
-      />
-      <header className="curriculum-intro curriculum-intro--math">
-        <span className="learning-chip">Toán · Lớp 1</span>
-        <div>
-          <p className="curriculum-eyebrow">Bản đồ môn học</p>
-          <h1>Em muốn khám phá điều gì trước?</h1>
-        </div>
-      </header>
-      <QueryState loading={query.isLoading} error={query.error}>
-        {query.data?.length ? (
-          <div className="course-outline-list">
-            {query.data.map((topic, topicIndex) => {
-              const isOpen = !collapsedTopicIds.has(topic.id);
-              const panelId = `topic-panel-${topic.id}`;
-              return (
-                <section className="course-outline-section" key={topic.id}>
-                  <button
-                    className="course-outline-toggle"
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                    onClick={() => toggleTopic(topic.id)}
-                  >
-                    <span className="course-outline-index" aria-hidden="true">
-                      {String(topicIndex + 1).padStart(2, "0")}
-                    </span>
-                    <span className="course-outline-toggle-copy">
-                      <strong>{topic.name}</strong>
-                    </span>
-                    {isOpen ? (
-                      <ChevronUp aria-hidden="true" size={22} />
-                    ) : (
-                      <ChevronDown aria-hidden="true" size={22} />
-                    )}
-                  </button>
-                  {isOpen ? (
-                    <div className="course-outline-content" id={panelId}>
-                      {topic.lessons.map((lesson, lessonIndex) => (
-                        <article
-                          className="course-outline-lesson"
-                          key={lesson.id}
-                        >
-                          <div
-                            className="course-outline-lesson-order"
-                            aria-hidden="true"
-                          >
-                            {lessonIndex + 1}
-                          </div>
-                          <div className="course-outline-lesson-copy">
-                            <h2>{lesson.title}</h2>
-                          </div>
-                          <div className="course-outline-lesson-actions">
-                            <small>
-                              <Clock3 aria-hidden="true" size={16} />
-                              {lesson.minutes} phút
-                            </small>
-                            <Link
-                              className="button secondary"
-                              to={`/student/lessons/${lesson.id}`}
-                            >
-                              Vào bài học
-                              <ArrowRight aria-hidden="true" size={18} />
-                            </Link>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  ) : null}
-                </section>
-              );
-            })}
-          </div>
-        ) : (
-          <EmptyState message="Chủ đề đang được chuẩn bị." />
-        )}
-      </QueryState>
-    </section>
-  );
+  return <StudentTopicsPageV4 />;
 }
 
 export function LessonsPage() {
@@ -396,98 +143,7 @@ export function LessonsPage() {
 }
 
 export function LessonDetailPage() {
-  const { lessonId = "" } = useParams();
-  const query = useLesson(lessonId);
-  const mastery = useMastery(query.data?.skills[0]?.skill.id ?? "");
-  const latestAssessment = useLatestAssessmentResult(lessonId);
-  return (
-    <QueryState loading={query.isLoading} error={query.error}>
-      {query.data ? (
-        <section className="learning-page">
-          <LearningBreadcrumb
-            items={[
-              { label: "Trang chủ", to: "/student" },
-              {
-                label: "Chủ đề Toán",
-                to: "/student/subjects/subject-math-1/topics",
-              },
-              { label: query.data.title },
-            ]}
-          />
-          <div className="lesson-detail-hero">
-            <div className="lesson-detail-main">
-              <h1>{query.data.title}</h1>
-              <div className="learning-actions">
-                <Link
-                  className="button"
-                  to={`/student/lessons/${lessonId}/learn`}
-                >
-                  <Play aria-hidden="true" size={18} />
-                  Học bài
-                </Link>
-                <Link
-                  className="button secondary"
-                  to={`/student/lessons/${lessonId}/practice`}
-                >
-                  Luyện tập
-                </Link>
-                <Link
-                  className="button secondary"
-                  to={`/student/lessons/${lessonId}/assessment`}
-                >
-                  Kiểm tra
-                </Link>
-              </div>
-            </div>
-            <aside
-              className="lesson-detail-summary lesson-detail-summary--with-cat"
-              aria-label="Tóm tắt bài học"
-            >
-              <Target aria-hidden="true" size={30} />
-              <strong>Kỹ năng chính</strong>
-              <span>{query.data.skills[0]?.skill.name}</span>
-              {mastery.data ? (
-                <small role="status">Mức kỹ năng: {formatMasteryLabel(mastery.data.level)}</small>
-              ) : null}
-              {latestAssessment.data ? (
-                <small>Lần kiểm tra gần nhất: {latestAssessment.data.correctCount}/{latestAssessment.data.total} câu đúng</small>
-              ) : null}
-              <small>
-                <Clock3 aria-hidden="true" size={15} /> {query.data.minutes}{" "}
-                phút
-              </small>
-              <img
-                className="learning-card-cat learning-card-cat--summary"
-                src="/images/cat-celebrate-cutout-v2.png"
-                alt=""
-                aria-hidden="true"
-              />
-            </aside>
-          </div>
-          <section className="lesson-skills">
-            <h2>Kỹ năng trong bài</h2>
-            {query.data.skills.map((lessonSkill) => (
-              <article key={lessonSkill.skill.id}>
-                <span
-                  className={
-                    lessonSkill.role === "PRIMARY"
-                      ? "learning-chip"
-                      : "learning-chip subdued"
-                  }
-                >
-                  {lessonSkill.role === "PRIMARY"
-                    ? "Kỹ năng mục tiêu"
-                    : "Kỹ năng hỗ trợ"}
-                </span>
-                <h3>{lessonSkill.skill.name}</h3>
-                <p>{lessonSkill.skill.observableIndicator}</p>
-              </article>
-            ))}
-          </section>
-        </section>
-      ) : null}
-    </QueryState>
-  );
+  return <StudentLessonDetailPageV4 />;
 }
 
 export function LearnPage() {
@@ -501,13 +157,29 @@ export function LearnPage() {
   return (
     <QueryState loading={query.isLoading} error={query.error}>
       {query.data ? (
-        <section className="learning-page">
+        <section className="learning-page learn-v4-page">
           <LearningBreadcrumb
             items={[
               { label: "Bài học", to: `/student/lessons/${lessonId}` },
               { label: "Học bài" },
             ]}
           />
+          <header className="learn-v4-banner">
+            <div className="learn-v4-banner-left">
+              <CatemyMiniCatSvg variant="catemy" className="learn-v4-banner-cat" />
+              <div>
+                <span className="learn-v4-banner-kicker">Học bài</span>
+                <h1>{query.data.title}</h1>
+              </div>
+            </div>
+            <Link
+              className="shv4-btn shv4-btn--yellow shv4-btn--sm"
+              to={`/student/lessons/${lessonId}/practice`}
+            >
+              <span>Luyện tập ngay</span>
+              <ArrowRight aria-hidden="true" size={17} />
+            </Link>
+          </header>
           {hasVideo || !hasContent ? (
             <LessonVideoPlayer
               video={query.data.video}
@@ -520,7 +192,6 @@ export function LearnPage() {
           lessonId === "lesson-num-read" ||
           lessonId === "lesson-num-write" ? (
             <section className="exercise-card" aria-label="Nội dung bài học">
-              <h1>{query.data.title}</h1>
               <LessonMaterialContent
                 components={query.data.components}
                 primaryVideo={query.data.video}
@@ -543,17 +214,18 @@ export function LearnPage() {
               ) : null}
               <div className="learning-actions lesson-material-actions">
                 <Link
-                  className="button secondary"
+                  className="shv4-btn shv4-btn--white shv4-btn--sm"
                   to={`/student/lessons/${lessonId}`}
                 >
                   <ArrowLeft aria-hidden="true" size={18} />
-                  Quay lại bài học
+                  <span>Quay lại bài học</span>
                 </Link>
                 <Link
-                  className="button"
+                  className="shv4-btn shv4-btn--yellow shv4-btn--sm"
                   to={`/student/lessons/${lessonId}/practice`}
                 >
-                  Đi tới luyện tập
+                  <span>Đi tới luyện tập</span>
+                  <ArrowRight aria-hidden="true" size={17} />
                 </Link>
               </div>
             </section>
@@ -633,7 +305,7 @@ export function PracticePage() {
   return (
     <QueryState loading={query.isLoading || lessonQuery.isLoading} error={query.error ?? lessonQuery.error}>
       {query.data?.[index] ? (
-        <section className="learning-page">
+        <section className="learning-page session-v4-page is-practice">
           <LearningBreadcrumb
             items={[
               { label: "Bài học", to: `/student/lessons/${lessonId}` },
@@ -847,7 +519,7 @@ export function AssessmentPage() {
   }
   if (result)
     return (
-      <section className="learning-page">
+      <section className="learning-page session-v4-page is-assessment">
         <CelebrationEffect
           event={result.mastery === "MASTERED" ? "MASTERED" : null}
           eventKey={
@@ -857,32 +529,36 @@ export function AssessmentPage() {
           }
           config={celebrationConfig}
         />
-        <section className="assessment-result">
-          <CheckCircle2 aria-hidden="true" size={46} />
+        <section className="assessment-result is-v4">
+          <CatemyMiniCatSvg
+            variant={result.mastery === "MASTERED" ? "yellow" : "catemy"}
+            className="assessment-v4-result-cat"
+          />
           <h1>
             {result.mastery === "MASTERED"
               ? "Em đã làm rất tốt!"
               : "Em đã hoàn thành bài kiểm tra"}
           </h1>
-          <p>
+          <p className="assessment-v4-score">
             Em trả lời đúng {result.correctCount}/{result.total} câu.
           </p>
-          <strong>Mức kỹ năng: {formatMasteryLabel(result.mastery)}</strong>
+          <strong className="assessment-v4-mastery">Mức kỹ năng: {formatMasteryLabel(result.mastery)}</strong>
           <p>{result.recommendation}</p>
           <div className="learning-actions">
             <Button
+              className="shv4-btn shv4-btn--yellow shv4-btn--sm"
               onClick={() => navigate(`/student/lessons/${lessonId}/practice`)}
             >
               Luyện thêm
             </Button>
             <Link
-              className="button secondary"
+              className="shv4-btn shv4-btn--white shv4-btn--sm"
               to="/student/profile/results"
             >
               Xem kết quả bài làm
             </Link>
             <Link
-              className="button secondary"
+              className="shv4-btn shv4-btn--white shv4-btn--sm"
               to={`/student/lessons/${lessonId}`}
             >
               Về bài học
@@ -902,7 +578,7 @@ export function AssessmentPage() {
     ? session.exercises.length - savedExerciseIds.size
     : 0;
   return (
-    <section className="learning-page">
+    <section className="learning-page session-v4-page is-assessment">
       <LearningBreadcrumb
         items={[
           { label: "Bài học", to: `/student/lessons/${lessonId}` },

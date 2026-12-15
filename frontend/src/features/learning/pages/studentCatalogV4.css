@@ -1,0 +1,160 @@
+/* Catemy V4 — Grades & Subjects Selection Pages */
+
+.scv4-page {
+  width: 100%;
+  color: #1b2559;
+  background: #ffffff;
+}
+
+.scv4-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.scv4-hero-wrap {
+  padding: 20px 0 28px;
+}
+
+.scv4-hero {
+  border-radius: 20px;
+  padding: 28px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  box-shadow: 0 12px 30px rgba(19, 27, 58, 0.16);
+}
+
+.scv4-hero--emerald {
+  background: linear-gradient(135deg, #00b86b 0%, #00d67d 100%);
+}
+
+.scv4-hero--blue {
+  background: linear-gradient(135deg, #2b4eff 0%, #5b4bff 100%);
+}
+
+.scv4-hero-heading {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.scv4-hero-cat {
+  width: 148px;
+  height: 128px;
+  border-radius: 16px;
+  border: 3px solid #1b2559;
+  box-shadow: 0 6px 0 #1b2559;
+  flex-shrink: 0;
+}
+
+.scv4-band {
+  width: 100%;
+  padding: 40px 0 52px;
+}
+
+.scv4-band--violet {
+  background: linear-gradient(135deg, #b800ff 0%, #d85bff 100%);
+}
+
+.scv4-band--cyan {
+  background: linear-gradient(135deg, #00d2ff 0%, #00e8a5 100%);
+}
+
+.scv4-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.scv4-card {
+  background: #ffffff;
+  border-radius: 16px;
+  border: 2.5px solid #1b2559;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.scv4-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 0 #1b2559;
+}
+
+.scv4-card.is-disabled {
+  opacity: 0.72;
+}
+
+.scv4-card.is-disabled:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.scv4-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.scv4-card-cat {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  border: 2.5px solid #1b2559;
+  flex-shrink: 0;
+}
+
+.scv4-badge {
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: #ffe01b;
+  color: #1b2559;
+  font-size: 0.8rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.scv4-badge--muted {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.scv4-card-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #1b2559;
+}
+
+.scv4-card-cta {
+  width: 100%;
+}
+
+@media (max-width: 960px) {
+  .scv4-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .scv4-hero {
+    flex-direction: column;
+    text-align: center;
+    padding: 22px 18px;
+  }
+
+  .scv4-hero-heading {
+    justify-content: center;
+  }
+
+  .scv4-grid {
+    grid-template-columns: 1fr;
+  }
+}

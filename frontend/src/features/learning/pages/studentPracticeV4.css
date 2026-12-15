@@ -1,0 +1,366 @@
+/* Catemy V4 — Student Practice Hub (Dedicated Practice Catalog) */
+
+.spv4-page {
+  width: 100%;
+  color: #1b2559;
+  background: #ffffff;
+}
+
+.spv4-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.spv4-hero-wrap {
+  padding: 20px 0 28px;
+}
+
+.spv4-hero {
+  border-radius: 20px;
+  padding: 28px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background: linear-gradient(135deg, #ff6b00 0%, #ff8e1f 100%);
+  box-shadow: 0 12px 30px rgba(255, 107, 0, 0.22);
+}
+
+.spv4-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.spv4-hero-heading {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.spv4-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.spv4-hero-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #1b2559;
+  font-size: 0.88rem;
+  font-weight: 900;
+  border: 2px solid #1b2559;
+}
+
+.spv4-hero-cat {
+  width: 152px;
+  height: 132px;
+  border-radius: 16px;
+  border: 3px solid #1b2559;
+  box-shadow: 0 6px 0 #1b2559;
+  flex-shrink: 0;
+}
+
+/* Filter + Practice Grid Band */
+.spv4-band {
+  width: 100%;
+  padding: 36px 0 48px;
+  background: linear-gradient(135deg, #00d2ff 0%, #00e8a5 100%);
+}
+
+/* Compact single-row filter toolbar */
+.spv4-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 24px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2.5px solid #1b2559;
+  box-shadow: 0 4px 0 #1b2559;
+}
+
+.spv4-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+
+.spv4-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.spv4-seg-btn:hover {
+  background: #e2e8f0;
+  color: #1b2559;
+}
+
+.spv4-seg-btn.is-active {
+  background: #131b3a;
+  color: #ffffff;
+}
+
+.spv4-seg-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(19, 27, 58, 0.1);
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.spv4-seg-btn.is-active .spv4-seg-count {
+  background: #ffe01b;
+  color: #131b3a;
+}
+
+.spv4-toolbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+}
+
+.spv4-select-wrap,
+.spv4-search-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1b2559;
+}
+
+.spv4-select-wrap:focus-within,
+.spv4-search-wrap:focus-within {
+  border-color: #2b4eff;
+  background: #ffffff;
+}
+
+.spv4-select {
+  border: none;
+  background: transparent;
+  color: #1b2559;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  max-width: 230px;
+  cursor: pointer;
+  outline: none;
+}
+
+.spv4-search-input {
+  border: none;
+  background: transparent;
+  color: #1b2559;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  width: 170px;
+  outline: none;
+}
+
+.spv4-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: #e2e8f0;
+  color: #334155;
+  cursor: pointer;
+}
+
+.spv4-reset-btn {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid #1b2559;
+  background: #ffe01b;
+  color: #1b2559;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+/* Practice Cards */
+.spv4-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.spv4-card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 2.5px solid #1b2559;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.spv4-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 0 #1b2559;
+}
+
+.spv4-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spv4-card-cat {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 2px solid #1b2559;
+  flex-shrink: 0;
+}
+
+.spv4-card-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.spv4-status {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.spv4-status--done {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.spv4-status--active {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.spv4-status--new {
+  background: #eef4ff;
+  color: #2b4eff;
+}
+
+.spv4-topic-tag {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #64748b;
+  text-align: right;
+}
+
+.spv4-card-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #1b2559;
+  line-height: 1.35;
+}
+
+.spv4-progress {
+  display: grid;
+  gap: 6px;
+}
+
+.spv4-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #334155;
+}
+
+.spv4-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.spv4-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff6b00 0%, #ffe01b 100%);
+}
+
+.spv4-progress-fill.is-done {
+  background: #00b86b;
+}
+
+.spv4-card-cta {
+  width: 100%;
+}
+
+@media (max-width: 980px) {
+  .spv4-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .spv4-hero {
+    flex-direction: column;
+    text-align: center;
+    padding: 22px 18px;
+  }
+
+  .spv4-hero-copy,
+  .spv4-hero-heading,
+  .spv4-hero-stats {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .spv4-grid {
+    grid-template-columns: 1fr;
+  }
+}

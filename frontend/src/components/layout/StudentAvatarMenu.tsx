@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { BarChart3, ClipboardList, Link2, LogOut, UserRound } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { CatemyAvatarSvg } from "../ui/CatemyMascot";
 
 export function StudentAvatarMenu({
   logout,
@@ -112,7 +113,7 @@ export function StudentAvatarMenu({
           });
         }}
       >
-        <UserRound aria-hidden="true" size={22} />
+        <CatemyAvatarSvg className="student-avatar-cat-svg" />
       </button>
       {open ? (
         <div

@@ -10,7 +10,7 @@ const MASTERY_LABELS: Record<string, string> = {
 export function formatMasteryLabel(level: string | undefined) {
   if (!level) return "Chưa đủ dữ liệu";
   const label = MASTERY_LABELS[level] ?? "Chưa đủ dữ liệu";
-  return level === "NOT_STARTED" ? label : `${label} (thử nghiệm)`;
+  return label;
 }
 
 export type MasteryEvaluation = {

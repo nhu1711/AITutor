@@ -356,4 +356,62 @@ class AiTutorServiceTest {
             Map.of("count", 3));
     assertTrue(notLeaked.valid());
   }
+
+  @Test
+  void confirmsCorrectVietnameseWordAnswerAndFiltersVisualAidByExerciseType() {
+    when(curriculum.student(session)).thenReturn(7L);
+    when(repo.findOwnedAttemptContext(50L, 7L))
+        .thenReturn(practiceCtx("PRACTICE", "IN_PROGRESS", "NUM-01"));
+    when(configService.resolveActiveConfig())
+        .thenReturn(config(true, false, List.of("NUM-01"), 3, true));
+    when(configService.isEmergencyDisabled()).thenReturn(false);
+    when(repo.findSessionByAttempt(50L)).thenReturn(null);
+    when(repo.createSession(50L, 7L, 200L, 101L, 10L)).thenReturn(500L);
+    when(repo.insertInteraction(
+            anyLong(), anyInt(), anyString(), any(), any(), any(), anyString(), anyString(), any(), any(), any(), any(), any()))
+        .thenReturn(906L);
+
+    // Student replies with Vietnamese word "năm ạ" matching option c5 ("5") -> confirmed warmly without fallback
+    var confirmed =
+        service.interact(
+            session, "attempt-50", new AiTutorInteractRequest("STUDENT_REPLY", "năm ạ"));
+    assertEquals("AI_HINT_GENERATED", confirmed.outcome());
+    assertTrue(confirmed.message().contains("Chính xác rồi"));
+    assertTrue(confirmed.message().contains("Kiểm tra"));
+    verifyNoInteractions(provider);
+
+    // COUNTING_OBJECTS must be stripped on NUMBER_RECOGNITION exercises
+    var recognitionQuestion = Map.<String, Object>of("type", "NUMBER_RECOGNITION", "displayedNumber", 7);
+    var stripped =
+        validator.validateProviderOutput(
+            "{\"responseType\":\"GUIDING_QUESTION\",\"supportLevel\":1,\"message\":\"Em nhìn hình dáng chữ số trên màn hình nhé!\",\"requiresStudentResponse\":true,\"visualAid\":{\"kind\":\"COUNTING_OBJECTS\",\"item\":\"star\",\"count\":3,\"caption\":\"3 ngôi sao\"}}",
+            1,
+            List.of("GUIDING_QUESTION"),
+            recognitionQuestion,
+            Map.of("value", 7));
+    assertTrue(stripped.valid());
+    assertEquals(null, stripped.visualAid());
+
+    // COMPARE_GROUPS & NUMBER_SEQUENCE_EXAMPLE are accepted when different from exercise
+    var compareRes =
+        validator.validateProviderOutput(
+            "{\"responseType\":\"FOCUSED_HINT\",\"supportLevel\":2,\"message\":\"Mình thử so sánh 2 quả táo và 4 quả táo nhé!\",\"requiresStudentResponse\":true,\"visualAid\":{\"kind\":\"COMPARE_GROUPS\",\"item\":\"apple\",\"leftCount\":2,\"rightCount\":4,\"caption\":\"Ví dụ so sánh\"}}",
+            2,
+            List.of("FOCUSED_HINT"),
+            Map.of("type", "COMPARISON", "comparisonNumbers", List.of(5, 8)),
+            Map.of("symbol", "<"));
+    assertTrue(compareRes.valid());
+    assertEquals("COMPARE_GROUPS", compareRes.visualAid().kind());
+
+    var seqRes =
+        validator.validateProviderOutput(
+            "{\"responseType\":\"FOCUSED_HINT\",\"supportLevel\":2,\"message\":\"Ví dụ trong dãy 2, 3, ?, 5 thì số ở giữa là mấy nhỉ?\",\"requiresStudentResponse\":true,\"visualAid\":{\"kind\":\"NUMBER_SEQUENCE_EXAMPLE\",\"sequence\":[2,3,null,5],\"caption\":\"Ví dụ dãy số\"}}",
+            2,
+            List.of("FOCUSED_HINT"),
+            Map.of("type", "MISSING_NUMBER", "numberSequence", List.of(6, 7, 8)),
+            Map.of("value", 7));
+    assertTrue(seqRes.valid());
+    assertEquals("NUMBER_SEQUENCE_EXAMPLE", seqRes.visualAid().kind());
+    assertEquals(4, seqRes.visualAid().sequence().size());
+  }
 }

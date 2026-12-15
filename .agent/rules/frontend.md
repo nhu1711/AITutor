@@ -9,12 +9,16 @@
 
 ## Catemy visual language
 
-- Preserve the established Catemy learning style: calm white space, friendly illustrated cat artwork, soft rounded surfaces, and an approachable child-friendly tone. Reuse assets in `frontend/public/images/` rather than replacing the visual identity per page.
-- Use `Nunito` as the shared UI typeface (body, labels, inputs, buttons, and headings). Keep headings strong and compact with weight 800–900; use sentence case or clear Vietnamese title case. Do not introduce a second display font without an explicit design decision.
-- Authentication pages use the full-bleed `auth-learning-cats.png` scene with a readable frosted-white form card aligned to the left on desktop and centered on tablet/phone. The form card, not decorative artwork, must remain the focal interaction area.
-- Use the established palette and tokens: navy text (`#24436b`), teal primary actions (`#168a9c`), pale-teal fields (`#f2fbff`), and warm-yellow accents (`#fff0ad`). Avoid harsh saturated purple or unrelated page-specific palettes.
-- Use large rounded corners, generous vertical rhythm, high-contrast labels, visible focus states, and sufficiently large controls for touch. Inputs and error/success states must remain clear without relying only on color.
-- At narrow widths, reduce or reposition decorative background artwork, keep the form within the viewport with consistent side padding, and never let the logo, heading, or buttons overflow.
+- **Student-facing pages (Catemy V4 direction):**
+  - Follow the unified vibrant **Catemy V4** home aesthetic: razor-sharp saturated colors with **very subtle diagonal gradients** (`#d60087 → #ea3ca6`, `#b800ff → #d85bff`, `#00d2ff → #00e8a5`, `#ff6b00 → #ff8e1f`, `#ffd600 → #ffe84a`), deep navy text/strokes (`#1b2559`), and crisp white surfaces.
+  - Use the **2-tier folder-tab header** (`StudentLayout` in `Layouts.tsx`): white top row with rounded-top active folder tabs merging seamlessly into the matching colored sub-navigation bar (`min-height: 46px`, `html { scrollbar-gutter: stable; }` to prevent layout shifts). Dropdown triggers inside the sub-nav must match sibling link styling (transparent background, identical height, only a `ChevronDown` arrow distinguishes them) and expand sub-columns only on explicit user interaction.
+  - Prefer **square-ish crisp cards (`border-radius: 12–14px`)** with strong contrast (Tate Kids full-bleed cards with floating white pills that invert to jet-black `#000000` on hover, or 50/50 split feature cards) and **chunky 3D tactile buttons** (`.shv4-btn--yellow` primary, `.shv4-btn--white` secondary, `2.5px` `#1b2559` border + `4px` bottom edge shadow).
+  - **Use Pop-Art Flat Graphic SVG Cat mascots (`frontend/src/components/ui/CatemyMascot.tsx`) proactively instead of generic icons** for hero scenes, topic headers, lesson cards, empty states, and mascot avatars so the student space feels unmistakably alive and cohesive.
+  - **Anti-AI-slop & visual conciseness:** Do NOT add redundant explanatory subtitles or `<small>` filler lines under self-evident labels (e.g., Grade/Subject dropdown items, lesson cards, section titles). Keep Vietnamese copy short, bold, and immediately actionable for Grade 1 learners.
+- **Typography:** Use `Nunito` as the shared UI typeface (body, labels, inputs, buttons, and headings). Keep headings strong and compact with weight 800–900; do not introduce a second display font without an explicit design decision.
+- **Authentication pages:** Use the full-bleed `auth-learning-cats.png` scene with a readable frosted-white form card aligned to the left on desktop and centered on tablet/phone.
+- **Teacher / Parent / Admin pages:** Keep calm, high-contrast minimal surfaces (`#24436b` navy text, `#168a9c` teal accents, clean tables/cards) without carrying overly bright kid-oriented bands into adult dashboards.
+- At narrow widths, keep the layout within the viewport with consistent side padding, 44px+ touch targets, and never let the logo, heading, or buttons overflow.
 
 ## Learning-area UI reference
 

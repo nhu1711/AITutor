@@ -81,18 +81,158 @@ public class AiResponseValidator {
       List<String> quickReplies,
       AiVisualAid visualAid) {}
 
+  public enum StudentAnswerMatch {
+    MATCHED_CORRECT,
+    MENTIONED_WRONG,
+    NONE
+  }
+
   private static final Pattern NUMBER_MENTION = Pattern.compile("(?<!\\d)\\d{1,3}(?!\\d)");
+  private static final Pattern COMPARISON_MENTION = Pattern.compile("([<>]=?|=)");
 
   public boolean studentMentionedAnswerAttempt(String message) {
     if (message == null || message.isBlank()) return false;
     String lower = message.trim().toLowerCase(Locale.ROOT);
     if (NUMBER_MENTION.matcher(lower).find()) return true;
-    return lower.contains("đếm được")
-        || lower.contains("ra kết quả")
-        || lower.contains("đúng không")
-        || lower.contains("phải không")
-        || lower.contains("bằng mấy")
-        || lower.contains("được mấy");
+    if (COMPARISON_MENTION.matcher(lower).find()) return true;
+    String folded = foldVietnamese(lower);
+    if (folded.contains("dem duoc")
+        || folded.contains("ra ket qua")
+        || folded.contains("dung khong")
+        || folded.contains("phai khong")
+        || folded.contains("bang may")
+        || folded.contains("duoc may")
+        || folded.contains("lon hon")
+        || folded.contains("be hon")
+        || folded.contains("nho hon")
+        || folded.contains("bang nhau")) {
+      return true;
+    }
+    return !extractStudentMentionedNumbers(folded).isEmpty();
+  }
+
+  /**
+   * Evaluates whether the student's chat message already states the exercise's final answer
+   * (supporting digits, Vietnamese number words 0..100, and comparison symbols) using the
+   * backend-only privateAnswerKey.
+   */
+  public StudentAnswerMatch evaluateStudentChatAnswer(
+      String studentMsg,
+      Map<String, Object> publicQuestionData,
+      Map<String, Object> privateAnswerKey) {
+    if (studentMsg == null || studentMsg.isBlank() || privateAnswerKey == null || privateAnswerKey.isEmpty()) {
+      return StudentAnswerMatch.NONE;
+    }
+    String folded = foldVietnamese(studentMsg.trim());
+    // If student says they don't know or are asking for help, never treat as an answer attempt.
+    if (folded.contains("khong biet")
+        || folded.contains("ko biet")
+        || folded.contains("chua hieu")
+        || folded.contains("khong hieu")
+        || folded.contains("goi y")) {
+      return StudentAnswerMatch.NONE;
+    }
+
+    Set<String> answerTokens = extractSensitiveAnswerTokens(publicQuestionData, privateAnswerKey);
+    if (answerTokens.isEmpty()) {
+      return studentMentionedAnswerAttempt(studentMsg)
+          ? StudentAnswerMatch.MENTIONED_WRONG
+          : StudentAnswerMatch.NONE;
+    }
+
+    // 1. Check comparison answers (<, >, =)
+    String studentCmp = extractComparisonSymbol(studentMsg, folded);
+    if (studentCmp != null) {
+      for (String token : answerTokens) {
+        if (studentCmp.equals(token.trim())) {
+          return StudentAnswerMatch.MATCHED_CORRECT;
+        }
+      }
+      return StudentAnswerMatch.MENTIONED_WRONG;
+    }
+
+    // 2. Check numeric answers (digits or Vietnamese words)
+    Set<Integer> mentionedNumbers = extractStudentMentionedNumbers(folded);
+    if (!mentionedNumbers.isEmpty()) {
+      // Only confirm when student gives a single clear candidate (or their final stated number)
+      // to avoid confirming when they recite a counting sequence like "1 2 3 4 5".
+      if (mentionedNumbers.size() == 1) {
+        int candidate = mentionedNumbers.iterator().next();
+        for (String token : answerTokens) {
+          if (String.valueOf(candidate).equals(token.trim())) {
+            return StudentAnswerMatch.MATCHED_CORRECT;
+          }
+        }
+      }
+      return StudentAnswerMatch.MENTIONED_WRONG;
+    }
+
+    return StudentAnswerMatch.NONE;
+  }
+
+  private String extractComparisonSymbol(String raw, String folded) {
+    if (raw.contains(">") || folded.contains("lon hon") || folded.contains("nhieu hon")) return ">";
+    if (raw.contains("<") || folded.contains("be hon") || folded.contains("nho hon") || folded.contains("it hon")) {
+      return "<";
+    }
+    if (raw.contains("=") || folded.contains("bang nhau") || folded.contains("dau bang")) return "=";
+    return null;
+  }
+
+  private Set<Integer> extractStudentMentionedNumbers(String folded) {
+    var found = new LinkedHashSet<Integer>();
+    var matcher = NUMBER_MENTION.matcher(folded);
+    while (matcher.find()) {
+      try {
+        int val = Integer.parseInt(matcher.group());
+        if (val >= 0 && val <= 100) found.add(val);
+      } catch (NumberFormatException ignored) {
+        // ignore
+      }
+    }
+    if (!found.isEmpty()) return found;
+
+    // Check Vietnamese words from longest/highest (100 down to 0) to avoid matching "mot" inside "muoi mot"
+    for (int n = 100; n >= 0; n--) {
+      for (String phrase : vietnameseNumberPhrases(n)) {
+        Pattern p = Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(phrase) + "(?![\\p{L}\\d])");
+        if (p.matcher(folded).find()) {
+          // Avoid false positive for "mot" in common phrases like "mot chut", "mot lan", "mot chut xiu"
+          if (n == 1 && (folded.contains("mot chut") || folded.contains("mot lan") || folded.contains("mot xiu"))) {
+            continue;
+          }
+          found.add(n);
+          // Remove matched phrase so sub-words aren't double-counted
+          folded = p.matcher(folded).replaceAll(" ");
+          break;
+        }
+      }
+    }
+    return found;
+  }
+
+  private static List<String> vietnameseNumberPhrases(int n) {
+    if (n == 0) return List.of("khong");
+    if (n == 100) return List.of("mot tram", "tram");
+    String[] units = {"khong", "mot", "hai", "ba", "bon", "nam", "sau", "bay", "tam", "chin"};
+    if (n < 10) {
+      if (n == 4) return List.of("bon", "tu");
+      return List.of(units[n]);
+    }
+    if (n == 10) return List.of("muoi");
+    if (n < 20) {
+      int u = n % 10;
+      if (u == 5) return List.of("muoi lam", "muoi nam");
+      return List.of("muoi " + units[u]);
+    }
+    int t = n / 10;
+    int u = n % 10;
+    String tenPrefix = units[t] + " muoi";
+    if (u == 0) return List.of(tenPrefix);
+    if (u == 1) return List.of(tenPrefix + " mot");
+    if (u == 4) return List.of(tenPrefix + " bon", tenPrefix + " tu");
+    if (u == 5) return List.of(tenPrefix + " lam", tenPrefix + " nam");
+    return List.of(tenPrefix + " " + units[u]);
   }
 
   private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
@@ -194,7 +334,7 @@ public class AiResponseValidator {
     int clampedLevel = Math.max(1, Math.min(allowedMaxSupportLevel, rawLevel));
 
     String message = node.path("message").asText("").trim();
-    if (message.isEmpty() || message.length() > 750) {
+    if (message.isEmpty() || message.length() > 1000) {
       return invalid("INVALID_MESSAGE_LENGTH");
     }
 
@@ -266,11 +406,12 @@ public class AiResponseValidator {
 
     return switch (kind) {
       case "COUNTING_OBJECTS" -> {
+        if (!isCountingObjectsExercise(publicQuestionData)) yield null;
         int count = aidNode.path("count").asInt(0);
         if (count < 1 || count > 10 || answerTokens.contains(String.valueOf(count))) yield null;
         String item = normalizeVisualItem(aidNode.path("item").asText("apple"));
         yield new AiVisualAid(
-            kind, item, count, null, null, null, null, null, null, null, null, safeCaption);
+            kind, item, count, null, null, null, null, null, null, null, null, null, safeCaption);
       }
       case "ADD_SUB_GROUPS" -> {
         int left = aidNode.path("leftCount").asInt(0);
@@ -283,7 +424,38 @@ public class AiResponseValidator {
         if (answerTokens.contains(String.valueOf(result))) yield null;
         String item = normalizeVisualItem(aidNode.path("item").asText("apple"));
         yield new AiVisualAid(
-            kind, item, null, left, right, op, null, null, null, null, null, safeCaption);
+            kind, item, null, left, right, op, null, null, null, null, null, null, safeCaption);
+      }
+      case "COMPARE_GROUPS" -> {
+        int left = aidNode.path("leftCount").asInt(0);
+        int right = aidNode.path("rightCount").asInt(0);
+        if (left < 1 || left > 8 || right < 1 || right > 8 || left == right) yield null;
+        if (matchesComparisonExerciseNumbers(publicQuestionData, left, right)) yield null;
+        String item = normalizeVisualItem(aidNode.path("item").asText("apple"));
+        yield new AiVisualAid(
+            kind, item, null, left, right, null, null, null, null, null, null, null, safeCaption);
+      }
+      case "NUMBER_SEQUENCE_EXAMPLE" -> {
+        JsonNode seqNode = aidNode.path("sequence");
+        if (!seqNode.isArray() || seqNode.size() < 3 || seqNode.size() > 5) yield null;
+        List<Integer> seq = new ArrayList<>();
+        int nullCount = 0;
+        for (JsonNode item : seqNode) {
+          if (item == null || item.isNull()) {
+            seq.add(null);
+            nullCount++;
+          } else if (item.isInt()) {
+            int val = item.asInt();
+            if (val < 0 || val > 100) yield null;
+            seq.add(val);
+          } else {
+            yield null;
+          }
+        }
+        if (nullCount > 1) yield null;
+        if (matchesExerciseSequence(publicQuestionData, seq)) yield null;
+        yield new AiVisualAid(
+            kind, null, null, null, null, null, null, null, null, null, null, seq, safeCaption);
       }
       case "TENS_UNITS" -> {
         int tens = aidNode.path("tens").asInt(-1);
@@ -292,10 +464,75 @@ public class AiResponseValidator {
         int total = tens * 10 + ones;
         if (answerTokens.contains(String.valueOf(total))) yield null;
         yield new AiVisualAid(
-            kind, null, null, null, null, null, tens, ones, null, null, null, safeCaption);
+            kind, null, null, null, null, null, tens, ones, null, null, null, null, safeCaption);
       }
       default -> null;
     };
+  }
+
+  public static boolean isCountingObjectsExercise(Map<String, Object> publicQuestionData) {
+    if (publicQuestionData == null || publicQuestionData.isEmpty()) return true;
+    if (publicQuestionData.get("objects") instanceof List<?> objects && !objects.isEmpty()) {
+      return true;
+    }
+    String type = String.valueOf(publicQuestionData.getOrDefault("type", "")).trim().toUpperCase(Locale.ROOT);
+    if (type.contains("RECOGNITION")
+        || type.contains("SPEAKING")
+        || type.contains("WRITING")
+        || type.contains("COMPARISON")
+        || type.contains("ORDERING")
+        || type.contains("SEQUENCE")
+        || type.contains("MISSING")
+        || type.contains("PLACE_VALUE")
+        || type.contains("OPERATION")
+        || type.contains("SORTING")) {
+      return false;
+    }
+    if (publicQuestionData.get("displayedNumber") != null
+        || publicQuestionData.get("comparisonNumbers") != null
+        || publicQuestionData.get("numberSequence") != null
+        || publicQuestionData.get("orderingNumbers") != null
+        || publicQuestionData.get("operations") != null) {
+      return false;
+    }
+    String instruction = foldVietnamese(String.valueOf(publicQuestionData.getOrDefault("instruction", "")));
+    return instruction.contains("dem") && (instruction.contains("bao nhieu") || instruction.contains("do vat") || instruction.contains("hinh") || instruction.contains("qua"));
+  }
+
+  private boolean matchesComparisonExerciseNumbers(
+      Map<String, Object> publicQuestionData, int left, int right) {
+    if (publicQuestionData == null) return false;
+    if (publicQuestionData.get("comparisonNumbers") instanceof List<?> cmp && cmp.size() == 2) {
+      try {
+        int a = Integer.parseInt(String.valueOf(cmp.get(0)).trim());
+        int b = Integer.parseInt(String.valueOf(cmp.get(1)).trim());
+        return (left == a && right == b) || (left == b && right == a);
+      } catch (NumberFormatException ignored) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  private boolean matchesExerciseSequence(
+      Map<String, Object> publicQuestionData, List<Integer> candidate) {
+    if (publicQuestionData == null) return false;
+    if (publicQuestionData.get("numberSequence") instanceof List<?> seq && !seq.isEmpty()) {
+      List<Integer> existing = new ArrayList<>();
+      for (Object item : seq) {
+        if (item == null) {
+          existing.add(null);
+        } else {
+          try {
+            existing.add(Integer.parseInt(String.valueOf(item).trim()));
+          } catch (NumberFormatException ignored) {
+            return false;
+          }
+        }
+      }
+      return existing.equals(candidate);
+    }
+    return false;
   }
 
   private String normalizeVisualItem(String raw) {
@@ -371,7 +608,7 @@ public class AiResponseValidator {
         }
       }
     }
-    for (String key : List.of("value", "count")) {
+    for (String key : List.of("value", "count", "operator", "symbol", "correctNumber")) {
       if (answerKey.get(key) != null) {
         tokens.add(String.valueOf(answerKey.get(key)).trim().toLowerCase(Locale.ROOT));
       }

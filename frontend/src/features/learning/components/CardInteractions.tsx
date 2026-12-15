@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { Exercise } from "../../../types/learning";
 import { RoundTensSorting } from "./RoundTensSorting";
+import { MathObjectArtwork } from "./MathObjectArtwork";
 
 export function MatchingExercise({ exercise, pairs, onChange }: { exercise: Exercise; pairs: Array<{ leftId: string; rightId: string }>; onChange: (pairs: Array<{ leftId: string; rightId: string }>) => void }) {
   const [selectedLeft, setSelectedLeft] = useState<string>();
@@ -43,7 +44,7 @@ export function SortingExercise({ exercise, values, onChange }: { exercise: Exer
   }
   if (exercise.skillId === "skill-num-09") return <RoundTensSorting exercise={exercise} values={values} onChange={onChange} />;
   return <div className="drag-drop-exercise" aria-label="Phân loại đồ vật">
-    <div className="exercise-object-board">{exercise.objects.map((object) => <div className="number-order-card" key={object.id}><strong>{object.symbol}</strong><span>{object.label}</span><div className="number-order-actions">{categories.map((category) => <button key={category.id} type="button" aria-pressed={values[object.id] === category.id} className={values[object.id] === category.id ? "is-selected" : ""} onClick={() => onChange({ ...values, [object.id]: category.id })}>{category.label}</button>)}</div></div>)}</div>
+    <div className="exercise-object-board">{exercise.objects.map((object) => <div className="number-order-card" key={object.id}><strong className="math-art-slot"><MathObjectArtwork symbol={object.symbol} className="math-object-art is-sort" /></strong><span>{object.label}</span><div className="number-order-actions">{categories.map((category) => <button key={category.id} type="button" aria-pressed={values[object.id] === category.id} className={values[object.id] === category.id ? "is-selected" : ""} onClick={() => onChange({ ...values, [object.id]: category.id })}>{category.label}</button>)}</div></div>)}</div>
     <div className="drop-zone"><strong>Đã phân loại</strong>{categories.map((category) => <p key={category.id}>{category.label}: {Object.values(values).filter((value) => value === category.id).length}</p>)}</div>
   </div>;
 }

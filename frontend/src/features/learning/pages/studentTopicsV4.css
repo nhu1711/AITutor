@@ -1,0 +1,293 @@
+/* Catemy V4 — Subject Topics & Lesson Cards Page */
+
+.stv4-page {
+  width: 100%;
+  color: #1b2559;
+  background: #ffffff;
+}
+
+.stv4-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* 1. HERO STRIP */
+.stv4-hero-wrap {
+  padding: 20px 0 28px;
+}
+
+.stv4-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.stv4-breadcrumb a {
+  color: #2b4eff;
+  text-decoration: none;
+}
+
+.stv4-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.stv4-hero {
+  border-radius: 20px;
+  padding: 28px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background: linear-gradient(135deg, #2b4eff 0%, #5b4bff 100%);
+  box-shadow: 0 12px 30px rgba(43, 78, 255, 0.2);
+}
+
+.stv4-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.stv4-hero-heading {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.stv4-hero-cat {
+  width: 152px;
+  height: 132px;
+  border-radius: 16px;
+  border: 3px solid #1b2559;
+  box-shadow: 0 6px 0 #1b2559;
+  flex-shrink: 0;
+}
+
+/* 2. FULL-WIDTH COLOR TOPIC BANDS */
+.stv4-topic-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.stv4-topic-band {
+  width: 100%;
+  padding: 36px 0;
+  scroll-margin-top: 120px;
+}
+
+.stv4-topic-band--violet {
+  background: linear-gradient(135deg, #b800ff 0%, #d85bff 100%);
+}
+
+.stv4-topic-band--cyan {
+  background: linear-gradient(135deg, #00d2ff 0%, #00e8a5 100%);
+}
+
+.stv4-topic-band--orange {
+  background: linear-gradient(135deg, #ff6b00 0%, #ff8e1f 100%);
+}
+
+.stv4-topic-band--yellow {
+  background: linear-gradient(135deg, #ffd600 0%, #ffe84a 100%);
+}
+
+/* Collapsible Topic Header Bar */
+.stv4-topic-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 2.5px solid #1b2559;
+  background: #ffffff;
+  color: #1b2559;
+  box-shadow: 0 5px 0 #1b2559;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.stv4-topic-toggle:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 #1b2559;
+}
+
+.stv4-topic-toggle:focus-visible {
+  outline: 3px solid #ffe01b;
+  outline-offset: 3px;
+}
+
+.stv4-topic-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.stv4-topic-cat {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  border: 2px solid #1b2559;
+  flex-shrink: 0;
+}
+
+.stv4-topic-kicker {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #ffe01b;
+  color: #1b2559;
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.stv4-topic-name {
+  display: block;
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  font-weight: 900;
+  color: #1b2559;
+  line-height: 1.25;
+}
+
+.stv4-topic-toggle-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.stv4-topic-count {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #131b3a;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+/* 3. LESSON CARDS GRID */
+.stv4-lesson-grid {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stv4-lesson-card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 2.5px solid #1b2559;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.stv4-lesson-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 0 #1b2559;
+}
+
+.stv4-lesson-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stv4-lesson-cat {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 2px solid #1b2559;
+  flex-shrink: 0;
+}
+
+.stv4-lesson-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.stv4-lesson-num {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #eef4ff;
+  color: #2b4eff;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.stv4-lesson-time {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.stv4-lesson-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #1b2559;
+  line-height: 1.35;
+}
+
+.stv4-lesson-cta {
+  width: 100%;
+}
+
+/* RESPONSIVE */
+@media (max-width: 980px) {
+  .stv4-lesson-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .stv4-hero {
+    flex-direction: column;
+    text-align: center;
+    padding: 22px 18px;
+  }
+
+  .stv4-hero-copy,
+  .stv4-hero-heading {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stv4-lesson-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stv4-topic-count {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stv4-topic-toggle,
+  .stv4-lesson-card {
+    transition: none;
+  }
+}

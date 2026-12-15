@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, Mic, MicOff, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { Mic, MicOff, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
+import { CatemyAvatarSvg } from "../../../components/ui/CatemyMascot";
 import type {
   AiTutorMessage,
   AiTutorRequestType,
@@ -200,7 +201,7 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
           aria-expanded={false}
         >
           <span className="ai-tutor-avatar" aria-hidden="true">
-            <Bot size={22} />
+            <CatemyAvatarSvg className="ai-tutor-cat-svg" />
           </span>
           <span>Cần trợ giúp? Hỏi AI Tutor</span>
           <Sparkles aria-hidden="true" size={18} />
@@ -210,7 +211,7 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
           <header className="ai-tutor-header">
             <div className="ai-tutor-title">
               <span className="ai-tutor-avatar" aria-hidden="true">
-                <Bot size={22} />
+                <CatemyAvatarSvg className="ai-tutor-cat-svg" />
               </span>
               <div>
                 <strong>AI Tutor · Bạn học cùng em</strong>

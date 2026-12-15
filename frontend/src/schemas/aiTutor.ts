@@ -30,7 +30,13 @@ export const aiTutorStateSchema = z.object({
 });
 
 export const aiVisualAidSchema = z.object({
-  kind: z.enum(["COUNTING_OBJECTS", "ADD_SUB_GROUPS", "TENS_UNITS"]),
+  kind: z.enum([
+    "COUNTING_OBJECTS",
+    "COMPARE_GROUPS",
+    "NUMBER_SEQUENCE_EXAMPLE",
+    "ADD_SUB_GROUPS",
+    "TENS_UNITS",
+  ]),
   item: z.string().nullable().optional(),
   count: z.number().int().nullable().optional(),
   leftCount: z.number().int().nullable().optional(),
@@ -41,6 +47,7 @@ export const aiVisualAidSchema = z.object({
   start: z.number().int().nullable().optional(),
   end: z.number().int().nullable().optional(),
   highlight: z.number().int().nullable().optional(),
+  sequence: z.array(z.number().int().nullable()).nullable().optional(),
   caption: z.string().nullable().optional(),
 });
 

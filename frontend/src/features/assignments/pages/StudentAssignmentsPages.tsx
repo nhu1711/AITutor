@@ -13,7 +13,16 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "../../../components/ui/Button";
+import {
+  CatemyAvatarSvg,
+  CatemyExploreSvg,
+  CatemyMiniCatSvg,
+  type MiniCatVariant,
+} from "../../../components/ui/CatemyMascot";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/ui/States";
+import "../../learning/pages/studentHomeV4.css";
+import "../../learning/pages/studentPracticeV4.css";
+import "./studentAssignmentsV4.css";
 import { LearningBreadcrumb } from "../../learning/pages/LearningPages";
 import { ExerciseRenderer } from "../../learning/components/ExerciseRenderer";
 import { ExerciseSessionFrame } from "../../learning/components/ExerciseSessionFrame";
@@ -129,193 +138,230 @@ export function StudentAssignmentsPage() {
     [filter, items],
   );
 
+  const assignmentCats: MiniCatVariant[] = [
+    "catemy",
+    "orange",
+    "pinkpatch",
+    "yellow",
+    "blue",
+    "black",
+  ];
+
   return (
-    <section className="learning-page student-assignments-page">
-      <LearningBreadcrumb
-        items={[
-          { label: "Trang chủ", to: "/student" },
-          { label: "Bài được giao" },
-        ]}
-      />
-      <header className="assignments-hero">
-        <div>
-          <span className="learning-chip">Nhiệm vụ của em</span>
-          <h1>Bài được giao</h1>
-          <p>
-            Xem các bài luyện tập và bài kiểm tra thầy cô giao, bắt đầu hoặc tiếp tục ngay tại đây.
-          </p>
-        </div>
-        <div className="assignments-summary-pills" aria-label="Tóm tắt bài được giao">
-          <div className="assignments-stat assignments-stat--todo">
-            <strong>{counts.todo}</strong>
-            <span>Cần làm</span>
-          </div>
-          <div className="assignments-stat assignments-stat--progress">
-            <strong>{counts.inProgress}</strong>
-            <span>Đang làm</span>
-          </div>
-          <div className="assignments-stat assignments-stat--done">
-            <strong>{counts.completed}</strong>
-            <span>Đã xong</span>
+    <div className="sav4-page student-assignments-page">
+      <section className="sav4-hero-wrap">
+        <div className="sav4-container">
+          <div className="sav4-hero">
+            <div className="sav4-hero-copy">
+              <h1 className="sav4-hero-heading">
+                <span className="shv4-sticker shv4-sticker--yellow">Bài</span>
+                <span className="shv4-sticker shv4-sticker--sky">được giao</span>
+              </h1>
+              <div className="sav4-stats" aria-label="Tóm tắt bài được giao">
+                <span className="sav4-stat-pill">
+                  <strong>{counts.todo}</strong> Cần làm
+                </span>
+                <span className="sav4-stat-pill">
+                  <strong>{counts.inProgress}</strong> Đang làm
+                </span>
+                <span className="sav4-stat-pill">
+                  <strong>{counts.completed}</strong> Đã xong
+                </span>
+              </div>
+            </div>
+            <CatemyExploreSvg className="sav4-hero-cat" />
           </div>
         </div>
-      </header>
+      </section>
 
-      <div className="assignments-filters" role="group" aria-label="Lọc bài được giao">
-        {(
-          [
-            ["ALL", `Tất cả (${counts.total})`],
-            ["TODO", `Cần làm (${counts.todo})`],
-            ["COMPLETED", `Đã hoàn thành (${counts.completed})`],
-            ["UNAVAILABLE", `Sắp mở / Hết hạn (${counts.unavailable})`],
-          ] as Array<[AssignmentFilter, string]>
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className={`assignments-filter-btn ${filter === key ? "is-active" : ""}`}
-            aria-pressed={filter === key}
-            onClick={() => setFilter(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <section className="sav4-band" aria-label="Danh sách bài được giao">
+        <div className="sav4-container">
+          <div className="spv4-toolbar">
+            <div className="spv4-segmented" role="group" aria-label="Lọc bài được giao">
+              {(
+                [
+                  ["ALL", "Tất cả", counts.total],
+                  ["TODO", "Cần làm", counts.todo],
+                  ["COMPLETED", "Đã hoàn thành", counts.completed],
+                  ["UNAVAILABLE", "Sắp mở / Hết hạn", counts.unavailable],
+                ] as Array<[AssignmentFilter, string, number]>
+              ).map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`spv4-seg-btn ${filter === key ? "is-active" : ""}`}
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                >
+                  <span>{label}</span>
+                  <span className="spv4-seg-count">{count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-      {query.isLoading ? (
-        <LoadingState />
-      ) : query.error ? (
-        <div className="assignments-error-box">
-          <ErrorState
-            message={
-              query.error instanceof Error
-                ? query.error.message
-                : "Không thể tải danh sách bài được giao."
-            }
-          />
-          <Button type="button" onClick={() => void query.refetch()}>
-            Thử lại
-          </Button>
-        </div>
-      ) : !filtered.length ? (
-        <EmptyState
-          message={
-            items.length === 0
-              ? "Thầy cô chưa giao bài nào cho em."
-              : "Không có bài được giao nào trong mục này."
-          }
-        />
-      ) : (
-        <div className="assignments-grid">
-          {filtered.map(({ assignment, availability, pastDue }) => {
-            const targetPath =
-              assignment.kind === "PRACTICE"
-                ? `/student/assignments/${assignment.id}/practice`
-                : `/student/assignments/${assignment.id}/assessment`;
-            const canRetryPractice =
-              assignment.kind === "PRACTICE" &&
-              availability === "COMPLETED" &&
-              !pastDue;
+          {query.isLoading ? (
+            <LoadingState />
+          ) : query.error ? (
+            <div className="assignments-error-box">
+              <ErrorState
+                message={
+                  query.error instanceof Error
+                    ? query.error.message
+                    : "Không thể tải danh sách bài được giao."
+                }
+              />
+              <Button type="button" onClick={() => void query.refetch()}>
+                Thử lại
+              </Button>
+            </div>
+          ) : !filtered.length ? (
+            <EmptyState
+              message={
+                items.length === 0
+                  ? "Thầy cô chưa giao bài nào cho em."
+                  : "Không có bài được giao nào trong mục này."
+              }
+            />
+          ) : (
+            <div className="sav4-grid">
+              {filtered.map(({ assignment, availability, pastDue }, idx) => {
+                const targetPath =
+                  assignment.kind === "PRACTICE"
+                    ? `/student/assignments/${assignment.id}/practice`
+                    : `/student/assignments/${assignment.id}/assessment`;
+                const canRetryPractice =
+                  assignment.kind === "PRACTICE" &&
+                  availability === "COMPLETED" &&
+                  !pastDue;
 
-            return (
-              <article
-                key={assignment.id}
-                className={`assignment-card assignment-card--${availability.toLowerCase()}`}
-              >
-                <div className="assignment-card-badges">
-                  <span
-                    className={`assignment-kind assignment-kind--${assignment.kind.toLowerCase()}`}
+                return (
+                  <article
+                    key={assignment.id}
+                    className={`sav4-card sav4-card--${availability.toLowerCase()}`}
                   >
-                    {assignment.kind === "PRACTICE" ? (
-                      <>
-                        <Sparkles aria-hidden="true" size={15} /> Luyện tập
-                      </>
-                    ) : (
-                      <>
-                        <ClipboardCheck aria-hidden="true" size={15} /> Kiểm tra
-                      </>
-                    )}
-                  </span>
-                  <span className="assignment-class-pill">{assignment.classroomName}</span>
-                  <span
-                    className={`assignment-status assignment-status--${availability.toLowerCase()}`}
-                  >
-                    {availabilityLabel(availability)}
-                  </span>
-                </div>
-
-                <h2>{assignment.title}</h2>
-
-                <dl className="assignment-meta">
-                  {assignment.kind === "PRACTICE" ? (
-                    <div>
-                      <dt>Số câu hỏi</dt>
-                      <dd>{assignment.publicContentIds.length} câu</dd>
+                    <div className="sav4-card-top">
+                      <CatemyMiniCatSvg
+                        variant={assignmentCats[idx % assignmentCats.length]}
+                        className="sav4-card-cat"
+                      />
+                      <div className="sav4-card-badges">
+                        <span
+                          className={`sav4-pill ${
+                            assignment.kind === "ASSESSMENT" ? "sav4-pill--assessment" : ""
+                          }`}
+                        >
+                          {assignment.kind === "PRACTICE" ? (
+                            <>
+                              <Sparkles aria-hidden="true" size={14} /> Luyện tập
+                            </>
+                          ) : (
+                            <>
+                              <ClipboardCheck aria-hidden="true" size={14} /> Kiểm tra
+                            </>
+                          )}
+                        </span>
+                        <span className="sav4-pill sav4-pill--class">
+                          {assignment.classroomName}
+                        </span>
+                        <span
+                          className={`sav4-pill ${
+                            availability === "COMPLETED"
+                              ? "sav4-pill--done"
+                              : availability === "IN_PROGRESS"
+                                ? "sav4-pill--progress"
+                                : availability === "UPCOMING" || availability === "EXPIRED"
+                                  ? "sav4-pill--muted"
+                                  : ""
+                          }`}
+                        >
+                          {availabilityLabel(availability)}
+                        </span>
+                      </div>
                     </div>
-                  ) : null}
-                  {assignment.availableFrom ? (
-                    <div>
-                      <dt>
-                        <CalendarClock aria-hidden="true" size={15} /> Mở từ
-                      </dt>
-                      <dd>{formatDateTime(assignment.availableFrom)}</dd>
-                    </div>
-                  ) : null}
-                  <div>
-                    <dt>
-                      <Clock3 aria-hidden="true" size={15} /> Hạn nộp
-                    </dt>
-                    <dd>{formatDateTime(assignment.dueAt)}</dd>
-                  </div>
-                  {assignment.completedAt ? (
-                    <div>
-                      <dt>
-                        <CheckCircle2 aria-hidden="true" size={15} /> Hoàn thành
-                      </dt>
-                      <dd>{formatDateTime(assignment.completedAt)}</dd>
-                    </div>
-                  ) : null}
-                </dl>
 
-                <div className="assignment-card-actions">
-                  {availability === "ASSIGNED" ? (
-                    <Link className="button" to={targetPath}>
-                      <Play aria-hidden="true" size={18} />
-                      Bắt đầu làm
-                    </Link>
-                  ) : availability === "IN_PROGRESS" ? (
-                    <Link className="button" to={targetPath}>
-                      <Play aria-hidden="true" size={18} />
-                      Tiếp tục làm
-                    </Link>
-                  ) : availability === "COMPLETED" ? (
-                    <>
-                      {canRetryPractice ? (
-                        <Link className="button secondary" to={targetPath}>
-                          <RotateCcw aria-hidden="true" size={16} />
-                          Ôn lại bài
-                        </Link>
+                    <h2 className="sav4-card-title">{assignment.title}</h2>
+
+                    <dl className="sav4-meta">
+                      {assignment.kind === "PRACTICE" ? (
+                        <div>
+                          <dt>Số câu hỏi</dt>
+                          <dd>{assignment.publicContentIds.length} câu</dd>
+                        </div>
                       ) : null}
-                      <Link className="button" to="/student/profile/results">
-                        Xem kết quả
-                      </Link>
-                    </>
-                  ) : availability === "UPCOMING" ? (
-                    <Button type="button" disabled>
-                      Chưa đến giờ mở
-                    </Button>
-                  ) : (
-                    <Button type="button" disabled>
-                      Đã hết hạn
-                    </Button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+                      {assignment.availableFrom ? (
+                        <div>
+                          <dt>
+                            <CalendarClock aria-hidden="true" size={14} /> Mở từ
+                          </dt>
+                          <dd>{formatDateTime(assignment.availableFrom)}</dd>
+                        </div>
+                      ) : null}
+                      <div>
+                        <dt>
+                          <Clock3 aria-hidden="true" size={14} /> Hạn nộp
+                        </dt>
+                        <dd>{formatDateTime(assignment.dueAt)}</dd>
+                      </div>
+                      {assignment.completedAt ? (
+                        <div>
+                          <dt>
+                            <CheckCircle2 aria-hidden="true" size={14} /> Hoàn thành
+                          </dt>
+                          <dd>{formatDateTime(assignment.completedAt)}</dd>
+                        </div>
+                      ) : null}
+                    </dl>
+
+                    <div className="sav4-actions">
+                      {availability === "ASSIGNED" ? (
+                        <Link className="shv4-btn shv4-btn--yellow shv4-btn--sm" to={targetPath}>
+                          <Play aria-hidden="true" size={17} />
+                          Bắt đầu làm
+                        </Link>
+                      ) : availability === "IN_PROGRESS" ? (
+                        <Link className="shv4-btn shv4-btn--yellow shv4-btn--sm" to={targetPath}>
+                          <Play aria-hidden="true" size={17} />
+                          Tiếp tục làm
+                        </Link>
+                      ) : availability === "COMPLETED" ? (
+                        <>
+                          {canRetryPractice ? (
+                            <Link className="shv4-btn shv4-btn--white shv4-btn--sm" to={targetPath}>
+                              <RotateCcw aria-hidden="true" size={16} />
+                              Ôn lại bài
+                            </Link>
+                          ) : null}
+                          <Link
+                            className="shv4-btn shv4-btn--yellow shv4-btn--sm"
+                            to="/student/profile/results"
+                          >
+                            Xem kết quả
+                          </Link>
+                        </>
+                      ) : availability === "UPCOMING" ? (
+                        <Button type="button" disabled>
+                          Chưa đến giờ mở
+                        </Button>
+                      ) : (
+                        <Button type="button" disabled>
+                          Đã hết hạn
+                        </Button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
-    </section>
+      </section>
+
+      <footer className="shv4-footer">
+        <CatemyAvatarSvg className="shv4-footer-avatar" aria-hidden="true" />
+        <span>Catemy · Nền tảng học tập và cá nhân hóa cùng AI Tutor</span>
+      </footer>
+    </div>
   );
 }
 

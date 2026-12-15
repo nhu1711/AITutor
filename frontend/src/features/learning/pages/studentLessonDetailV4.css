@@ -1,0 +1,294 @@
+/* Catemy V4 — Student Lesson Detail Page */
+
+.sldv4-page {
+  width: 100%;
+  color: #1b2559;
+  background: #ffffff;
+}
+
+.sldv4-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* 1. HERO */
+.sldv4-hero-wrap {
+  padding: 20px 0 28px;
+}
+
+.sldv4-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.sldv4-breadcrumb a {
+  color: #2b4eff;
+  text-decoration: none;
+}
+
+.sldv4-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.sldv4-hero {
+  border-radius: 20px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(240px, 4fr);
+  align-items: stretch;
+  background: linear-gradient(135deg, #2b4eff 0%, #5b4bff 100%);
+  box-shadow: 0 12px 30px rgba(43, 78, 255, 0.22);
+}
+
+.sldv4-hero-body {
+  padding: 32px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.sldv4-hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sldv4-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1b2559;
+  font-size: 0.84rem;
+  font-weight: 900;
+  border: 2px solid #1b2559;
+}
+
+.sldv4-pill--yellow {
+  background: #ffe01b;
+}
+
+.sldv4-hero-title {
+  margin: 0;
+  font-size: clamp(1.7rem, 3vw, 2.45rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.sldv4-hero-art {
+  min-height: 220px;
+  background: #131b3a;
+  overflow: hidden;
+}
+
+.sldv4-hero-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 2. THREE BIG ACTIVITY CARDS BAND */
+.sldv4-band {
+  width: 100%;
+  padding: 40px 0;
+}
+
+.sldv4-band--violet {
+  background: linear-gradient(135deg, #b800ff 0%, #d85bff 100%);
+}
+
+.sldv4-band--cyan {
+  background: linear-gradient(135deg, #00d2ff 0%, #00e8a5 100%);
+}
+
+.sldv4-band-head {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.sldv4-band-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.sldv4-band-underline {
+  width: 60px;
+  height: 6px;
+  border-radius: 999px;
+  background: #ffe01b;
+  margin: 10px auto 0;
+}
+
+.sldv4-action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.sldv4-action-card {
+  background: #ffffff;
+  border-radius: 16px;
+  border: 2.5px solid #1b2559;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.sldv4-action-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 0 #1b2559;
+}
+
+.sldv4-action-top {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.sldv4-action-top--learn {
+  background: #00d67d;
+}
+
+.sldv4-action-top--practice {
+  background: #ff6b00;
+}
+
+.sldv4-action-top--assess {
+  background: #d60087;
+}
+
+.sldv4-action-step {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1b2559;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.sldv4-action-name {
+  margin: 8px 0 0;
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.sldv4-action-cat {
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
+  border: 2.5px solid #1b2559;
+  flex-shrink: 0;
+}
+
+.sldv4-action-foot {
+  padding: 16px 20px 20px;
+  background: #ffffff;
+}
+
+.sldv4-action-btn {
+  width: 100%;
+}
+
+/* 3. SKILLS BAND */
+.sldv4-skills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.sldv4-skill-card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 2.5px solid #1b2559;
+  padding: 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.sldv4-skill-cat {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  border: 2px solid #1b2559;
+  flex-shrink: 0;
+}
+
+.sldv4-skill-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sldv4-skill-role {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  background: #ffe01b;
+  color: #1b2559;
+}
+
+.sldv4-skill-role--support {
+  background: #eef4ff;
+  color: #2b4eff;
+}
+
+.sldv4-skill-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: #1b2559;
+}
+
+.sldv4-skill-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #475569;
+  line-height: 1.45;
+}
+
+/* RESPONSIVE */
+@media (max-width: 900px) {
+  .sldv4-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .sldv4-action-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .sldv4-hero-body {
+    padding: 24px 20px;
+  }
+}

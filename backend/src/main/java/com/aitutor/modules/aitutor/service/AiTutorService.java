@@ -255,6 +255,46 @@ public class AiTutorService {
     long exerciseId = longVal(ctx.get("exercise_id"));
     long exerciseVersionId = longVal(ctx.get("exercise_version_id"));
 
+    // When the student has already independently stated the exact right answer in chat
+    // (either as digits, Vietnamese words, or comparison symbol), acknowledge and celebrate
+    // it warmly instead of triggering ANSWER_LEAKAGE fallback, while reminding them to submit
+    // via the official Check button so Mastery / Attempts update per BR-05 & BR-15.
+    var studentAnswerMatch =
+        validator.evaluateStudentChatAnswer(studentMsg, publicQuestion, privateAnswerKey);
+    if (studentAnswerMatch == AiResponseValidator.StudentAnswerMatch.MATCHED_CORRECT) {
+      String confirmMsg =
+          "Chính xác rồi, em giỏi quá! Em đã tự suy nghĩ và tìm ra đúng câu trả lời rồi đó. Bây giờ em hãy chọn hoặc điền kết quả này vào bài tập rồi bấm nút Kiểm tra để hệ thống ghi điểm cho em nhé!";
+      int safeLevel = Math.max(1, currentLevel);
+      long interactionId =
+          repo.insertInteraction(
+              sessionId,
+              nextTurn,
+              "AI_TUTOR",
+              requestType,
+              "GUIDING_QUESTION",
+              safeLevel,
+              confirmMsg,
+              "AI_HINT_GENERATED",
+              AiPromptBuilder.PROMPT_VERSION,
+              config.id(),
+              "student-answer-confirmed",
+              0,
+              null);
+      repo.updateSessionProgress(sessionId, safeLevel, nextTurn);
+      logSafe(requestId, config.versionNumber(), "student-answer-confirmed", 0, "AI_HINT_GENERATED");
+      return toInteractResponse(
+          "AI_HINT_GENERATED",
+          "GUIDING_QUESTION",
+          safeLevel,
+          confirmMsg,
+          false,
+          List.of("Em bấm Kiểm tra ngay", "Em làm bài tiếp nhé"),
+          nextTurn,
+          config.maxTurnsPerAttempt(),
+          interactionId,
+          null);
+    }
+
     int prevTries = repo.countPreviousPracticeTries(studentId, exerciseId);
     List<String> recentErrors = repo.listRecentErrorCodes(studentId, exerciseId);
     List<String> shownHints =
@@ -424,9 +464,13 @@ public class AiTutorService {
 
     AiVisualAid resolvedVisualAid = validated.visualAid();
     boolean steppingToLevel2 = currentLevel < 2 && validated.supportLevel() >= 2;
+    boolean askedForExample =
+        studentMsg != null
+            && (studentMsg.toLowerCase(Locale.ROOT).contains("ví dụ")
+                || studentMsg.toLowerCase(Locale.ROOT).contains("minh họa"));
     if (resolvedVisualAid == null
         && !"OUT_OF_SCOPE_REFUSAL".equals(validated.responseType())
-        && (steppingToLevel2 || studentNeedsVisualSupport(studentMsg))) {
+        && (steppingToLevel2 || askedForExample)) {
       resolvedVisualAid =
           defaultSafeVisualAid(
               str(ctx.get("skill_code")), studentMsg, publicQuestion, privateAnswerKey);
@@ -627,6 +671,7 @@ public class AiTutorService {
             null,
             null,
             null,
+            null,
             "Ví dụ phép trừ: Có " + left + " viên kẹo, bớt đi " + right + " viên");
       }
       int left = 2;
@@ -643,7 +688,56 @@ public class AiTutorService {
           null,
           null,
           null,
+          null,
           "Ví dụ phép cộng: Gộp " + left + " quả táo thêm " + right + " quả táo");
+    }
+
+    if (publicQuestion != null && publicQuestion.get("comparisonNumbers") instanceof List<?> cmp && cmp.size() == 2) {
+      int left = 2;
+      int right = 4;
+      String a = String.valueOf(cmp.get(0)).trim();
+      String b = String.valueOf(cmp.get(1)).trim();
+      if (("2".equals(a) && "4".equals(b)) || ("4".equals(a) && "2".equals(b))) {
+        left = 3;
+        right = 5;
+      }
+      return new AiVisualAid(
+          "COMPARE_GROUPS",
+          "apple",
+          null,
+          left,
+          right,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "Ví dụ so sánh: " + left + " quả táo so với " + right + " quả táo");
+    }
+
+    if (publicQuestion != null
+        && (publicQuestion.get("numberSequence") != null || publicQuestion.get("orderingNumbers") != null)) {
+      List<Integer> exampleSeq = "4".equals(ansVal) ? List.of(1, 2, null, 4) : List.of(2, 3, null, 5);
+      return new AiVisualAid(
+          "NUMBER_SEQUENCE_EXAMPLE",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          exampleSeq,
+          "Ví dụ dãy số tăng dần từng đơn vị");
+    }
+
+    if (publicQuestion != null && publicQuestion.get("displayedNumber") != null) {
+      return null;
     }
 
     if (code.matches("NUM-(08|09|1[0-6])")) {
@@ -658,6 +752,7 @@ public class AiTutorService {
           null,
           tens,
           ones,
+          null,
           null,
           null,
           null,
@@ -679,14 +774,17 @@ public class AiTutorService {
           null,
           null,
           null,
+          null,
           "Ví dụ: 1 bó chục và " + ones + " que rời");
     }
 
-    if ("NUM-01".equals(code) && !lowerMsg.contains("không biết") && !lowerMsg.contains("ko biết")) {
+    if (AiResponseValidator.isCountingObjectsExercise(publicQuestion)
+        && !lowerMsg.contains("không biết")
+        && !lowerMsg.contains("ko biết")) {
       int sampleCount = "3".equals(ansVal) ? 4 : 3;
       return new AiVisualAid(
           "COUNTING_OBJECTS",
-          "star",
+          "apple",
           sampleCount,
           null,
           null,
@@ -696,7 +794,8 @@ public class AiTutorService {
           null,
           null,
           null,
-          "Ví dụ: Chạm từng ngôi sao để đếm từ 1 đến " + sampleCount);
+          null,
+          "Ví dụ: Chạm từng quả táo để đếm từ 1 đến " + sampleCount);
     }
 
     return null;

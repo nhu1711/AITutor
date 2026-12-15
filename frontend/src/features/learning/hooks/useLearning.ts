@@ -31,6 +31,16 @@ export const useSubjectOutline = (subjectId: string) =>
     enabled: Boolean(subjectId),
   });
 
+export const usePracticeCatalog = (subjectId: string) => {
+  const { profile } = useAuth();
+  const studentId = profile?.id ?? getMockLearningStudentId() ?? "anonymous";
+  return useQuery({
+    queryKey: ["learning", "practice-catalog", studentId, subjectId],
+    queryFn: () => learningApi.getPracticeCatalog(subjectId),
+    enabled: Boolean(subjectId),
+  });
+};
+
 export const useLessons = (topicId: string) =>
   useQuery({
     queryKey: ["learning", "lessons", topicId],

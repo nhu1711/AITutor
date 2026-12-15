@@ -104,6 +104,16 @@ public class LearningRepository {
         + "join aitutor.lesson_exercises le on le.lesson_id=a.lesson_id and le.exercise_id=a.exercise_id "
         + "where a.student_id=? and a.lesson_id=? and a.context='PRACTICE' and a.status in ('SUBMITTED','GRADED') "
         + "and v.question_data->>'id' is not null"),
+    PRACTICE_CATALOG_STATS("select l.code lesson_code,"
+        + "coalesce((select count(distinct le.exercise_id) from aitutor.lesson_exercises le "
+        + "join aitutor.exercises e on e.id=le.exercise_id where le.lesson_id=l.id and e.status='APPROVED'),0) exercise_count,"
+        + "coalesce((select count(distinct a.exercise_id) from aitutor.attempts a "
+        + "join aitutor.lesson_exercises le on le.lesson_id=a.lesson_id and le.exercise_id=a.exercise_id "
+        + "where a.student_id=? and a.lesson_id=l.id and a.context='PRACTICE' and a.status in ('SUBMITTED','GRADED')),0) completed_count,"
+        + "coalesce((select m.mastery_level from aitutor.lesson_skills ls "
+        + "join aitutor.mastery m on m.skill_id=ls.skill_id and m.student_id=? "
+        + "where ls.lesson_id=l.id order by case when ls.role='PRIMARY' then 0 else 1 end, ls.skill_id limit 1),'NOT_STARTED') mastery_level "
+        + "from aitutor.lessons l where l.status='PUBLISHED'"),
     HINT_HISTORY("select h.id,h.level,h.displayed_content::text content from aitutor.hint_usages h where h.attempt_id=? order by h.level"),
     LOCK_HINT_ATTEMPT("select id from aitutor.attempts where id=? for update"),
     HINT_COUNT("select count(*) n from aitutor.hint_usages where attempt_id=?"),

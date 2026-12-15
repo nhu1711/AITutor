@@ -263,7 +263,7 @@ it("shows curriculum context and completed assessment summary without revealing 
   expect(
     await screen.findByText("Chi tiết đáp án chưa được công bố."),
   ).toBeInTheDocument();
-  expect(screen.getByText(/Đã thành thạo \(thử nghiệm\)/)).toBeInTheDocument();
+  expect(screen.getByText(/Đã thành thạo/)).toBeInTheDocument();
   expect(screen.getByText(/Bài học:/)).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Đóng chi tiết bài làm" }));
@@ -421,7 +421,6 @@ it("organizes progress by grade, subject, collapsible topic, and visual progress
   expect(screen.getAllByText("Chưa đủ dữ liệu").length).toBeGreaterThan(0);
   expect(screen.getByText(/Đang làm bài đánh giá/)).toBeInTheDocument();
   expect(screen.getByText("Đang thực hiện")).toBeInTheDocument();
-  expect(screen.getByText(/Chưa có thông tin phê duyệt/)).toBeInTheDocument();
 
   // Filter down to a single topic
   fireEvent.change(screen.getByLabelText("Chủ đề"), {

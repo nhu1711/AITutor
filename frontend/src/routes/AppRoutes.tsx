@@ -43,6 +43,7 @@ import {
   SubjectsPage,
   TopicsPage,
 } from "../features/learning/pages/LearningPages";
+import { StudentPracticeCatalogPageV4 } from "../features/learning/pages/StudentPracticeCatalogPageV4";
 import {
   StudentPersonalInfoPage,
   StudentProfileLayout,
@@ -112,6 +113,8 @@ export function AppRoutes() {
         }
       />
       <Route path="/student/parent-link" element={<Student><StudentParentLinkPage /></Student>} />
+      <Route path="/student/practice" element={<Student><StudentPracticeCatalogPageV4 /></Student>} />
+      <Route path="/student/practice/subjects/:subjectId" element={<Student><StudentPracticeCatalogPageV4 /></Student>} />
       <Route path="/student/assignments" element={<Student><StudentAssignmentsPage /></Student>} />
       <Route path="/student/assignments/:assignmentId/practice" element={<Student><AssignedPracticePage /></Student>} />
       <Route path="/student/assignments/:assignmentId/assessment" element={<Student><AssignedAssessmentPage /></Student>} />

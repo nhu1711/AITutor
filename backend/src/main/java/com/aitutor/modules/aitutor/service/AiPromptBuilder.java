@@ -150,8 +150,8 @@ public class AiPromptBuilder {
     sb.append("Chiến lược mục tiêu (responseType): ").append(targetStrategy).append('\n');
     sb.append("Mức hỗ trợ tối đa cho lượt này (supportLevel): ").append(targetSupportLevel).append('\n');
     sb.append("Loại yêu cầu: ").append(requestType).append('\n');
-    sb.append("Gợi ý sư phạm & minh họa cho kỹ năng ").append(skillCode).append(": ")
-        .append(skillGuidanceHint(skillCode, targetSupportLevel))
+    sb.append("Gợi ý sư phạm & minh họa cho bài này (").append(skillCode).append("): ")
+        .append(exerciseGuidanceHint(skillCode, publicQuestionData, targetSupportLevel, recentTurns))
         .append('\n');
     if (recentTurns != null && !recentTurns.isEmpty()) {
       long stuckCount =
@@ -195,18 +195,58 @@ public class AiPromptBuilder {
         timeoutMs);
   }
 
-  private String skillGuidanceHint(String skillCode, int targetSupportLevel) {
+  private String exerciseGuidanceHint(
+      String skillCode,
+      Map<String, Object> publicQuestionData,
+      int targetSupportLevel,
+      List<String> recentTurns) {
     String code = skillCode == null ? "" : skillCode.trim().toUpperCase(java.util.Locale.ROOT);
-    if (code.startsWith("OPS-")) {
-      return "Bài phép tính: có thể kể ví dụ gộp thêm hoặc bớt đi bằng đồ vật gần gũi (dùng số khác đáp án), tùy chọn kèm visualAid ADD_SUB_GROUPS khi hữu ích.";
+    String type =
+        String.valueOf(publicQuestionData.getOrDefault("type", ""))
+            .trim()
+            .toUpperCase(java.util.Locale.ROOT);
+    boolean isFirstTurn = recentTurns == null || recentTurns.size() <= 1;
+
+    if (publicQuestionData.get("operations") != null || code.startsWith("OPS-")) {
+      return "Bài phép tính: có thể kể ví dụ gộp thêm hoặc bớt đi bằng đồ vật gần gũi (dùng số khác đáp án). "
+          + (targetSupportLevel >= 2
+              ? "Tùy chọn kèm visualAid ADD_SUB_GROUPS khi hữu ích."
+              : "Lượt đầu ưu tiên giải thích gọn, có thể để visualAid = null.");
     }
-    if (code.matches("NUM-(08|09|1[0-6])")) {
-      return "Bài chục–đơn vị / phạm vi đến 100: có thể liên hệ bó chục và que rời hoặc cách đọc ghép chục–đơn vị (dùng ví dụ khác đáp án), tùy chọn kèm visualAid TENS_UNITS.";
+    if (publicQuestionData.get("comparisonNumbers") != null || type.contains("COMPARISON")) {
+      return "Bài so sánh hai số: hướng dẫn so sánh nhiều hơn / ít hơn / bằng nhau bằng ví dụ gần gũi. "
+          + "KHÔNG dùng COUNTING_OBJECTS; nếu cần minh họa ở mức 2+, có thể dùng visualAid COMPARE_GROUPS với cặp số KHÁC đề bài, ngược lại để visualAid = null.";
+    }
+    if (publicQuestionData.get("numberSequence") != null
+        || publicQuestionData.get("orderingNumbers") != null
+        || type.contains("MISSING")
+        || type.contains("ORDERING")
+        || type.contains("SEQUENCE")) {
+      return "Bài dãy số / sắp xếp: hướng dẫn đếm xuôi hoặc đếm ngược để tìm vị trí số liền trước/liền sau. "
+          + "KHÔNG dùng COUNTING_OBJECTS; nếu cần minh họa ở mức 2+, có thể dùng visualAid NUMBER_SEQUENCE_EXAMPLE với dãy ví dụ KHÁC đề bài, ngược lại để visualAid = null.";
+    }
+    if (publicQuestionData.get("displayedNumber") != null
+        || type.contains("RECOGNITION")
+        || type.contains("SPEAKING")
+        || type.contains("WRITING")) {
+      return "Bài nhận diện / đọc / viết chữ số: KHÔNG dùng COUNTING_OBJECTS và để visualAid = null. "
+          + "Hãy dùng mẹo liên tưởng hình dáng chữ số hoặc đọc một đoạn dãy số ngắn phù hợp phạm vi để em bấm Nghe.";
+    }
+    if (publicQuestionData.get("visualCount") != null
+        || publicQuestionData.get("placeValueMode") != null
+        || code.matches("NUM-(08|09|1[0-6])")) {
+      return "Bài chục–đơn vị / phạm vi đến 100: liên hệ bó chục và que rời hoặc cách đọc ghép chục–đơn vị (dùng ví dụ khác đáp án), tùy chọn kèm visualAid TENS_UNITS ở mức 2+.";
+    }
+    if (AiResponseValidator.isCountingObjectsExercise(publicQuestionData)) {
+      if (isFirstTurn && targetSupportLevel <= 1) {
+        return "Bài đếm đồ vật (lượt đầu): giải thích đề bài rõ ràng, ấm áp, hướng dẫn em chỉ tay đếm chậm từng vật; ĐỂ visualAid = null ở lượt đầu (chỉ kèm COUNTING_OBJECTS ở lượt sau khi em thật sự cần ví dụ chạm đếm).";
+      }
+      return "Bài đếm đồ vật: gợi ý đếm lần lượt không đếm lặp. Chỉ kèm visualAid COUNTING_OBJECTS khi thật sự cần ví dụ trực quan (chọn đồ vật đa dạng như táo/kẹo/hoa/bút chì/sao và số lượng KHÁC đáp án), không lặp lại ở mọi lượt.";
     }
     if (code.matches("NUM-0[5-7]")) {
-      return "Bài phạm vi 20: có thể gợi ý tách nhóm 10 và phần lẻ hoặc đọc dãy số ngắn phù hợp phạm vi 10–20.";
+      return "Bài phạm vi 20: gợi ý tách nhóm 10 và phần lẻ hoặc đọc dãy số ngắn phù hợp phạm vi 10–20; để visualAid = null nếu lời giải thích đã đủ rõ.";
     }
-    return "Bài phạm vi 10: có thể gợi ý đếm lần lượt không đếm lặp, liên tưởng hình dáng chữ số, hoặc tùy chọn kèm visualAid COUNTING_OBJECTS với số ví dụ khác đáp án.";
+    return "Giải thích tự nhiên theo đúng nội dung đề bài đang hiển thị; để visualAid = null nếu không có hình minh họa thật sự phù hợp.";
   }
 
   private String digitShapeCue(int number) {

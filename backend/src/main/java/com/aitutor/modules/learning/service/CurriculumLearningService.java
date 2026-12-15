@@ -124,6 +124,57 @@ public class CurriculumLearningService {
     return result;
   }
 
+  public List<Map<String, Object>> practiceCatalog(long studentId, String subjectId) {
+    var statsByCode = new LinkedHashMap<String, Map<String, Object>>();
+    for (var row : repo.rows(Sql.PRACTICE_CATALOG_STATS, studentId, studentId)) {
+      statsByCode.put(String.valueOf(row.get("lesson_code")), row);
+    }
+    var items = new ArrayList<Map<String, Object>>();
+    for (var topic : outline(subjectId)) {
+      String topicId = String.valueOf(topic.get("id"));
+      String topicName = String.valueOf(topic.get("name"));
+      if (!(topic.get("lessons") instanceof List<?> topicLessons)) continue;
+      for (Object obj : topicLessons) {
+        if (!(obj instanceof Map<?, ?> lesson)) continue;
+        String lessonCode = String.valueOf(lesson.get("code"));
+        var stats = statsByCode.get(lessonCode);
+        int exerciseCount = stats != null && stats.get("exercise_count") instanceof Number n ? n.intValue() : 0;
+        if (exerciseCount <= 0) continue;
+        int completedCount = stats.get("completed_count") instanceof Number n ? n.intValue() : 0;
+        int cappedCompleted = Math.min(completedCount, exerciseCount);
+        String masteryLevel = Objects.toString(stats.get("mastery_level"), "NOT_STARTED");
+        String status = cappedCompleted >= exerciseCount
+            ? "COMPLETED"
+            : cappedCompleted > 0 ? "IN_PROGRESS" : "NOT_STARTED";
+
+        String skillCode = "";
+        String skillName = "";
+        if (lesson.get("skills") instanceof List<?> skills && !skills.isEmpty()
+            && skills.get(0) instanceof Map<?, ?> firstSkillEntry
+            && firstSkillEntry.get("skill") instanceof Map<?, ?> skillObj) {
+          skillCode = Objects.toString(skillObj.get("code"), "");
+          skillName = Objects.toString(skillObj.get("name"), "");
+        }
+
+        var item = new LinkedHashMap<String, Object>();
+        item.put("lessonId", String.valueOf(lesson.get("id")));
+        item.put("lessonCode", lessonCode);
+        item.put("lessonTitle", String.valueOf(lesson.get("title")));
+        item.put("topicId", topicId);
+        item.put("topicName", topicName);
+        item.put("skillCode", skillCode);
+        item.put("skillName", skillName);
+        item.put("minutes", lesson.get("minutes") instanceof Number m ? m.intValue() : 10);
+        item.put("exerciseCount", exerciseCount);
+        item.put("completedCount", cappedCompleted);
+        item.put("masteryLevel", masteryLevel);
+        item.put("status", status);
+        items.add(item);
+      }
+    }
+    return items;
+  }
+
   public List<Map<String, Object>> lessons(String topicId) {
     var result = new ArrayList<Map<String, Object>>();
     if ("topic-num10".equals(topicId)) {

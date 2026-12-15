@@ -338,3 +338,20 @@ export type Mastery = {
   attemptCount: number;
   lastAssessedAt?: string;
 };
+
+export type PracticeCatalogStatus = "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
+
+export type PracticeCatalogItem = {
+  lessonId: string;
+  lessonCode: string;
+  lessonTitle: string;
+  topicId: string;
+  topicName: string;
+  skillCode: string;
+  skillName: string;
+  minutes: number;
+  exerciseCount: number;
+  completedCount: number;
+  masteryLevel: MasteryLevel;
+  status: PracticeCatalogStatus;
+};

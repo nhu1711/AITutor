@@ -1,0 +1,571 @@
+/* Catemy V4 — Learn, Practice, Assessment, Exercise Cards, Artwork & AI Tutor */
+
+/* ===== Breadcrumb ===== */
+.learn-v4-page .learning-breadcrumb,
+.session-v4-page .learning-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #1b2559;
+  box-shadow: 0 3px 0 #1b2559;
+  margin-bottom: 16px;
+  font-weight: 800;
+  color: #1b2559;
+}
+
+.learn-v4-page .learning-breadcrumb a,
+.session-v4-page .learning-breadcrumb a {
+  color: #2563eb;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.learn-v4-page .learning-breadcrumb a:hover,
+.session-v4-page .learning-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+/* ===== Pop-Art Math Object Artwork ===== */
+.math-object-art {
+  width: 52px;
+  height: 52px;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.math-object-art.is-basket {
+  width: 40px;
+  height: 40px;
+}
+
+.math-object-art.is-ops {
+  width: 44px;
+  height: 44px;
+}
+
+.math-object-art.is-sort {
+  width: 48px;
+  height: 48px;
+}
+
+.math-object-art.is-ai-visual {
+  width: 36px;
+  height: 36px;
+}
+
+.math-object-art.is-ai-compare {
+  width: 26px;
+  height: 26px;
+}
+
+.math-art-text {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #1b2559;
+  line-height: 1;
+}
+
+.math-art-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ===== Session Summary & Sidebar (Practice & Assessment) ===== */
+.exercise-session-frame.is-v4 .exercise-session-summary {
+  border-radius: 18px;
+  border: 2.5px solid #1b2559;
+  box-shadow: 0 6px 0 #1b2559;
+  padding: 18px 24px;
+  color: #ffffff;
+}
+
+.exercise-session-frame.is-v4.is-practice .exercise-session-summary {
+  background: linear-gradient(135deg, #ff6b00 0%, #ff8e1f 100%);
+}
+
+.exercise-session-frame.is-v4.is-assessment .exercise-session-summary {
+  background: linear-gradient(135deg, #d60087 0%, #9b1dff 100%);
+}
+
+.exercise-session-frame.is-v4 .exercise-session-summary__intro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.exercise-session-v4-cat {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  border: 2.5px solid #1b2559;
+  flex-shrink: 0;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-summary__eyebrow {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffe01b;
+  color: #1b2559;
+  font-size: 0.76rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-summary__intro strong {
+  display: block;
+  font-size: clamp(1.1rem, 2vw, 1.45rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-summary__progress span {
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-progress-bar {
+  background: rgba(255, 255, 255, 0.3);
+  border: 2px solid #1b2559;
+  height: 12px;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-progress-bar i {
+  background: #ffe01b;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-sidebar {
+  border-radius: 18px;
+  border: 2.5px solid #1b2559;
+  box-shadow: 0 6px 0 #1b2559;
+  background: #ffffff;
+}
+
+.exercise-session-sidebar-cat {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  border: 2.5px solid #1b2559;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-question {
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  font-weight: 900;
+  color: #1b2559;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-question.is-current {
+  background: #ffe01b;
+  color: #1b2559;
+  border-color: #1b2559;
+  box-shadow: 0 3px 0 #1b2559;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-question.is-completed:not(.is-current) {
+  background: #00b86b;
+  color: #ffffff;
+  border-color: #1b2559;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-flag-button {
+  border-radius: 10px;
+  border: 2px solid #1b2559;
+  box-shadow: 0 3px 0 #1b2559;
+  font-weight: 800;
+  color: #1b2559;
+  background: #ffffff;
+}
+
+.exercise-session-frame.is-v4 .exercise-session-flag-button.is-flagged {
+  background: #ffe01b;
+}
+
+/* ===== Exercise Card & Inner Controls (V4 Unified) ===== */
+.learn-v4-page .exercise-card,
+.session-v4-page .exercise-card {
+  background: #ffffff;
+  border: 2.5px solid #1b2559;
+  border-radius: 20px;
+  box-shadow: 0 7px 0 #1b2559;
+  padding: 26px 28px;
+}
+
+.session-v4-page .exercise-question-label {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #ffe01b;
+  color: #1b2559;
+  border: 2px solid #1b2559;
+  font-weight: 900;
+  font-size: 0.84rem;
+  text-transform: uppercase;
+  margin: 0 8px 8px 0;
+}
+
+.session-v4-page .exercise-difficulty {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #1b2559;
+  border: 2px solid #1b2559;
+  font-weight: 800;
+  font-size: 0.84rem;
+  margin: 0 0 8px;
+}
+
+.session-v4-page .exercise-card h1 {
+  color: #1b2559;
+  font-weight: 900;
+  font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+  margin: 6px 0 14px;
+}
+
+.session-v4-page .exercise-instruction {
+  background: #eef8ff;
+  border: 2px solid #1b2559;
+  border-radius: 16px;
+  padding: 16px 18px;
+  color: #1b2559;
+}
+
+.session-v4-page .exercise-instruction .icon-button {
+  background: #ffe01b;
+  color: #1b2559;
+  border: 2px solid #1b2559;
+  box-shadow: 0 3px 0 #1b2559;
+  border-radius: 12px;
+}
+
+.session-v4-page .exercise-instruction .icon-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #1b2559;
+}
+
+/* Counting Object Stage & Pop-Art Tiles */
+.session-v4-page .exercise-object-board {
+  background: #fffdf4;
+  border: 2.5px dashed #1b2559;
+  border-radius: 18px;
+  padding: 20px;
+  gap: 14px;
+}
+
+.session-v4-page .counting-object {
+  width: 78px;
+  height: 78px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 2.5px solid #1b2559;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #1b2559;
+  padding: 8px;
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.session-v4-page .counting-object:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #1b2559;
+  background: #fefce8;
+}
+
+.session-v4-page .counting-object.is-selected {
+  background: #ffe01b;
+  border-color: #1b2559;
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 6px 0 #1b2559;
+}
+
+/* Drop Zone & Basket Items */
+.session-v4-page .drop-zone,
+.session-v4-page .ops-area {
+  background: #f0fdf4;
+  border: 2.5px dashed #1b2559;
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.session-v4-page .drop-zone.is-over,
+.session-v4-page .ops-area.is-over {
+  background: #fef9c3;
+  border-style: solid;
+}
+
+.session-v4-page .basket-item,
+.session-v4-page .ops-object,
+.session-v4-page .ops-static {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 2px solid #1b2559;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #1b2559;
+  padding: 6px;
+}
+
+/* Choice Buttons */
+.session-v4-page .choice-button {
+  background: #ffffff;
+  color: #1b2559;
+  border: 2.5px solid #1b2559;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #1b2559;
+  font-weight: 900;
+  font-size: 1.25rem;
+  min-width: 72px;
+  min-height: 56px;
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.session-v4-page .choice-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #1b2559;
+  background: #f8fafc;
+}
+
+.session-v4-page .choice-button.is-selected {
+  background: #ffe01b;
+  color: #1b2559;
+  border-color: #1b2559;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #1b2559;
+}
+
+/* Hints & Feedback */
+.session-v4-page .hint-message {
+  background: #fffbeb;
+  border: 2px solid #1b2559;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #1b2559;
+  color: #1b2559;
+}
+
+.session-v4-page .exercise-feedback {
+  border: 2.5px solid #1b2559;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #1b2559;
+  font-weight: 700;
+}
+
+.session-v4-page .exercise-feedback.is-correct {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.session-v4-page .exercise-feedback.is-incorrect {
+  background: #ffe4e6;
+  color: #9f1239;
+}
+
+/* Chunky 3D Catemy V4 Buttons inside Practice / Assessment / Learn */
+.session-v4-page .button,
+.learn-v4-page .button {
+  border-radius: 12px;
+  border: 2.5px solid #1b2559;
+  box-shadow: 0 4px 0 #1b2559;
+  font-weight: 900;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.session-v4-page .button:not(.secondary),
+.learn-v4-page .button:not(.secondary) {
+  background: #ffe01b;
+  color: #1b2559;
+}
+
+.session-v4-page .button:not(.secondary):hover:not(:disabled),
+.learn-v4-page .button:not(.secondary):hover:not(:disabled) {
+  background: #ffea47;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #1b2559;
+}
+
+.session-v4-page .button.secondary,
+.learn-v4-page .button.secondary {
+  background: #ffffff;
+  color: #1b2559;
+}
+
+.session-v4-page .button.secondary:hover:not(:disabled),
+.learn-v4-page .button.secondary:hover:not(:disabled) {
+  background: #f8fafc;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #1b2559;
+}
+
+.session-v4-page .button:disabled,
+.learn-v4-page .button:disabled {
+  opacity: 0.55;
+  box-shadow: 0 2px 0 #1b2559;
+  transform: none;
+}
+
+/* ===== Learn Page V4 Banner, Video & Material ===== */
+.learn-v4-banner {
+  border-radius: 18px;
+  padding: 20px 26px;
+  margin-bottom: 20px;
+  background: linear-gradient(135deg, #00b86b 0%, #00d67d 100%);
+  border: 2.5px solid #1b2559;
+  box-shadow: 0 6px 0 #1b2559;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.learn-v4-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.learn-v4-banner-cat {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  border: 2.5px solid #1b2559;
+  flex-shrink: 0;
+}
+
+.learn-v4-banner-kicker {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffe01b;
+  color: #1b2559;
+  font-size: 0.76rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.learn-v4-banner h1 {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.2vw, 1.8rem);
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.learn-v4-page .lesson-video-frame,
+.learn-v4-page .lesson-video {
+  border-radius: 18px;
+  border: 2.5px solid #1b2559;
+  box-shadow: 0 6px 0 #1b2559;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.learning-empty-state.is-v4 {
+  background: #ffffff;
+  border: 2.5px solid #1b2559;
+  border-radius: 20px;
+  box-shadow: 0 7px 0 #1b2559;
+  padding: 36px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.learn-v4-empty-cat {
+  width: 150px;
+  height: auto;
+}
+
+.learn-v4-error-cat {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  border: 2.5px solid #1b2559;
+}
+
+.learn-v4-page .learning-chip {
+  background: #ffe01b;
+  color: #1b2559;
+  border: 2px solid #1b2559;
+  box-shadow: 0 3px 0 #1b2559;
+  font-weight: 900;
+  font-size: 1.1rem;
+  min-width: 44px;
+  text-align: center;
+}
+
+/* ===== Assessment Result V4 ===== */
+.assessment-result.is-v4 {
+  background: #ffffff;
+  border: 2.5px solid #1b2559;
+  border-radius: 22px;
+  box-shadow: 0 8px 0 #1b2559;
+  padding: 36px 28px;
+  max-width: 640px;
+  margin: 24px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.assessment-v4-result-cat {
+  width: 96px;
+  height: 96px;
+  border-radius: 20px;
+  border: 3px solid #1b2559;
+  box-shadow: 0 5px 0 #1b2559;
+}
+
+.assessment-result.is-v4 h1 {
+  margin: 4px 0 0;
+  color: #1b2559;
+  font-weight: 900;
+}
+
+.assessment-v4-score {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #1b2559;
+  margin: 0;
+}
+
+.assessment-v4-mastery {
+  display: inline-block;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #ffe01b;
+  color: #1b2559;
+  border: 2px solid #1b2559;
+  font-weight: 900;
+}
+
+/* ===== AI Tutor Catemy V4 Polish ===== */
+.ai-tutor-cat-svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  display: block;
+}
+
+.session-v4-page .ai-visual-obj-btn {
+  border: 2px solid #1b2559;
+  box-shadow: 0 3px 0 #1b2559;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.session-v4-page .ai-visual-obj-btn.is-counted {
+  background: #ffe01b;
+}

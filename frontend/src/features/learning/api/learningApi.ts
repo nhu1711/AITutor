@@ -1,4 +1,5 @@
 import { api } from "../../../api/client";
+import { practiceCatalogSchema } from "../../../schemas/practiceCatalog";
 import { boundSource, catalogSource, lessonSource, rememberSource, skillSource, type LearningSource } from "./learningSource";
 import { parseVietnameseNumber } from "../domain/vietnameseNumbers";
 import type {
@@ -15,6 +16,7 @@ import type {
   LearningMaterial,
   Lesson,
   Mastery,
+  PracticeCatalogItem,
   PracticeProgress,
   PracticeRun,
   PracticeSummary,
@@ -60,6 +62,32 @@ export const learningApi = {
       return topics.map((topic) => ({ ...topic, lessons: [...topic.lessons,
         ...(mock.find((item) => item.id === topic.id)?.lessons.filter((lesson) => !topic.lessons.some((realLesson) => realLesson.id === lesson.id)) ?? [])] }));
     }),
+  getPracticeCatalog: async (subjectId: string): Promise<PracticeCatalogItem[]> => {
+    if (import.meta.env.VITE_API_MODE === "real" || import.meta.env.PROD) {
+      return practiceCatalogSchema.parse(
+        await api<unknown>(`/curriculum/subjects/${subjectId}/practice-catalog`, {
+          source: "real",
+        }),
+      );
+    }
+    const topics = await learningApi.getSubjectOutline(subjectId);
+    return topics.flatMap((topic) =>
+      topic.lessons.map((lesson) => ({
+        lessonId: lesson.id,
+        lessonCode: lesson.code,
+        lessonTitle: lesson.title,
+        topicId: topic.id,
+        topicName: topic.name,
+        skillCode: lesson.skills[0]?.skill.code ?? "",
+        skillName: lesson.skills[0]?.skill.name ?? lesson.title,
+        minutes: lesson.minutes,
+        exerciseCount: 5,
+        completedCount: 0,
+        masteryLevel: "NOT_STARTED" as const,
+        status: "NOT_STARTED" as const,
+      })),
+    );
+  },
   getLessons: (topicId: string) =>
     mergeDevelopmentCatalog<Lesson>(`/curriculum/topics/${topicId}/lessons`),
   getLesson: (lessonId: string) =>

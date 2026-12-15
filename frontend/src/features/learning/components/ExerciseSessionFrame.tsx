@@ -1,5 +1,7 @@
-import { BookOpenCheck, Check, ClipboardCheck, Flag } from "lucide-react";
+import { Check, Flag } from "lucide-react";
 import type { ReactNode } from "react";
+import { CatemyMiniCatSvg } from "../../../components/ui/CatemyMascot";
+import "./studentSessionV4.css";
 
 type SessionMode = "PRACTICE" | "ASSESSMENT";
 
@@ -29,23 +31,19 @@ export function ExerciseSessionFrame({
   onToggleCurrentFlag: () => void;
 }) {
   const practice = mode === "PRACTICE";
-  const Icon = practice ? BookOpenCheck : ClipboardCheck;
   const label = practice ? "Luyện tập" : "Kiểm tra";
-  const description = practice
-    ? "Làm từng câu theo nhịp của em. Em có thể xin gợi ý khi cần."
-    : "Tự làm từng câu. Câu trả lời sẽ được lưu trước khi chuyển tiếp.";
+  const catVariant = practice ? "orange" : "pinkpatch";
   const percent = Math.round((current / total) * 100);
 
   return (
-    <div className="exercise-session-frame">
+    <div className={`exercise-session-frame is-v4 ${practice ? "is-practice" : "is-assessment"}`}>
       <header className="exercise-session-summary">
         <div className="exercise-session-summary__intro">
-          <span className="exercise-session-summary__eyebrow">{label}</span>
+          <CatemyMiniCatSvg variant={catVariant} className="exercise-session-v4-cat" />
           <div>
-            <Icon aria-hidden="true" size={24} />
+            <span className="exercise-session-summary__eyebrow">{label}</span>
             <strong>{title}</strong>
           </div>
-          <p>{description}</p>
         </div>
         <div className="exercise-session-summary__progress">
           <span>
@@ -65,13 +63,13 @@ export function ExerciseSessionFrame({
           className="exercise-session-sidebar"
           aria-label="Tiến độ bài làm"
         >
-          <Icon aria-hidden="true" size={28} />
+          <CatemyMiniCatSvg
+            variant={practice ? "catemy" : "blue"}
+            className="exercise-session-sidebar-cat"
+          />
           <strong>
             Câu {current} trên {total}
           </strong>
-          <span>
-            {practice ? "Cứ từ từ và làm thật kỹ." : "Hãy tự tin chọn đáp án."}
-          </span>
           {practice && completedQuestionIndexes ? (
             <span className="exercise-session-completed-count">Đã làm {completedQuestionIndexes.size}/{total} câu</span>
           ) : null}

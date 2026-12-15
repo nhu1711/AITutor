@@ -95,7 +95,7 @@ it("shows NUM-04 material and a number line through the learning API", async () 
   await expect(learningApi.getMastery("skill-num-04")).resolves.toMatchObject({ level: "NOT_STARTED" });
 });
 
-it("shows named target and supporting skills on the lesson detail", async () => {
+it("shows the lesson title and three main activity links on the lesson detail", async () => {
   renderPage(
     <LessonDetailPage />,
     "/student/lessons/lesson-num-count",
@@ -103,11 +103,22 @@ it("shows named target and supporting skills on the lesson detail", async () => 
   );
   expect(
     await screen.findByRole("heading", {
-      level: 3,
+      level: 1,
       name: "Đếm đối tượng trong phạm vi 10",
     }),
   ).toBeInTheDocument();
-  expect(screen.getAllByText("Kỹ năng hỗ trợ")).toHaveLength(2);
+  expect(screen.getByRole("link", { name: "Học bài" })).toHaveAttribute(
+    "href",
+    "/student/lessons/lesson-num-count/learn",
+  );
+  expect(screen.getByRole("link", { name: "Luyện tập" })).toHaveAttribute(
+    "href",
+    "/student/lessons/lesson-num-count/practice",
+  );
+  expect(screen.getByRole("link", { name: "Kiểm tra" })).toHaveAttribute(
+    "href",
+    "/student/lessons/lesson-num-count/assessment",
+  );
 });
 
 it("opens subject topic blocks by default and lets a learner collapse them", async () => {
@@ -265,7 +276,7 @@ it("completes an assessment flow with draft indicators and Vietnamese mastery la
   ).toBeInTheDocument();
   expect(
     screen.getByText(
-      /Mức kỹ năng: (Đã thành thạo|Gần thành thạo|Đang phát triển) \(thử nghiệm\)/,
+      /Mức kỹ năng: (Đã thành thạo|Gần thành thạo|Đang phát triển)/,
     ),
   ).toBeInTheDocument();
   expect(

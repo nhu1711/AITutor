@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
+import { CatemyAvatarSvg, CatemyMiniCatSvg } from "../../components/ui/CatemyMascot";
 import {
   studentProfileApi,
   type Activity,
@@ -34,6 +35,7 @@ import {
   type PracticeDetail,
   type Skill,
 } from "./api";
+import "./studentProfileV4.css";
 
 const real = import.meta.env.PROD || import.meta.env.VITE_API_MODE === "real";
 
@@ -98,7 +100,7 @@ function masteryBadgeClass(level: string | null) {
 function masteryDisplay(level: string | null) {
   if (!level || level === "NOT_STARTED") return "Chưa đủ dữ liệu";
   const label = masteryLabels[level];
-  return label ? `${label} (thử nghiệm)` : "Chưa đủ dữ liệu";
+  return label ?? "Chưa đủ dữ liệu";
 }
 
 function isInaccessible(error: unknown) {
@@ -283,19 +285,19 @@ function ProgressOverviewCharts({
   const segments = [
     {
       key: "mastered",
-      label: "Đã thành thạo (thử nghiệm)",
+      label: "Đã thành thạo",
       count: masteredCount,
       tone: "is-mastered",
     },
     {
       key: "nearly",
-      label: "Gần thành thạo (thử nghiệm)",
+      label: "Gần thành thạo",
       count: nearlyCount,
       tone: "is-nearly",
     },
     {
       key: "developing",
-      label: "Đang phát triển (thử nghiệm)",
+      label: "Đang phát triển",
       count: developingCount,
       tone: "is-developing",
     },
@@ -362,9 +364,6 @@ function ProgressOverviewCharts({
 
       <div className="profile-visual-card">
         <h3>Phân bố mức ghi nhận theo kỹ năng</h3>
-        <p className="profile-muted">
-          Dựa trên kết quả đánh giá đã lưu (thử nghiệm) trên tổng số {total} kỹ năng.
-        </p>
         <div
           className="profile-stacked-bar"
           role="img"
@@ -458,9 +457,12 @@ function ScoreTrend({ items }: { items: HistoryItem[] }) {
 
 export function StudentProfileLayout() {
   return (
-    <section className="profile-shell">
+    <section className="profile-shell is-v4">
       <nav className="profile-nav" aria-label="Hồ sơ của em">
-        <h1>Hồ sơ của em</h1>
+        <div className="profile-v4-brand">
+          <CatemyMiniCatSvg variant="catemy" className="profile-v4-brand-cat" />
+          <h1>Hồ sơ của em</h1>
+        </div>
         <div className="profile-nav-links">
           <NavLink to="/student/profile/info">
             <UserRound aria-hidden="true" size={18} />
@@ -495,9 +497,6 @@ export function StudentPersonalInfoPage() {
     <article className="profile-section">
       <header className="profile-header">
         <h2>Thông tin cá nhân</h2>
-        <p className="profile-muted">
-          Thông tin tài khoản học tập hiện tại của em trên Catemy.
-        </p>
       </header>
       {real && query.isLoading ? (
         <p role="status">Đang tải thông tin…</p>
@@ -506,8 +505,8 @@ export function StudentPersonalInfoPage() {
       ) : (
         <>
           <div className="profile-person-card">
-            <span className="profile-person-icon" aria-hidden="true">
-              <UserRound size={34} />
+            <span className="profile-v4-avatar" aria-hidden="true">
+              <CatemyAvatarSvg />
             </span>
             <div className="profile-person-copy">
               <strong>
@@ -940,9 +939,6 @@ export function StudentResultsPage() {
     <article className="profile-section">
       <header className="profile-header">
         <h2>Kết quả bài làm</h2>
-        <p className="profile-muted">
-          Xem lại các bài luyện tập và đánh giá theo khối lớp, môn học, chủ đề và bài học. Mới nhất hiển thị trước.
-        </p>
       </header>
       {!real ? (
         <NoRealData />
@@ -1093,20 +1089,9 @@ export function StudentResultsPage() {
                           onClick={() => setSelected(item)}
                         >
                           {gradeSubject || ctx.topicName ? (
-                            <div className="profile-context-tags">
-                              {gradeSubject ? (
-                                <span className="profile-context-pill is-grade">
-                                  <GraduationCap aria-hidden="true" size={14} />
-                                  {gradeSubject}
-                                </span>
-                              ) : null}
-                              {ctx.topicName ? (
-                                <span className="profile-context-pill is-topic">
-                                  <Layers aria-hidden="true" size={14} />
-                                  {ctx.topicName}
-                                </span>
-                              ) : null}
-                            </div>
+                            <span className="profile-v4-card-context">
+                              {formatCurriculumPath([gradeSubject, ctx.topicName])}
+                            </span>
                           ) : null}
                           <div className="profile-item-top">
                             <strong>{item.lessonTitle ?? item.title}</strong>
@@ -1135,10 +1120,7 @@ export function StudentResultsPage() {
                           ) : null}
                           <div className="profile-item-bottom">
                             <span className="profile-item-meta">
-                              {item.kind === "PRACTICE"
-                                ? `Luyện tập${(item.attemptCount ?? 0) > 1 ? ` · ${item.attemptCount} lượt` : ""}`
-                                : "Đánh giá"}{" "}
-                              · Đã hoàn thành · {formatDate(item.completedAt)}
+                              {formatDate(item.completedAt)}
                             </span>
                             {item.kind === "ASSESSMENT" ? (
                               <span className="profile-result-chip is-assessment">
@@ -1325,9 +1307,6 @@ export function StudentProgressPage() {
     <article className="profile-section">
       <header className="profile-header">
         <h2>Tiến độ học tập</h2>
-        <p className="profile-muted">
-          Theo dõi tiến độ trực quan theo từng khối lớp, môn học, chủ đề và kỹ năng.
-        </p>
       </header>
       {!real ? (
         <NoRealData />
@@ -1404,37 +1383,20 @@ export function StudentProgressPage() {
           <div className="profile-stats">
             <div className="profile-stat-card is-highlight">
               <strong>{scopedSkills.length}</strong>
-              <span>Kỹ năng ({scopeLabel})</span>
+              <span>Tổng kỹ năng</span>
             </div>
-            <div className="profile-stat-card is-accent">
+            <div className="profile-stat-card">
+              <strong>
+                {scopedSkills.filter((skill) => skill.practiceCount > 0).length}
+              </strong>
+              <span>Đã luyện tập</span>
+            </div>
+            <div className="profile-stat-card">
               <strong>
                 {scopedSkills.filter((skill) => skill.hasSnapshotHistory).length}
               </strong>
-              <span>Có kết quả đánh giá đã lưu</span>
+              <span>Có kết quả đánh giá</span>
             </div>
-            <div className="profile-stat-card">
-              <strong>—</strong>
-              <span>Đã thành thạo chính thức</span>
-            </div>
-            <div className="profile-stat-card">
-              <strong>—</strong>
-              <span>Gần thành thạo chính thức</span>
-            </div>
-            <div className="profile-stat-card">
-              <strong>—</strong>
-              <span>Đang phát triển chính thức</span>
-            </div>
-            <div className="profile-stat-card">
-              <strong>—</strong>
-              <span>Chưa đủ dữ liệu chính thức</span>
-            </div>
-          </div>
-
-          <div className="profile-notice" role="note">
-            <Info aria-hidden="true" size={18} />
-            <p>
-              Chưa có thông tin phê duyệt mức thành thạo chính thức. Các mức bên dưới đang thử nghiệm.
-            </p>
           </div>
 
           {!visibleTopicGroups.length ? (
@@ -1468,12 +1430,9 @@ export function StudentProgressPage() {
                       {groupIndex + 1}
                     </span>
                     <div className="profile-topic-heading">
-                      <span className="profile-topic-eyebrow">
-                        {scopeLabel} · Chủ đề {groupIndex + 1}
-                      </span>
                       <h3>{group.topicName}</h3>
                       <span className="profile-item-meta">
-                        {group.skills.length} bài học · {practicedCount} bài đã luyện · {assessedCount} bài có đánh giá
+                        {group.skills.length} bài · {practicedCount} đã luyện · {assessedCount} đánh giá
                       </span>
                       <div
                         className="profile-topic-bar"
@@ -1486,7 +1445,7 @@ export function StudentProgressPage() {
                           />
                         </div>
                         <span>
-                          {assessedCount}/{group.skills.length} đánh giá
+                          {assessedCount}/{group.skills.length}
                         </span>
                       </div>
                     </div>
@@ -1514,23 +1473,21 @@ export function StudentProgressPage() {
                               </span>
                             </div>
                             {skill.skillName !== skill.lessonTitle ? (
-                              <strong className="profile-skill-subname">
-                                Kỹ năng: {skill.skillName}
-                              </strong>
-                            ) : (
-                              <strong>{skill.skillName}</strong>
-                            )}
+                              <span className="profile-item-subtitle">
+                                {skill.skillName}
+                              </span>
+                            ) : null}
                             <SkillStageBar level={skill.recordedMastery} />
                             {skill.latestCompletedAt ? (
                               <ScoreMeterBar
                                 correct={skill.latestCorrect}
                                 total={skill.latestTotal}
-                                label="Bài đánh giá gần nhất"
+                                label="Đánh giá gần nhất"
                               />
                             ) : null}
                             <div className="profile-item-bottom">
                               <span className="profile-item-meta">
-                                {skill.practiceCount} bài luyện tập đã hoàn thành
+                                {skill.practiceCount} lượt luyện
                                 {skill.inProgress ? " · Đang làm bài đánh giá" : ""}
                               </span>
                               {skill.inProgress ? (
@@ -1540,13 +1497,6 @@ export function StudentProgressPage() {
                                 </span>
                               ) : null}
                             </div>
-                            {skill.latestCompletedAt ? (
-                              <span className="profile-item-meta">
-                                Bài đánh giá gần nhất:{" "}
-                                {formatScore(skill.latestCorrect, skill.latestTotal)}{" "}
-                                · {formatDate(skill.latestCompletedAt)}
-                              </span>
-                            ) : null}
                           </Link>
                         </li>
                       ))}

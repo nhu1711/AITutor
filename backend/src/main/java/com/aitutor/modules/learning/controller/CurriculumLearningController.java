@@ -44,6 +44,13 @@ public class CurriculumLearningController {
     return service.outline(subjectId);
   }
 
+  @GetMapping("/subjects/{subjectId}/practice-catalog")
+  public List<Map<String, Object>> practiceCatalog(
+      @PathVariable String subjectId, HttpSession session) {
+    long studentId = service.student(session);
+    return service.practiceCatalog(studentId, subjectId);
+  }
+
   @GetMapping("/topics/{topicId}/lessons")
   public List<Map<String, Object>> lessons(@PathVariable String topicId, HttpSession session) {
     service.student(session);
