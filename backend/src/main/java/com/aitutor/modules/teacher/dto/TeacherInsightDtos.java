@@ -29,6 +29,13 @@ public final class TeacherInsightDtos {
       String exerciseCode, String exerciseTitle, int exerciseVersion, String context,
       int attemptNumber, String startedAt, String submittedAt) {}
 
+  public record DifficultyGroup(
+      long lessonId, String lessonCode, String lessonTitle, String errorCode, String errorName,
+      String patternStatus, List<String> skillCodes, int occurrences, List<DifficultyStudent> students) {}
+
+  public record DifficultyStudent(
+      long studentId, String fullName, int attemptCount, int occurrences, String lastObservedAt) {}
+
   public record ExerciseChoice(long id, String title) {}
 
   public record Recommendation(

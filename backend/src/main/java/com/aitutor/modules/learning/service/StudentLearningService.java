@@ -176,10 +176,14 @@ public class StudentLearningService {
   private void checkAssignedWindow(Object assignmentId) {
     if (!(assignmentId instanceof Number number)) return;
     var gate = repo.one(Sql.ASSIGNMENT_GATE, number.longValue());
-    if (!"PUBLISHED".equals(gate.get("status")))
-      throw new IllegalArgumentException("Bài được giao không còn khả dụng.");
     if (gate.get("due_at") instanceof Date due && !due.toInstant().isAfter(Instant.now()))
       throw new IllegalArgumentException("Bài được giao đã hết hạn.");
+    // Closing an assignment prevents new work, but an already-owned in-progress
+    // Attempt/AssessmentSession remains submittable against its pinned version only
+    // while its original deadline is still open.
+    if ("CLOSED".equals(gate.get("status"))) return;
+    if (!"PUBLISHED".equals(gate.get("status")))
+      throw new IllegalArgumentException("Bài được giao không còn khả dụng.");
   }
 
   @Transactional

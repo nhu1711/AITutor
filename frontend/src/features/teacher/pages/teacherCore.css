@@ -865,6 +865,13 @@
   font-size: 0.84rem;
 }
 
+.teacher-assigned-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
 .teacher-status-chips {
   display: flex;
   flex-wrap: wrap;
@@ -899,4 +906,25 @@
   background: #f0fdf4;
   border-color: #bbf7d0;
   color: #166534;
+}
+
+.teacher-material-preview {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #dce8eb;
+  border-radius: 10px;
+  background: #f8fcfd;
+}
+
+.teacher-material-component img,
+.teacher-material-component video {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+}
+
+.teacher-material-component audio {
+  width: min(100%, 30rem);
 }

@@ -16,6 +16,7 @@ import {
 import { useAuth } from "../../../app/auth";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { teacherApi } from "../api/teacherApi";
+import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
 import type { TeacherContent, TeacherCurriculumLesson } from "../../../types/teacher";
 import "./teacherCore.css";
@@ -74,6 +75,13 @@ function formatDateTime(value: string | null) {
   });
 }
 
+function localDateTimeInput(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 16);
+}
+
 function formatExerciseType(type?: string | null) {
   if (!type) return null;
   return EXERCISE_TYPE_LABELS[type] ?? type;
@@ -105,6 +113,51 @@ function AssignmentStatus({ id }: { id: number }) {
   );
 }
 
+function safePreviewUrl(url: string | null): string | null {
+  if (!url) return null;
+  const value = url.trim();
+  if (/^https?:\/\/[^\s]+$/i.test(value) || /^\/(?!\/)[^\s]*$/.test(value)) return value;
+  return null;
+}
+
+function MaterialPreviewDetails({ classId, materialId }: { classId: number; materialId: number }) {
+  const [open, setOpen] = useState(false);
+  const preview = useQuery({
+    queryKey: ["teacher", classId, "material-preview", materialId],
+    queryFn: () => teacherApi.materialPreview(classId, materialId),
+    enabled: open,
+  });
+  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>Xem trước học liệu</summary>
+    {open && (preview.isLoading ? <p>Đang tải bản xem trước…</p>
+      : preview.error ? <p role="alert">{message(preview.error)} <button type="button" onClick={() => void preview.refetch()}>Thử lại</button></p>
+      : preview.data ? <div className="teacher-material-preview">
+        <p>{preview.data.description || preview.data.title}</p>
+        {!preview.data.components.length && <p>Học liệu chưa có thành phần để xem trước.</p>}
+        {preview.data.components.map((component) => {
+          const url = safePreviewUrl(component.storageUrl);
+          return <div key={component.orderIndex} className="teacher-material-component">
+            <strong>{component.componentType}</strong>
+            {component.text && <p>{component.text}</p>}
+            {component.componentType === "IMAGE" && (url
+              ? <img src={url} alt={component.altText || "Hình ảnh học liệu"} />
+              : <p role="alert">Không thể tải hình ảnh học liệu.</p>)}
+            {component.componentType === "VIDEO" && (url
+              ? <video src={url} controls aria-label="Video học liệu" />
+              : <p role="alert">Không thể phát video học liệu.</p>)}
+            {(component.componentType === "AUDIO" || component.componentType === "TTS") && (url
+              ? <audio src={url} controls aria-label="Âm thanh học liệu" />
+              : <p role="alert">Không thể phát âm thanh học liệu.</p>)}
+            {(component.componentType === "INTERACTIVE" || component.componentType === "EMBED") && (url
+              ? <a href={url} target="_blank" rel="noopener noreferrer">Mở nội dung tương tác</a>
+              : <p role="alert">Đường dẫn nội dung tương tác không hợp lệ.</p>)}
+            {component.transcript && <p>Bản chép lời: {component.transcript}</p>}
+          </div>;
+        })}
+      </div> : null)}
+  </details>;
+}
+
 export function TeacherCorePage() {
   const { profile } = useAuth();
   const pendingApproval =
@@ -131,6 +184,7 @@ export function TeacherCorePage() {
 
   // UC-12 & UC-13 composer state
   const [assignMode, setAssignMode] = useState<AssignMode>("PRACTICE");
+  const [editingAssignmentId, setEditingAssignmentId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [contentIds, setContentIds] = useState<number[]>([]);
@@ -450,9 +504,16 @@ export function TeacherCorePage() {
       const start = availableFrom ? new Date(availableFrom).toISOString() : undefined;
       const due = dueAt ? new Date(dueAt).toISOString() : undefined;
       const desc = description.trim() || undefined;
-      if (assignMode === "NEW_ASSESSMENT") {
+      if (editingAssignmentId !== null) {
+        await confirmSimilarAssignment((confirmed) => teacherApi.updatePracticeAssignment(
+          editingAssignmentId,
+          { classroomId: classId, title, description: desc, contentIds, studentIds,
+            availableFrom: start, dueAt: due },
+          confirmed,
+        ));
+      } else if (assignMode === "NEW_ASSESSMENT") {
         if (!due) throw new Error("Cần chọn hạn hoàn thành.");
-        await teacherApi.createAssessment({
+        await confirmSimilarAssignment((confirmed) => teacherApi.createAssessment({
           classroomId: classId,
           title,
           description: desc,
@@ -460,9 +521,9 @@ export function TeacherCorePage() {
           studentIds,
           availableFrom: start,
           dueAt: due,
-        });
+        }, confirmed));
       } else {
-        await teacherApi.createAssignment({
+        await confirmSimilarAssignment((confirmed) => teacherApi.createAssignment({
           classroomId: classId,
           title,
           description: desc,
@@ -471,7 +532,7 @@ export function TeacherCorePage() {
           studentIds,
           availableFrom: start,
           dueAt: due,
-        });
+        }, confirmed));
       }
       setTitle("");
       setDescription("");
@@ -479,8 +540,40 @@ export function TeacherCorePage() {
       setStudentIds([]);
       setAvailableFrom("");
       setDueAt("");
+      setEditingAssignmentId(null);
       setActiveTab("assigned");
     }, "Đã giao bài thành công.");
+  }
+
+  function beginPracticeEdit(item: (typeof allAssignments)[number]) {
+    setEditingAssignmentId(item.id);
+    setAssignMode("PRACTICE");
+    setTitle(item.title);
+    setDescription(item.description ?? "");
+    setContentIds(item.contentIds);
+    setStudentIds(item.studentIds);
+    setAvailableFrom(localDateTimeInput(item.availableFrom));
+    setDueAt(localDateTimeInput(item.dueAt));
+    setNotice("");
+    setActiveTab("assign");
+  }
+
+  function cancelPracticeEdit() {
+    setEditingAssignmentId(null);
+    setTitle("");
+    setDescription("");
+    setContentIds([]);
+    setStudentIds([]);
+    setAvailableFrom("");
+    setDueAt("");
+    setActiveTab("assigned");
+  }
+
+  async function closePractice(item: (typeof allAssignments)[number]) {
+    if (!window.confirm("Ngừng giao bài này? Lịch sử làm bài và kết quả hiện có sẽ được giữ nguyên."))
+      return;
+    await action(() => teacherApi.closeAssignment(item.id),
+      "Đã ngừng giao bài. Lịch sử làm bài được giữ nguyên.");
   }
 
   const requiresDueAt = assignMode !== "PRACTICE";
@@ -928,6 +1021,17 @@ export function TeacherCorePage() {
                                         </span>
                                       )}
                                     </div>
+                                    {item.kind === "MATERIAL" && classId !== null &&
+                                      <MaterialPreviewDetails classId={classId} materialId={item.id} />}
+                                    {(item.kind === "EXERCISE" || item.kind === "ASSESSMENT") &&
+                                      <details>
+                                        <summary>Xem chi tiết</summary>
+                                        <p>{item.title} · {item.skillName || "Chưa phân loại kỹ năng"}</p>
+                                        <p>{item.lessonTitle || "Chưa gắn bài học"}
+                                          {item.exerciseType ? ` · ${formatExerciseType(item.exerciseType)}` : ""}
+                                          {item.kind === "ASSESSMENT" && formatActiveSet(item)
+                                            ? ` · ${formatActiveSet(item)}` : ""}</p>
+                                      </details>}
                                   </li>
                                 ))}
                               </ul>
@@ -941,9 +1045,14 @@ export function TeacherCorePage() {
 
                 {activeTab === "assign" && (
                   <section className="card teacher-panel">
-                    <h2>Tạo và giao bài cho {selectedClass.name}</h2>
+                    <h2>{editingAssignmentId === null ? "Tạo và giao bài" : "Chỉnh sửa bài luyện tập"} cho {selectedClass.name}</h2>
 
-                    <div className="teacher-mode-grid" role="radiogroup" aria-label="Chọn hình thức giao bài">
+                    {editingAssignmentId !== null && (
+                      <p className="teacher-muted" role="status">
+                        Câu hỏi, người nhận và thời gian chỉ có thể thay đổi trước lượt làm đầu tiên. Sau đó hệ thống giữ nguyên nội dung để bảo toàn lịch sử.
+                      </p>
+                    )}
+                    {editingAssignmentId === null && <div className="teacher-mode-grid" role="radiogroup" aria-label="Chọn hình thức giao bài">
                       <button
                         type="button"
                         role="radio"
@@ -977,7 +1086,7 @@ export function TeacherCorePage() {
                         <strong>Tạo bài đánh giá 5 câu</strong>
                         <small>Chọn 1 kỹ năng rồi chọn đúng 5 câu hỏi đã duyệt</small>
                       </button>
-                    </div>
+                    </div>}
 
                     <form onSubmit={assign} className="teacher-form">
                       <div className="teacher-two-col">
@@ -1342,8 +1451,15 @@ export function TeacherCorePage() {
                             Sẵn sàng giao bài cho {studentIds.length} học sinh.
                           </small>
                         )}
+                        {editingAssignmentId !== null && (
+                          <button className="button button--secondary" type="button" onClick={cancelPracticeEdit}>
+                            Hủy chỉnh sửa
+                          </button>
+                        )}
                         <button className="button" disabled={!canSubmitAssignment} type="submit">
-                          {assignMode === "NEW_ASSESSMENT"
+                          {editingAssignmentId !== null
+                            ? "Lưu thay đổi"
+                            : assignMode === "NEW_ASSESSMENT"
                             ? "Tạo và giao bài đánh giá"
                             : "Giao bài ngay"}
                         </button>
@@ -1406,6 +1522,19 @@ export function TeacherCorePage() {
                               <p className="teacher-assigned-desc">{item.description}</p>
                             )}
                             <AssignmentStatus id={item.id} />
+                            {item.kind === "PRACTICE" && item.status === "PUBLISHED" && (
+                              <div className="teacher-assigned-actions">
+                                <button className="button button--secondary" type="button"
+                                  onClick={() => beginPracticeEdit(item)}>
+                                  Sửa bài
+                                </button>
+                                <button className="button button--secondary" type="button"
+                                  onClick={() => void closePractice(item)}>
+                                  Ngừng giao
+                                </button>
+                              </div>
+                            )}
+                            {item.status === "CLOSED" && <small className="teacher-muted">Đã ngừng giao</small>}
                           </article>
                         ))}
                       </div>

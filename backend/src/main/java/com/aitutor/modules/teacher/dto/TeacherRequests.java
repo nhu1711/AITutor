@@ -32,6 +32,15 @@ public final class TeacherRequests {
       Instant availableFrom,
       Instant dueAt) {}
 
+  public record UpdatePracticeAssignment(
+      @NotNull @Positive Long classroomId,
+      @NotBlank @Size(max = 150) String title,
+      @Size(max = 1000) String description,
+      @NotEmpty List<@NotNull @Positive Long> contentIds,
+      @NotEmpty List<@NotNull @Positive Long> studentIds,
+      Instant availableFrom,
+      Instant dueAt) {}
+
   public record CreateAssessmentAssignment(
       @NotNull @Positive Long classroomId,
       @NotBlank @Size(max = 150) String title,

@@ -2,6 +2,7 @@ package com.aitutor.common;
 
 import com.aitutor.modules.auth.exception.AccountAccessDeniedException;
 import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
+import com.aitutor.modules.teacher.service.SimilarAssignmentException;
 import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -30,5 +31,12 @@ public class ApiExceptionHandler {
   Map<String, Object> badRequest(IllegalArgumentException error) {
     return Map.of(
         "timestamp", Instant.now().toString(), "status", 400, "message", error.getMessage());
+  }
+
+  @ExceptionHandler(SimilarAssignmentException.class)
+  @ResponseStatus(HttpStatus.CONFLICT)
+  Map<String, Object> similarAssignment(SimilarAssignmentException error) {
+    return Map.of("timestamp", Instant.now().toString(), "status", 409,
+        "code", "SIMILAR_ASSIGNMENT", "message", error.getMessage());
   }
 }

@@ -115,12 +115,16 @@ class AssignmentFlowDatabaseTest {
     mvc.perform(post("/api/v1/learning/assignments/{id}/practice/exercises/{exercise}/runs",
         assignmentId, exercise.get("public_id")).session(session(teacher)).with(csrf()))
         .andExpect(status().isForbidden());
-    long futureAssignment = create("/api/v1/teacher/assignments", teacher,
-        Map.of("classroomId", classId, "title", "Future practice DB test",
-            "kind", "PRACTICE", "contentIds", List.of(exerciseId),
-            "studentIds", List.of(student),
-            "availableFrom", Instant.now().plusSeconds(3600).toString(),
-            "dueAt", Instant.now().plusSeconds(7200).toString())).path("id").asLong();
+    var futureBody = Map.of("classroomId", classId, "title", "Future practice DB test",
+        "kind", "PRACTICE", "contentIds", List.of(exerciseId),
+        "studentIds", List.of(student),
+        "availableFrom", Instant.now().plusSeconds(3600).toString(),
+        "dueAt", Instant.now().plusSeconds(7200).toString());
+    mvc.perform(post("/api/v1/teacher/assignments").session(session(teacher)).with(csrf())
+        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(futureBody)))
+        .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SIMILAR_ASSIGNMENT"));
+    long futureAssignment = create("/api/v1/teacher/assignments?confirmedSimilar=true",
+        teacher, futureBody).path("id").asLong();
     mvc.perform(post("/api/v1/learning/assignments/{id}/practice/exercises/{exercise}/runs",
         futureAssignment, exercise.get("public_id")).session(session(student)).with(csrf()))
         .andExpect(status().isBadRequest());
@@ -133,11 +137,38 @@ class AssignmentFlowDatabaseTest {
     postAction("/api/v1/learning/practice/runs/" + attemptId + "/hints/next", student);
     assertEquals(1, db.queryForObject("select count(*) from aitutor.hint_usages "
         + "where attempt_id=?", Integer.class, numericAttempt));
+    String submittedAnswer = answer(json.readTree(String.valueOf(exercise.get("question"))));
     db.update("update aitutor.assignments set due_at=now()-interval '1 second' where id=?", assignmentId);
     mvc.perform(post("/api/v1/learning/practice/runs/{id}/hints/next", attemptId)
         .session(session(student)).with(csrf())).andExpect(status().isBadRequest());
+    mvc.perform(post("/api/v1/learning/practice/runs/{id}/submit", attemptId)
+        .session(session(student)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        .content(submittedAnswer))
+        .andExpect(status().isBadRequest());
+    assertEquals("IN_PROGRESS", db.queryForObject("select status from aitutor.attempts where id=?",
+        String.class, numericAttempt));
+    db.update("update aitutor.assignments set status='CLOSED' where id=?", assignmentId);
+    mvc.perform(get("/api/v1/learning/assignments/{id}/exercises", assignmentId)
+        .session(session(student))).andExpect(status().isBadRequest());
+    mvc.perform(post("/api/v1/learning/assignments/{id}/practice/exercises/{exercise}/runs",
+        assignmentId, exercise.get("public_id")).session(session(student)).with(csrf()))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post("/api/v1/learning/practice/runs/{id}/submit", attemptId)
+        .session(session(student)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        .content(submittedAnswer))
+        .andExpect(status().isBadRequest());
+    assertEquals("IN_PROGRESS", db.queryForObject("select status from aitutor.attempts where id=?",
+        String.class, numericAttempt));
     db.update("update aitutor.assignments set due_at=now()+interval '1 hour' where id=?", assignmentId);
-    String submittedAnswer = answer(json.readTree(String.valueOf(exercise.get("question"))));
+    JsonNode exercisesAfterClose = json.readTree(mvc.perform(get(
+        "/api/v1/learning/assignments/{id}/exercises", assignmentId).session(session(student)))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    assertEquals(attemptId, exercisesAfterClose.get(0).path("activeRunId").asText());
+    JsonNode resumed = json.readTree(mvc.perform(post(
+        "/api/v1/learning/assignments/{id}/practice/exercises/{exercise}/runs",
+        assignmentId, exercise.get("public_id")).session(session(student)).with(csrf()))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    assertEquals(attemptId, resumed.path("run").path("id").asText());
     mvc.perform(post("/api/v1/learning/practice/runs/{id}/submit", attemptId)
         .session(session(student)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
         .content(submittedAnswer))
@@ -148,6 +179,9 @@ class AssignmentFlowDatabaseTest {
         .andExpect(status().isOk());
     assertEquals(1, db.queryForObject("select count(*) from aitutor.attempts where assignment_id=? "
         + "and student_id=? and exercise_id=?", Integer.class, assignmentId, student, exerciseId));
+    mvc.perform(post("/api/v1/learning/assignments/{id}/practice/exercises/{exercise}/runs",
+        assignmentId, exercise.get("public_id")).session(session(student)).with(csrf()))
+        .andExpect(status().isBadRequest());
     assertEquals(1, db.queryForObject("select count(*) from aitutor.hint_usages where attempt_id=?",
         Integer.class, numericAttempt));
     assertEquals("COMPLETED", db.queryForObject("select status from aitutor.assignment_students "
@@ -175,6 +209,23 @@ class AssignmentFlowDatabaseTest {
         + "and v.question_data->>'type' in ('MULTIPLE_CHOICE','TAP_TO_COUNT','DRAG_DROP') "
         + "order by e.id limit 5", Long.class);
     assertEquals(5, exerciseIds.size());
+    long gradeId = db.queryForObject("select grade_id from aitutor.users where id=?", Long.class,
+        student);
+    long outsideStudent = db.queryForObject("insert into aitutor.users(username,full_name,role,status,grade_id,email_verified_at) "
+        + "values(?,?,'STUDENT','ACTIVE',?,now()) returning id", Long.class,
+        "assessment-outside-" + java.util.UUID.randomUUID().toString().replace("-", ""),
+        "Unlinked assessment recipient", gradeId);
+    String invalidRecipientTitle = "Assessment outside classroom DB test";
+    mvc.perform(post("/api/v1/teacher/assessments").session(session(teacher)).with(csrf())
+        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+            "classroomId", classId, "title", invalidRecipientTitle,
+            "exerciseIds", exerciseIds, "studentIds", List.of(outsideStudent),
+            "dueAt", Instant.now().plusSeconds(3600).toString()))))
+        .andExpect(status().isForbidden());
+    assertEquals(0, db.queryForObject("select count(*) from aitutor.assessments "
+        + "where created_by_teacher_id=? and title=?", Integer.class, teacher, invalidRecipientTitle));
+    assertEquals(0, db.queryForObject("select count(*) from aitutor.assignments "
+        + "where classroom_id=? and title=?", Integer.class, classId, invalidRecipientTitle));
     long assignmentId = create("/api/v1/teacher/assessments", teacher,
         Map.of("classroomId", classId, "title", "Assessment flow DB test",
             "exerciseIds", exerciseIds, "studentIds", List.of(student),
@@ -185,6 +236,29 @@ class AssignmentFlowDatabaseTest {
         + "where i.assignment_id=? and a.created_by_teacher_id=?", Integer.class,
         assignmentId, teacher);
     assertEquals(1, ownerCount);
+    long futureAssignmentId = create("/api/v1/teacher/assessments?confirmedSimilar=true", teacher,
+        Map.of("classroomId", classId, "title", "Future assessment DB test",
+            "exerciseIds", exerciseIds, "studentIds", List.of(student),
+            "availableFrom", Instant.now().plusSeconds(3600).toString(),
+            "dueAt", Instant.now().plusSeconds(7200).toString()))
+        .path("id").asLong();
+    mvc.perform(post("/api/v1/learning/assignments/{id}/assessment/sessions", futureAssignmentId)
+        .session(session(student)).with(csrf()))
+        .andExpect(status().isBadRequest());
+    long expiredAssignmentId = create("/api/v1/teacher/assessments?confirmedSimilar=true", teacher,
+        Map.of("classroomId", classId, "title", "Expired assessment DB test",
+            "exerciseIds", exerciseIds, "studentIds", List.of(student),
+            "dueAt", Instant.now().plusSeconds(3600).toString()))
+        .path("id").asLong();
+    db.update("update aitutor.assignments set due_at=now()-interval '1 second' where id=?",
+        expiredAssignmentId);
+    mvc.perform(post("/api/v1/learning/assignments/{id}/assessment/sessions", expiredAssignmentId)
+        .session(session(student)).with(csrf()))
+        .andExpect(status().isBadRequest());
+    assertEquals(0, db.queryForObject("select count(*) from aitutor.assessment_sessions "
+        + "where assignment_id=?", Integer.class, expiredAssignmentId));
+    assertEquals("ASSIGNED", db.queryForObject("select status from aitutor.assignment_students "
+        + "where assignment_id=? and student_id=?", String.class, expiredAssignmentId, student));
     JsonNode started = postAction("/api/v1/learning/assignments/" + assignmentId
         + "/assessment/sessions", student);
     String sessionId = started.path("id").asText();
@@ -205,6 +279,10 @@ class AssignmentFlowDatabaseTest {
     assertEquals(pinnedVersionId, db.queryForObject("select exercise_version_id "
         + "from aitutor.assessment_session_questions where session_id=? and exercise_id=?",
         Long.class, numericSession, pinnedExerciseId));
+    db.update("update aitutor.assignments set status='CLOSED' where id=?", assignmentId);
+    JsonNode resumed = postAction("/api/v1/learning/assignments/" + assignmentId
+        + "/assessment/sessions", student);
+    assertEquals(sessionId, resumed.path("id").asText());
     for (JsonNode question : started.path("exercises")) {
       String publicId = question.path("id").asText();
       JsonNode attempt = postAction("/api/v1/learning/assessment-sessions/" + sessionId

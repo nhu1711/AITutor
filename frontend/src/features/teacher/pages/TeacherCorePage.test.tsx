@@ -16,16 +16,20 @@ vi.mock("../api/teacherApi", () => ({
     removeStudent: vi.fn(),
     content: vi.fn(),
     curriculum: vi.fn(),
+    materialPreview: vi.fn(),
     assignments: vi.fn(),
     assignmentStatus: vi.fn(),
     createAssignment: vi.fn(),
     createAssessment: vi.fn(),
+    updatePracticeAssignment: vi.fn(),
+    closeAssignment: vi.fn(),
   },
 }));
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function renderPage() {
@@ -119,6 +123,15 @@ function mockBaseClassData() {
     },
   ]);
   vi.mocked(teacherApi.assignments).mockResolvedValue([]);
+  vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([]);
+}
+
+function assignedPractice() {
+  return {
+    id: 91, classroomId: 10, title: "Bài NUM-01", description: "Làm cẩn thận",
+    kind: "PRACTICE" as const, status: "PUBLISHED", assignedAt: "2026-12-13T08:00:00Z",
+    availableFrom: null, dueAt: null, contentIds: [101], studentIds: [42],
+  };
 }
 
 describe("TeacherCorePage", () => {
@@ -176,5 +189,140 @@ describe("TeacherCorePage", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Giao bài đánh giá có sẵn/ }));
     expect(await screen.findByText("Kiểm tra đọc số từ 0 đến 10")).toBeInTheDocument();
     expect(screen.getByText(/Bộ đề đang áp dụng: Bộ B · v2/)).toBeInTheDocument();
+  });
+
+  it("previews only the selected material and rejects unsafe media URLs", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.content).mockResolvedValue([{
+      id: 77, kind: "MATERIAL", code: "MAT-77", title: "Bài học có hình",
+      gradeId: 1, subjectName: "Toán", topicName: "Các số từ 0 đến 10",
+      lessonCode: "L-NUM-COUNT", lessonTitle: "Đếm số từ 0 đến 10",
+      skillCode: "NUM-01", skillName: "Đếm đối tượng trong phạm vi 10",
+    }]);
+    vi.mocked(teacherApi.materialPreview).mockResolvedValue({
+      id: 77, code: "MAT-77", title: "Bài học có hình", materialType: "IMAGE",
+      description: null,
+      components: [{ componentType: "IMAGE", orderIndex: 1, text: null,
+        storageUrl: "javascript:alert(1)", altText: "Vật đếm", transcript: null }],
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
+    expect(teacherApi.materialPreview).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Xem trước học liệu"));
+    await waitFor(() => expect(teacherApi.materialPreview).toHaveBeenCalledWith(10, 77));
+    expect(await screen.findByText("Không thể tải hình ảnh học liệu.")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Vật đếm" })).not.toBeInTheDocument();
+  });
+
+  it("renders TTS material audio through the safe audio player", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.content).mockResolvedValue([{
+      id: 78, kind: "MATERIAL", code: "MAT-78", title: "Hướng dẫn đọc số",
+      gradeId: 1, subjectName: "Toán", topicName: "Các số từ 0 đến 10",
+      lessonCode: "L-NUM-COUNT", lessonTitle: "Đếm số từ 0 đến 10",
+      skillCode: "NUM-01", skillName: "Đếm đối tượng trong phạm vi 10",
+    }]);
+    vi.mocked(teacherApi.materialPreview).mockResolvedValue({
+      id: 78, code: "MAT-78", title: "Hướng dẫn đọc số", materialType: "AUDIO",
+      description: null,
+      components: [{ componentType: "TTS", orderIndex: 1, text: "Đọc số một",
+        storageUrl: "/media/tts-one.mp3", altText: null, transcript: "Đọc số một" }],
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
+    fireEvent.click(screen.getByText("Xem trước học liệu"));
+
+    const audio = await screen.findByLabelText("Âm thanh học liệu");
+    expect(audio.tagName).toBe("AUDIO");
+    expect(audio).toHaveAttribute("controls");
+    expect(audio).toHaveAttribute("src", "/media/tts-one.mp3");
+    expect(screen.getByText("Bản chép lời: Đọc số một")).toBeInTheDocument();
+  });
+
+  it("renders text, image, video, audio, TTS, and interactive material previews", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.content).mockResolvedValue([{
+      id: 79, kind: "MATERIAL", code: "MAT-79", title: "Bài học đa phương tiện",
+      gradeId: 1, subjectName: "Toán", topicName: "Các số từ 0 đến 10",
+      lessonCode: "L-NUM-COUNT", lessonTitle: "Đếm số từ 0 đến 10",
+      skillCode: "NUM-01", skillName: "Đếm đối tượng trong phạm vi 10",
+    }]);
+    vi.mocked(teacherApi.materialPreview).mockResolvedValue({
+      id: 79, code: "MAT-79", title: "Bài học đa phương tiện", materialType: "MULTIMEDIA",
+      description: "Fixture đã đọc từ PostgreSQL trong test tích hợp.",
+      components: [
+        { componentType: "TEXT", orderIndex: 1, text: "Đếm lần lượt các đối tượng.", storageUrl: null,
+          altText: null, transcript: null },
+        { componentType: "IMAGE", orderIndex: 2, text: null, storageUrl: "/images/learning-bg.webp",
+          altText: "Minh họa bài học", transcript: null },
+        { componentType: "VIDEO", orderIndex: 3, text: null,
+          storageUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+          altText: null, transcript: null },
+        { componentType: "AUDIO", orderIndex: 4, text: null,
+          storageUrl: "/__audit-uc11__/tts.wav", altText: null, transcript: "Phần đọc thành lời." },
+        { componentType: "TTS", orderIndex: 5, text: "Nghe đọc mẫu.",
+          storageUrl: "/__audit-uc11__/tts.wav", altText: null, transcript: "Nghe đọc mẫu." },
+        { componentType: "INTERACTIVE", orderIndex: 6, text: null,
+          storageUrl: "https://apps.mathlearningcenter.org/number-line/", altText: null, transcript: null },
+      ],
+    });
+    const { container } = renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
+    fireEvent.click(screen.getByText("Xem trước học liệu"));
+
+    expect(await screen.findByText("Đếm lần lượt các đối tượng.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Minh họa bài học" })).toHaveAttribute(
+      "src", "/images/learning-bg.webp");
+    const video = screen.getByLabelText("Video học liệu");
+    expect(video).toHaveAttribute("controls");
+    expect(video).toHaveAttribute(
+      "src", "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4");
+    expect(container.querySelectorAll("audio")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Mở nội dung tương tác" })).toHaveAttribute(
+      "href", "https://apps.mathlearningcenter.org/number-line/");
+    expect(screen.getByRole("link", { name: "Mở nội dung tương tác" })).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("edits an existing practice assignment through the existing composer", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.assignments).mockResolvedValue([assignedPractice()]);
+    vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([
+      { studentId: 42, fullName: "Bé An", status: "ASSIGNED", completedAt: null, attemptCount: 0, correctCount: 0 },
+    ]);
+    vi.mocked(teacherApi.updatePracticeAssignment).mockResolvedValue({
+      ...assignedPractice(), title: "Bài NUM-01 đã sửa",
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Bài đã giao/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa bài" }));
+    expect(await screen.findByRole("heading", { name: "Chỉnh sửa bài luyện tập cho Lớp 1A" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Tiêu đề bài giao"), { target: { value: "Bài NUM-01 đã sửa" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(teacherApi.updatePracticeAssignment).toHaveBeenCalledWith(91, {
+      classroomId: 10, title: "Bài NUM-01 đã sửa", description: "Làm cẩn thận",
+      contentIds: [101], studentIds: [42], availableFrom: undefined, dueAt: undefined,
+    }, false));
+    expect(await screen.findByText("Đã giao bài thành công.")).toBeInTheDocument();
+  });
+
+  it("soft-closes an existing practice assignment after confirmation", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.assignments).mockResolvedValue([assignedPractice()]);
+    vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([]);
+    vi.mocked(teacherApi.closeAssignment).mockResolvedValue({
+      ...assignedPractice(), status: "CLOSED",
+    });
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Bài đã giao/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ngừng giao" }));
+
+    await waitFor(() => expect(teacherApi.closeAssignment).toHaveBeenCalledWith(91));
+    expect(await screen.findByText("Đã ngừng giao bài. Lịch sử làm bài được giữ nguyên.")).toBeInTheDocument();
   });
 });

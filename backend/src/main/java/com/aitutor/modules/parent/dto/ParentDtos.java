@@ -16,6 +16,10 @@ public final class ParentDtos {
       String occurredAt, Long elapsedMs) {}
   public record Assignment(long assignmentId, String title, String kind, String status,
       String assignedAt, String availableFrom, String dueAt, int contentCount) {}
+  public record AssignmentDetail(long assignmentId, String title, String kind, String status,
+      String assignedAt, String availableFrom, String dueAt, String completedAt,
+      List<String> contentTitles, int practiceAttempts, int practiceCorrect,
+      Integer assessmentCorrect, Integer assessmentTotal) {}
   public record Progress(long studentId, String fullName, String gradeName, String from,
       String to, List<SkillProgress> skills, List<Activity> activities,
       List<Assignment> assignments) {}
@@ -23,5 +27,5 @@ public final class ParentDtos {
       int practiceCorrect, Integer practiceAccuracyPercent, int hintUses,
       int completedAssessments, int assessmentCorrect, int assessmentQuestions,
       Integer assessmentAccuracyPercent, int assignedWork, int completedWork,
-      List<SkillProgress> skills) {}
+      long studyTimeMs, List<SkillProgress> skills) {}
 }

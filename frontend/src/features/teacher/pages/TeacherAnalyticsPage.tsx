@@ -4,10 +4,13 @@ import { useAuth } from "../../../app/auth";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
 import { teacherApi } from "../api/teacherApi";
+import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
 import type {
   TeacherEvidenceGroup,
   TeacherEvidenceOccurrence,
+  TeacherDifficultyGroup,
   TeacherLearningSnapshot,
+  TeacherProgressFilters,
   TeacherRecommendation,
   TeacherStudentProgress,
 } from "../../../types/teacher";
@@ -25,6 +28,9 @@ const RECOMMENDATION_STATUS_LABELS: Record<string, string> = {
   REJECTED: "Đã từ chối",
 };
 
+const difficultyStatusLabel = (status: TeacherDifficultyGroup["patternStatus"]) =>
+  status === "STABLE_PATTERN" ? "Error Pattern ổn định (ít nhất 2 lượt làm)" : "Khó khăn tiềm năng (chưa đủ bằng chứng)";
+
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Không thể tải dữ liệu.";
 
@@ -38,6 +44,20 @@ const when = (value: string | null) =>
         minute: "2-digit",
       })
     : "Chưa có";
+
+const elapsedLabel = (value: number | null) => {
+  if (value === null) return "Thời gian chưa ghi nhận";
+  const seconds = Math.floor(value / 1000);
+  if (seconds < 60) return `${seconds} giây`;
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return remainingSeconds ? `${minutes} phút ${remainingSeconds} giây` : `${minutes} phút`;
+};
+
+function localDateBoundary(value: string, addDays = 0) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day + addDays).toISOString();
+}
 
 function formatMastery(level: string) {
   if (
@@ -100,8 +120,65 @@ function SkillHistoryDetails({
               {history.data?.practice.length ?? 0} lượt luyện tập đã nộp ·{" "}
               {history.data?.assessments.length ?? 0} phiên đánh giá đã hoàn thành
             </span>
+            <section aria-label="Lịch sử luyện tập" className="teacher-history-section">
+              <h4>Lịch sử luyện tập</h4>
+              {history.data?.practice.length ? (
+                <ul>
+                  {history.data.practice.map((attempt) => (
+                    <li key={attempt.attemptId}>
+                      <strong>
+                        {attempt.exerciseCode} · lượt {attempt.attemptNumber} · {attempt.correct ? "Đúng" : "Chưa đúng"}
+                      </strong>
+                      <small>
+                        Phiên bản {attempt.exerciseVersion} · {attempt.hintCount} gợi ý · {elapsedLabel(attempt.elapsedMs)} · nộp lúc {when(attempt.submittedAt)}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <small>Chưa có lượt luyện tập đã nộp.</small>
+              )}
+            </section>
+            <section aria-label="Lịch sử đánh giá" className="teacher-history-section">
+              <h4>Lịch sử đánh giá</h4>
+              {history.data?.assessments.length ? (
+                <ul>
+                  {history.data.assessments.map((assessment) => (
+                    <li key={assessment.sessionId}>
+                      <strong>
+                        Lượt {assessment.attemptNumber} · {assessment.correctCount}/{assessment.totalCount} đúng
+                      </strong>
+                      <small>
+                        Hoàn tất lúc {when(assessment.completedAt)} · {elapsedLabel(assessment.elapsedMs)}
+                      </small>
+                      {assessment.attempts.length ? (
+                        <details>
+                          <summary>Chi tiết câu hỏi ({assessment.attempts.length})</summary>
+                          <ul>
+                            {assessment.attempts.map((attempt) => (
+                              <li key={attempt.attemptId}>
+                                <strong>
+                                  {attempt.exerciseCode} · {attempt.correct ? "Đúng" : "Chưa đúng"}
+                                </strong>
+                                <small>
+                                  Phiên bản {attempt.exerciseVersion} · {attempt.hintCount} gợi ý · {elapsedLabel(attempt.elapsedMs)}
+                                </small>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : (
+                        <small>Không có câu trả lời được lưu cho phiên này.</small>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <small>Chưa có phiên đánh giá hoàn tất.</small>
+              )}
+            </section>
             {history.data?.evidencedErrors.length ? (
-              <ul>
+              <ul aria-label="Lỗi đã ghi nhận">
                 {history.data.evidencedErrors.map((error) => (
                   <li key={error.code}>
                     {error.name}: {error.count} lần quan sát
@@ -356,6 +433,11 @@ export function TeacherAnalyticsPage() {
   const cache = useQueryClient();
   const [classroomId, setClassroomId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [selectedErrorSkill, setSelectedErrorSkill] = useState("");
+  const [progressSkillCode, setProgressSkillCode] = useState("");
+  const [progressActivity, setProgressActivity] = useState<TeacherProgressFilters["activity"]>();
+  const [progressFromDate, setProgressFromDate] = useState("");
+  const [progressToDate, setProgressToDate] = useState("");
 
   const classes = useQuery({
     queryKey: ["teacher", "classes"],
@@ -367,10 +449,20 @@ export function TeacherAnalyticsPage() {
     if (classroomId === null && classes.data?.length) setClassroomId(classes.data[0].id);
   }, [classroomId, classes.data]);
 
+  const invalidProgressPeriod = Boolean(
+    progressFromDate && progressToDate && progressFromDate > progressToDate,
+  );
+  const progressFilters = useMemo<TeacherProgressFilters>(() => ({
+    ...(progressSkillCode ? { skillCode: progressSkillCode } : {}),
+    ...(progressActivity ? { activity: progressActivity } : {}),
+    ...(progressFromDate ? { from: localDateBoundary(progressFromDate) } : {}),
+    ...(progressToDate ? { to: localDateBoundary(progressToDate, 1) } : {}),
+  }), [progressSkillCode, progressActivity, progressFromDate, progressToDate]);
+
   const progress = useQuery({
-    queryKey: ["teacher", "class-progress", classroomId],
-    queryFn: () => teacherApi.classProgress(classroomId ?? 0),
-    enabled: !pendingApproval && classroomId !== null,
+    queryKey: ["teacher", "class-progress", classroomId, progressFilters],
+    queryFn: () => teacherApi.classProgress(classroomId ?? 0, progressFilters),
+    enabled: !pendingApproval && classroomId !== null && !invalidProgressPeriod,
   });
   const content = useQuery({
     queryKey: ["teacher", classroomId, "content"],
@@ -380,6 +472,11 @@ export function TeacherAnalyticsPage() {
   const groups = useQuery({
     queryKey: ["teacher", "evidence-groups", classroomId],
     queryFn: () => teacherApi.evidenceGroups(classroomId ?? 0),
+    enabled: !pendingApproval && classroomId !== null,
+  });
+  const difficultyGroups = useQuery({
+    queryKey: ["teacher", "difficulty-groups", classroomId],
+    queryFn: () => teacherApi.difficultyGroups(classroomId ?? 0),
     enabled: !pendingApproval && classroomId !== null,
   });
   const recommendations = useQuery({
@@ -428,7 +525,10 @@ export function TeacherAnalyticsPage() {
     }: {
       id: number;
       body: Parameters<typeof teacherApi.reviewRecommendation>[1];
-    }) => teacherApi.reviewRecommendation(id, body),
+    }) => body.decision === "REJECTED"
+      ? teacherApi.reviewRecommendation(id, body)
+      : confirmSimilarAssignment((confirmed) =>
+          teacherApi.reviewRecommendation(id, body, confirmed)),
     onSuccess: async (result) => {
       setNotice(
         result.assignmentId
@@ -445,6 +545,9 @@ export function TeacherAnalyticsPage() {
   });
 
   const busy = refresh.isPending || review.isPending;
+  const visibleEvidenceGroups = (groups.data ?? []).filter(
+    (group) => !selectedErrorSkill || group.skillCode === selectedErrorSkill,
+  );
 
   return (
     <TeacherLayout>
@@ -480,7 +583,13 @@ export function TeacherAnalyticsPage() {
                 Chọn lớp
                 <select
                   value={classroomId ?? ""}
-                  onChange={(event) => setClassroomId(Number(event.target.value))}
+                    onChange={(event) => {
+                      setClassroomId(Number(event.target.value));
+                      setProgressSkillCode("");
+                      setProgressActivity(undefined);
+                      setProgressFromDate("");
+                      setProgressToDate("");
+                    }}
                 >
                   {!classes.data?.length && <option value="">Chưa có lớp</option>}
                   {classes.data?.map((item) => (
@@ -496,6 +605,63 @@ export function TeacherAnalyticsPage() {
               <>
                 <section className="card teacher-panel">
                   <h2>Tiến độ lớp</h2>
+                  <div className="teacher-filter-row" aria-label="Bộ lọc tiến độ lớp">
+                    <label>
+                      Kỹ năng
+                      <select
+                        aria-label="Lọc tiến độ theo kỹ năng"
+                        value={progressSkillCode}
+                        onChange={(event) => setProgressSkillCode(event.target.value)}
+                      >
+                        <option value="">Tất cả kỹ năng</option>
+                        {[...new Set((content.data ?? []).map((item) => item.skillCode).filter(
+                          (code): code is string => Boolean(code),
+                        ))].sort().map((code) => (
+                          <option key={code} value={code}>{skillNames.get(code) ?? code}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Hoạt động
+                      <select
+                        aria-label="Lọc tiến độ theo hoạt động"
+                        value={progressActivity ?? ""}
+                        onChange={(event) => setProgressActivity(
+                          event.target.value === "" ? undefined : event.target.value as TeacherProgressFilters["activity"],
+                        )}
+                      >
+                        <option value="">Tất cả hoạt động</option>
+                        <option value="PRACTICE">Luyện tập</option>
+                        <option value="ASSESSMENT">Đánh giá</option>
+                      </select>
+                    </label>
+                    <label>
+                      Từ ngày
+                      <input
+                        aria-label="Lọc tiến độ từ ngày"
+                        type="date"
+                        value={progressFromDate}
+                        onChange={(event) => setProgressFromDate(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Đến ngày
+                      <input
+                        aria-label="Lọc tiến độ đến ngày"
+                        type="date"
+                        value={progressToDate}
+                        onChange={(event) => setProgressToDate(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <p>
+                    Bài giao được lọc theo ngày giao; kết quả Assessment theo ngày hoàn tất.
+                    Mastery là mức hiện tại của Skill đang chọn, độc lập với bộ lọc hoạt động/thời gian;
+                    đây không phải ảnh chụp lịch sử.
+                  </p>
+                  {invalidProgressPeriod && (
+                    <p role="alert">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>
+                  )}
                   {progress.isLoading ? (
                     <p>Đang tải…</p>
                   ) : progress.error ? (
@@ -529,7 +695,7 @@ export function TeacherAnalyticsPage() {
                           <thead>
                             <tr>
                               <th>Học sinh</th>
-                              <th>Thành thạo</th>
+                              <th>Mastery hiện tại: thành thạo</th>
                               <th>Đang phát triển</th>
                               <th>Đã đánh giá</th>
                               <th>Bài hoàn thành</th>
@@ -578,8 +744,26 @@ export function TeacherAnalyticsPage() {
                   ) : !groups.data?.length ? (
                     <p>Chưa có lỗi ghi nhận để nhóm học sinh.</p>
                   ) : (
-                    <ul className="teacher-list">
-                      {groups.data.map((group) => (
+                    <>
+                    <label>
+                      Lọc theo kỹ năng
+                      <select
+                        aria-label="Lọc nhóm lỗi theo kỹ năng"
+                        value={selectedErrorSkill}
+                        onChange={(event) => setSelectedErrorSkill(event.target.value)}
+                      >
+                        <option value="">Tất cả kỹ năng</option>
+                        {[...new Set(groups.data.map((group) => group.skillCode))].map((code) => (
+                          <option key={code} value={code}>
+                            {skillNames.get(code) ?? code}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {!visibleEvidenceGroups.length ? (
+                      <p>Không có nhóm lỗi ghi nhận cho kỹ năng này.</p>
+                    ) : <ul className="teacher-list">
+                      {visibleEvidenceGroups.map((group) => (
                         <li key={`${group.skillCode}-${group.errorCode}`}>
                           <div>
                             <strong>
@@ -596,6 +780,49 @@ export function TeacherAnalyticsPage() {
                                     group={group}
                                     student={student}
                                   />
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    }
+                    </>
+                  )}
+                </section>
+
+                <section className="card teacher-panel">
+                  <h2>Nhóm học sinh theo bằng chứng khó khăn</h2>
+                  <p>
+                    Nhóm ổn định cần cùng loại lỗi trong ít nhất hai lượt làm hợp lệ riêng biệt của một học sinh.
+                    Nhóm kỹ năng liên quan hiện được xác định tạm thời bằng các Skill cùng xuất hiện trong một bài học đã xuất bản;
+                    đây là giả định triển khai cần nhóm xác nhận, không phải chẩn đoán và không tự giao bài.
+                  </p>
+                  {difficultyGroups.isLoading ? (
+                    <p>Đang tải…</p>
+                  ) : difficultyGroups.error ? (
+                    <p role="alert">{errorMessage(difficultyGroups.error)}</p>
+                  ) : !difficultyGroups.data?.length ? (
+                    <p>Chưa có đủ bằng chứng để tạo nhóm.</p>
+                  ) : (
+                    <ul className="teacher-list">
+                      {difficultyGroups.data.map((group) => (
+                        <li key={`${group.lessonId}-${group.errorCode}-${group.patternStatus}`}>
+                          <div>
+                            <strong>{group.lessonTitle} · {group.errorName}</strong>
+                            <small>
+                              {difficultyStatusLabel(group.patternStatus)} · {group.occurrences} lần ghi nhận ·
+                              Skill: {group.skillCodes.map((code) => skillNames.get(code) ?? code).join(", ")}
+                            </small>
+                            <ul className="teacher-evidence-students">
+                              {group.students.map((student) => (
+                                <li key={student.studentId}>
+                                  <strong>{student.fullName}</strong>
+                                  <small>
+                                    {student.attemptCount} lượt làm riêng biệt · {student.occurrences} lần ghi nhận ·
+                                    quan sát gần nhất {when(student.lastObservedAt)}
+                                  </small>
                                 </li>
                               ))}
                             </ul>

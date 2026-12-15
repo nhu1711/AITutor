@@ -136,6 +136,44 @@ public class ParentRepository {
         studentId, timestamp(from), timestamp(to));
   }
 
+  public List<Map<String, Object>> visibleAssignments(long studentId) {
+    return db.queryForList("select a.id assignment_id,a.title,a.assignment_type,ast.status,a.assigned_at,a.available_from,a.due_at,"
+        + "count(distinct i.id) content_count from aitutor.assignment_students ast "
+        + "join aitutor.assignments a on a.id=ast.assignment_id left join aitutor.assignment_items i on i.assignment_id=a.id "
+        + "where ast.student_id=? and (a.status='PUBLISHED' or ast.status in ('IN_PROGRESS','COMPLETED')) "
+        + "group by a.id,ast.status order by a.assigned_at desc,a.id desc", studentId);
+  }
+
+  public Map<String, Object> assignmentDetail(long studentId, long assignmentId) {
+    var rows = db.queryForList("select a.id assignment_id,a.title,a.assignment_type,ast.status,"
+        + "a.assigned_at,a.available_from,a.due_at,ast.completed_at,"
+        + "(select count(*) from aitutor.attempts at where at.assignment_id=a.id "
+        + "and at.student_id=? and at.context='PRACTICE' and at.status='SUBMITTED') practice_attempts,"
+        + "(select count(*) from aitutor.attempts at where at.assignment_id=a.id "
+        + "and at.student_id=? and at.context='PRACTICE' and at.status='SUBMITTED' "
+        + "and at.is_correct) practice_correct,"
+        + "(select x.correct_count from aitutor.assessment_sessions x "
+        + "where x.assignment_id=a.id and x.student_id=? and x.status='COMPLETED' "
+        + "order by x.completed_at desc,x.id desc limit 1) assessment_correct,"
+        + "(select x.total_count from aitutor.assessment_sessions x "
+        + "where x.assignment_id=a.id and x.student_id=? and x.status='COMPLETED' "
+        + "order by x.completed_at desc,x.id desc limit 1) assessment_total "
+        + "from aitutor.assignment_students ast join aitutor.assignments a on a.id=ast.assignment_id "
+        + "where ast.student_id=? and a.id=? "
+        + "and (a.status='PUBLISHED' or ast.status in ('IN_PROGRESS','COMPLETED'))",
+        studentId, studentId, studentId, studentId, studentId, assignmentId);
+    return rows.isEmpty() ? null : rows.get(0);
+  }
+
+  public List<String> assignmentContentTitles(long assignmentId) {
+    return db.queryForList("select coalesce(e.title,ass.title,m.title) "
+        + "from aitutor.assignment_items i "
+        + "left join aitutor.exercises e on e.id=i.exercise_id "
+        + "left join aitutor.assessments ass on ass.id=i.assessment_id "
+        + "left join aitutor.learning_materials m on m.id=i.material_id "
+        + "where i.assignment_id=? order by i.order_index,i.id", String.class, assignmentId);
+  }
+
   private static Timestamp timestamp(Instant instant) {
     return Timestamp.from(instant);
   }

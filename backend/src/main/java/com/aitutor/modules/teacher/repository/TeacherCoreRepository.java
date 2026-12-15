@@ -148,6 +148,25 @@ public class TeacherCoreRepository {
         + "and l.status='PUBLISHED' order by s.id,t.order_index,l.order_index,l.id", gradeId);
   }
 
+  public Map<String, Object> approvedMaterial(long gradeId, long materialId) {
+    var rows = db.queryForList("select distinct m.id,m.code,m.title,m.material_type,m.description "
+        + "from aitutor.learning_materials m "
+        + "join aitutor.lesson_materials lm on lm.material_id=m.id "
+        + "join aitutor.lessons l on l.id=lm.lesson_id "
+        + "join aitutor.topics t on t.id=l.topic_id "
+        + "where m.id=? and m.status='APPROVED' and l.status='PUBLISHED' "
+        + "and t.grade_id=? and t.status='PUBLISHED'", materialId, gradeId);
+    return rows.isEmpty() ? null : rows.get(0);
+  }
+
+  public List<Map<String, Object>> materialComponents(long materialId) {
+    return db.queryForList("select c.component_type,c.order_index,c.content->>'text' text,"
+        + "mr.storage_url,mr.alt_text,mr.transcript "
+        + "from aitutor.material_components c "
+        + "left join aitutor.media_resources mr on mr.id=c.media_resource_id "
+        + "where c.material_id=? order by c.order_index,c.id", materialId);
+  }
+
   public boolean approvedExercise(long exerciseId, long gradeId) {
     return !db.queryForList("select 1 from aitutor.exercises e "
         + "join aitutor.exercise_skills es on es.exercise_id=e.id "
@@ -239,6 +258,44 @@ public class TeacherCoreRepository {
         dueAt == null ? null : java.sql.Timestamp.from(dueAt));
   }
 
+  public List<Map<String, Object>> similarCandidates(long teacherId, long studentId,
+      String kind, Instant recentSince) {
+    return similarCandidates(teacherId, studentId, kind, recentSince, null);
+  }
+
+  public List<Map<String, Object>> similarCandidates(long teacherId, long studentId,
+      String kind, Instant recentSince, Long excludedAssignmentId) {
+    String exclusion = excludedAssignmentId == null ? "" : " and a.id<>?";
+    String sql = "select a.id assignment_id,a.title assignment_title,"
+        + "coalesce(nullif(btrim(u.full_name),''),u.username) student_name,"
+        + "i.exercise_id,i.assessment_id from aitutor.assignment_students recipient "
+        + "join aitutor.users u on u.id=recipient.student_id "
+        + "join aitutor.assignments a on a.id=recipient.assignment_id "
+        + "join aitutor.assignment_items i on i.assignment_id=a.id "
+        + "where recipient.student_id=? and a.teacher_id=? and a.assignment_type=? "
+        + "and ((a.status='PUBLISHED' and recipient.status in ('ASSIGNED','IN_PROGRESS') "
+        + "and (a.due_at is null or a.due_at>now())) or a.assigned_at>=?) "
+        + exclusion + " order by a.assigned_at desc,a.id desc";
+    if (excludedAssignmentId == null)
+      return db.queryForList(sql, studentId, teacherId, kind,
+          java.sql.Timestamp.from(recentSince));
+    return db.queryForList(sql, studentId, teacherId, kind,
+        java.sql.Timestamp.from(recentSince), excludedAssignmentId);
+  }
+
+  public Map<Long, String> contentSkills(String kind, long contentId) {
+    String sql = "PRACTICE".equals(kind)
+        ? "select distinct s.id,s.name from aitutor.exercise_skills es "
+            + "join aitutor.skills s on s.id=es.skill_id where es.exercise_id=?"
+        : "select distinct s.id,s.name from aitutor.assessment_exercises ae "
+            + "join aitutor.exercise_skills es on es.exercise_id=ae.exercise_id "
+            + "join aitutor.skills s on s.id=es.skill_id where ae.assessment_id=?";
+    Map<Long, String> result = new java.util.LinkedHashMap<>();
+    for (var row : db.queryForList(sql, contentId))
+      result.put(((Number) row.get("id")).longValue(), String.valueOf(row.get("name")));
+    return result;
+  }
+
   public void addItem(long assignmentId, String kind, long contentId, int order) {
     String column = "PRACTICE".equals(kind) ? "exercise_id" : "assessment_id";
     db.update("insert into aitutor.assignment_items(assignment_id," + column
@@ -250,6 +307,39 @@ public class TeacherCoreRepository {
         assignmentId, studentId);
   }
 
+  public void updatePracticeAssignment(long teacherId, long assignmentId, String title,
+      String description, Instant availableFrom, Instant dueAt) {
+    db.update("update aitutor.assignments set title=?,description=?,available_from=?,due_at=? "
+            + "where id=? and teacher_id=? and assignment_type='PRACTICE' and status='PUBLISHED'",
+        title, description, timestamp(availableFrom), timestamp(dueAt), assignmentId, teacherId);
+  }
+
+  public boolean hasLearningHistory(long assignmentId) {
+    return !db.queryForList("select 1 where exists (select 1 from aitutor.attempts "
+        + "where assignment_id=?) or exists (select 1 from aitutor.assessment_sessions "
+        + "where assignment_id=?) limit 1", assignmentId, assignmentId).isEmpty();
+  }
+
+  public void replacePracticeItems(long assignmentId, List<Long> exerciseIds) {
+    db.update("delete from aitutor.assignment_items where assignment_id=?", assignmentId);
+    int order = 0;
+    for (long exerciseId : exerciseIds) addItem(assignmentId, "PRACTICE", exerciseId, ++order);
+  }
+
+  public void replaceAssignmentStudents(long assignmentId, List<Long> studentIds) {
+    db.update("delete from aitutor.assignment_students where assignment_id=?", assignmentId);
+    for (long studentId : studentIds) assignStudent(assignmentId, studentId);
+  }
+
+  public void closeAssignment(long teacherId, long assignmentId) {
+    db.update("update aitutor.assignments set status='CLOSED' "
+        + "where id=? and teacher_id=? and status='PUBLISHED'", assignmentId, teacherId);
+  }
+
+  private java.sql.Timestamp timestamp(Instant value) {
+    return value == null ? null : java.sql.Timestamp.from(value);
+  }
+
   public List<Map<String, Object>> assignments(long teacherId, long classroomId) {
     return db.queryForList("select id,classroom_id,title,description,assignment_type,status,"
         + "assigned_at,available_from,due_at from aitutor.assignments where teacher_id=? and classroom_id=? "
@@ -257,8 +347,13 @@ public class TeacherCoreRepository {
   }
 
   public Map<String, Object> assignment(long teacherId, long assignmentId) {
+    return assignment(teacherId, assignmentId, false);
+  }
+
+  public Map<String, Object> assignment(long teacherId, long assignmentId, boolean lock) {
     var rows = db.queryForList("select id,classroom_id,title,description,assignment_type,status,"
-        + "assigned_at,available_from,due_at from aitutor.assignments where teacher_id=? and id=?",
+        + "assigned_at,available_from,due_at from aitutor.assignments where teacher_id=? and id=?"
+        + (lock ? " for update" : ""),
         teacherId, assignmentId);
     return rows.isEmpty() ? null : rows.get(0);
   }
@@ -279,7 +374,9 @@ public class TeacherCoreRepository {
         + "a.available_from,a.due_at,x.status student_status,x.completed_at "
         + "from aitutor.assignment_students x join aitutor.assignments a on a.id=x.assignment_id "
         + "join aitutor.classrooms c on c.id=a.classroom_id "
-        + "where x.student_id=? and a.status='PUBLISHED' order by a.assigned_at desc,a.id desc",
+        + "where x.student_id=? and (a.status='PUBLISHED' or "
+        + "(a.status='CLOSED' and x.status='IN_PROGRESS')) "
+        + "order by a.assigned_at desc,a.id desc",
         studentId);
   }
 
