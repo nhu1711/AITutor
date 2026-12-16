@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminAssessmentApi, type AdminAssessmentSet } from "../api/adminAssessmentApi";
+import { CurriculumFilterControls, useCurriculumFilter } from "./CurriculumFilterBar";
 
 function statusPillClass(status: string) {
   if (status === "PUBLISHED") return "admin-pill admin-pill--approved";
@@ -21,6 +22,7 @@ export function AdminAssessmentSets() {
   const [noticeIsError, setNoticeIsError] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const curriculumFilter = useCurriculumFilter();
 
   const sets = useQuery({
     queryKey: ["admin-assessment-sets"],
@@ -71,10 +73,11 @@ export function AdminAssessmentSets() {
     const q = search.trim().toLowerCase();
     return allSets.filter((s) => {
       if (statusFilter !== "ALL" && s.status !== statusFilter) return false;
+      if (!curriculumFilter.matchesItem({ skillCodes: [s.skill_code] })) return false;
       if (!q) return true;
       return `${s.skill_code} ${s.skill_name} ${s.set_code}`.toLowerCase().includes(q);
     });
-  }, [allSets, search, statusFilter]);
+  }, [allSets, search, statusFilter, curriculumFilter]);
 
   return (
     <>
@@ -106,6 +109,7 @@ export function AdminAssessmentSets() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
+            <CurriculumFilterControls filter={curriculumFilter} />
             <label style={{ flex: "0 1 155px" }}>
               Trạng thái
               <select

@@ -42,7 +42,21 @@ public class AdminSystemRepository {
             + "then (token_usage->>'totalTokens')::bigint else 0 end) from aitutor.ai_tutor_interactions), 0) total_ai_tokens");
   }
 
-  public List<Map<String, Object>> listAuditLogs(String actionFilter, int limit) {
+  public long countAuditLogs(String actionFilter) {
+    Long count;
+    if (actionFilter != null && !actionFilter.isBlank()) {
+      count =
+          db.queryForObject(
+              "select count(*) from aitutor.audit_logs a where a.action ilike ?",
+              Long.class,
+              "%" + actionFilter.trim() + "%");
+    } else {
+      count = db.queryForObject("select count(*) from aitutor.audit_logs", Long.class);
+    }
+    return count == null ? 0L : count;
+  }
+
+  public List<Map<String, Object>> listAuditLogs(String actionFilter, int limit, int offset) {
     if (actionFilter != null && !actionFilter.isBlank()) {
       return db.queryForList(
           "select a.id, a.actor_user_id, u.full_name actor_full_name, u.email actor_email,"
@@ -50,16 +64,18 @@ public class AdminSystemRepository {
               + "from aitutor.audit_logs a "
               + "left join aitutor.users u on u.id=a.actor_user_id "
               + "where a.action ilike ? "
-              + "order by a.created_at desc, a.id desc limit ?",
+              + "order by a.created_at desc, a.id desc limit ? offset ?",
           "%" + actionFilter.trim() + "%",
-          limit);
+          limit,
+          offset);
     }
     return db.queryForList(
         "select a.id, a.actor_user_id, u.full_name actor_full_name, u.email actor_email,"
             + "a.action, a.metadata::text metadata_json, a.created_at "
             + "from aitutor.audit_logs a "
             + "left join aitutor.users u on u.id=a.actor_user_id "
-            + "order by a.created_at desc, a.id desc limit ?",
-        limit);
+            + "order by a.created_at desc, a.id desc limit ? offset ?",
+        limit,
+        offset);
   }
 }

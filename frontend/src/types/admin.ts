@@ -11,6 +11,7 @@ import type {
   adminAiTutorTopicOptionSchema,
   adminAiTutorUserTokenUsageItemSchema,
   adminAuditLogItemSchema,
+  adminAuditLogPageSchema,
   adminCurriculumOverviewSchema,
   adminCurriculumSkillSchema,
   adminDashboardSummarySchema,
@@ -122,4 +123,5 @@ export type AdminAiTutorMetrics = Infer<typeof adminAiTutorMetricsSchema>;
 export type AdminAiTutorUserTokenUsageItem = Infer<typeof adminAiTutorUserTokenUsageItemSchema>;
 export type AdminAiTutorTokenUsage = Infer<typeof adminAiTutorTokenUsageSchema>;
 export type AdminAuditLogItem = Infer<typeof adminAuditLogItemSchema>;
+export type AdminAuditLogPage = Infer<typeof adminAuditLogPageSchema>;
 export type AdminDashboardSummary = Infer<typeof adminDashboardSummarySchema>;

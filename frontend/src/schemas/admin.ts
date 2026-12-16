@@ -477,6 +477,14 @@ export const adminAuditLogItemSchema = z.object({
   createdAt: z.string(),
 });
 
+export const adminAuditLogPageSchema = z.object({
+  items: z.array(adminAuditLogItemSchema),
+  totalCount: z.number().int().nonnegative(),
+  page: z.number().int().nonnegative(),
+  pageSize: z.number().int().positive(),
+  totalPages: z.number().int().positive(),
+});
+
 export const adminDashboardSummarySchema = z.object({
   totalUsers: z.number().int().nonnegative(),
   activeStudents: z.number().int().nonnegative(),

@@ -3,6 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../../components/ui/Button";
 import { AdminLayout } from "../components/AdminLayout";
 import {
+  CurriculumFilterControls,
+  useCurriculumFilter,
+} from "../components/CurriculumFilterBar";
+import {
   adminMaterialApi,
   type AdminMaterialComponentInput,
   type AdminMaterialLessonOrderInput,
@@ -241,6 +245,8 @@ function AdminMaterialsContent() {
   const [filterSearch, setFilterSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
   const [filterType, setFilterType] = useState<string>("ALL");
+  const curriculumFilter = useCurriculumFilter();
+  const formScopeFilter = useCurriculumFilter();
 
   const [notice, setNotice] = useState("");
   const [noticeIsError, setNoticeIsError] = useState(false);
@@ -420,6 +426,15 @@ function AdminMaterialsContent() {
       if (filterStatus !== "ALL" && item.status !== filterStatus) return false;
       if (filterType !== "ALL" && item.materialType !== filterType) return false;
       if (
+        !curriculumFilter.matchesItem({
+          skillIds: item.skills.map((s) => s.id),
+          skillCodes: item.skills.map((s) => s.code),
+          lessonIds: item.lessons.map((l) => l.id),
+        })
+      ) {
+        return false;
+      }
+      if (
         q &&
         !`${item.code} ${item.title} ${item.description ?? ""} ${item.lessons
           .map((l) => `${l.code} ${l.title} ${l.topicName ?? ""}`)
@@ -431,23 +446,34 @@ function AdminMaterialsContent() {
       }
       return true;
     });
-  }, [materials, filterSearch, filterStatus, filterType]);
+  }, [materials, filterSearch, filterStatus, filterType, curriculumFilter]);
 
   const filteredLessons = useMemo(() => {
     const list = refsQuery.data?.lessons ?? [];
     const q = lessonSearch.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((l) =>
-      `${l.code} ${l.title} ${l.topicName ?? ""}`.toLowerCase().includes(q),
-    );
-  }, [refsQuery.data?.lessons, lessonSearch]);
+    return list.filter((l) => {
+      if (!(l.id in lessonOrders) && !formScopeFilter.matchesItem({ lessonIds: [l.id] })) {
+        return false;
+      }
+      if (!q) return true;
+      return `${l.code} ${l.title} ${l.topicName ?? ""}`.toLowerCase().includes(q);
+    });
+  }, [refsQuery.data?.lessons, lessonSearch, lessonOrders, formScopeFilter]);
 
   const filteredSkills = useMemo(() => {
     const list = refsQuery.data?.skills ?? [];
     const q = skillSearch.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((s) => `${s.code} ${s.name}`.toLowerCase().includes(q));
-  }, [refsQuery.data?.skills, skillSearch]);
+    return list.filter((s) => {
+      if (
+        !skillIds.includes(s.id) &&
+        !formScopeFilter.matchesItem({ skillIds: [s.id], skillCodes: [s.code] })
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return `${s.code} ${s.name}`.toLowerCase().includes(q);
+    });
+  }, [refsQuery.data?.skills, skillSearch, skillIds, formScopeFilter]);
 
   const selectedLessonCount = Object.keys(lessonOrders).length;
 
@@ -764,6 +790,12 @@ function AdminMaterialsContent() {
             ))}
           </div>
 
+          {formScopeFilter.overview && (
+            <div className="admin-filter-bar" aria-label="Lọc nhanh bài học và kỹ năng theo chương trình">
+              <CurriculumFilterControls filter={formScopeFilter} showSkill={false} />
+            </div>
+          )}
+
           <div className="admin-two-col">
             <div className="admin-skill-picker">
               <strong>Gắn với bài học & thứ tự hiển thị ({selectedLessonCount})</strong>
@@ -869,6 +901,7 @@ function AdminMaterialsContent() {
               onChange={(event) => setFilterSearch(event.target.value)}
             />
           </label>
+          <CurriculumFilterControls filter={curriculumFilter} />
           <label>
             Trạng thái
             <select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value)}>

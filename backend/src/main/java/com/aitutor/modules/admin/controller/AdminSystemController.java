@@ -1,10 +1,9 @@
 package com.aitutor.modules.admin.controller;
 
-import com.aitutor.modules.admin.dto.AdminSystemDtos.AdminAuditLogItem;
+import com.aitutor.modules.admin.dto.AdminSystemDtos.AdminAuditLogPageResponse;
 import com.aitutor.modules.admin.dto.AdminSystemDtos.AdminDashboardSummaryResponse;
 import com.aitutor.modules.admin.service.AdminSystemService;
 import jakarta.servlet.http.HttpSession;
-import java.util.List;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,10 +26,11 @@ public class AdminSystemController {
   }
 
   @GetMapping("/audit-logs")
-  public List<AdminAuditLogItem> auditLogs(
+  public AdminAuditLogPageResponse auditLogs(
       @RequestParam(required = false) String action,
-      @RequestParam(defaultValue = "50") Integer limit,
+      @RequestParam(defaultValue = "0") Integer page,
+      @RequestParam(defaultValue = "20") Integer size,
       HttpSession session) {
-    return service.listAuditLogs(session, action, limit);
+    return service.listAuditLogs(session, action, page, size);
   }
 }

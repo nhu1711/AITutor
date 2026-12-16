@@ -2,6 +2,10 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../../components/ui/Button";
 import { AdminLayout } from "../components/AdminLayout";
+import {
+  CurriculumFilterControls,
+  useCurriculumFilter,
+} from "../components/CurriculumFilterBar";
 import { adminCurriculumApi } from "../api/adminCurriculumApi";
 import type {
   AdminCurriculumOverview,
@@ -65,6 +69,7 @@ function CurriculumTreeTab({
   onNavigateTab: (tab: CurriculumTab) => void;
 }) {
   const [search, setSearch] = useState("");
+  const curriculumFilter = useCurriculumFilter(overview);
   const q = search.trim().toLowerCase();
 
   const skillById = useMemo(
@@ -87,22 +92,6 @@ function CurriculumTreeTab({
 
   return (
     <>
-      <section className="admin-panel">
-        <h2>Danh sách khối lớp</h2>
-        <div className="admin-skill-chips">
-          {overview.grades.map((grade) => {
-            const topicCount = overview.topics.filter((t) => t.gradeId === grade.id).length;
-            const skillCount = overview.skills.filter((s) => s.gradeId === grade.id).length;
-            return (
-              <span key={grade.id} className="admin-skill-chip">
-                <strong>{grade.name}</strong> (Khối {grade.gradeNumber}) · {topicCount} chủ đề ·{" "}
-                {skillCount} kỹ năng
-              </span>
-            );
-          })}
-        </div>
-      </section>
-
       <section className="admin-panel">
         <div className="admin-error-card-head">
           <h2>Cây phân cấp: Môn học → Khối lớp → Chủ đề → Bài học → Kỹ năng</h2>
@@ -134,18 +123,34 @@ function CurriculumTreeTab({
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
+          <CurriculumFilterControls filter={curriculumFilter} showSkill={false} />
         </div>
 
         <div className="admin-tree">
-          {overview.subjects.map((subject) => {
-            const linkedGrades = overview.grades.filter((g) => subject.gradeIds.includes(g.id));
+          {overview.subjects
+            .filter(
+              (subject) =>
+                curriculumFilter.subjectId === "ALL" ||
+                String(subject.id) === curriculumFilter.subjectId,
+            )
+            .map((subject) => {
+            const linkedGrades = overview.grades.filter(
+              (g) =>
+                subject.gradeIds.includes(g.id) &&
+                (curriculumFilter.gradeId === "ALL" ||
+                  String(g.id) === curriculumFilter.gradeId),
+            );
             const subjectMatches =
               !q || `${subject.code} ${subject.name}`.toLowerCase().includes(q);
 
             const gradeBlocks = linkedGrades
               .map((grade) => {
                 const topics = overview.topics.filter(
-                  (t) => t.subjectId === subject.id && t.gradeId === grade.id,
+                  (t) =>
+                    t.subjectId === subject.id &&
+                    t.gradeId === grade.id &&
+                    (curriculumFilter.topicId === "ALL" ||
+                      String(t.id) === curriculumFilter.topicId),
                 );
                 const visibleTopics = topics
                   .map((topic) => {
@@ -329,6 +334,7 @@ function TopicsTab({
   const [filterGradeId, setFilterGradeId] = useState<string>("ALL");
   const [filterSubjectId, setFilterSubjectId] = useState<string>("ALL");
   const [search, setSearch] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
 
   const [gradeId, setGradeId] = useState<number>(defaultGradeId);
   const [subjectId, setSubjectId] = useState<number>(defaultSubjectId);
@@ -401,8 +407,18 @@ function TopicsTab({
 
   return (
     <>
+      {showCreate && (
       <section className="admin-panel">
-        <h2>Thêm chủ đề mới</h2>
+        <div className="admin-error-card-head">
+          <h2>Thêm chủ đề mới</h2>
+          <button
+            type="button"
+            className="admin-btn-secondary"
+            onClick={() => setShowCreate(false)}
+          >
+            Đóng
+          </button>
+        </div>
         <form className="admin-form" onSubmit={handleCreate}>
           <div className="admin-two-col">
             <label>
@@ -491,6 +507,7 @@ function TopicsTab({
           </div>
         </form>
       </section>
+      )}
 
       <section className="admin-panel">
         <div className="admin-filter-bar">
@@ -528,6 +545,14 @@ function TopicsTab({
               ))}
             </select>
           </label>
+          <button
+            type="button"
+            className={showCreate ? "admin-btn-secondary" : "admin-btn-primary"}
+            onClick={() => setShowCreate((v) => !v)}
+            style={{ flexShrink: 0 }}
+          >
+            {showCreate ? "Đóng biểu mẫu" : "+ Thêm chủ đề"}
+          </button>
         </div>
 
         {!filtered.length ? (
@@ -713,7 +738,10 @@ function LessonsTab({
 
   const [filterTopicId, setFilterTopicId] = useState<string>("ALL");
   const [search, setSearch] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
 
+  const [formSubjectId, setFormSubjectId] = useState<string>("ALL");
+  const [formGradeId, setFormGradeId] = useState<string>("ALL");
   const [topicId, setTopicId] = useState<number>(defaultTopicId);
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
@@ -752,9 +780,24 @@ function LessonsTab({
     });
   }, [overview.lessons, filterTopicId, search]);
 
+  const formTopics = useMemo(
+    () =>
+      overview.topics.filter((t) => {
+        if (formSubjectId !== "ALL" && String(t.subjectId) !== formSubjectId) return false;
+        if (formGradeId !== "ALL" && String(t.gradeId) !== formGradeId) return false;
+        return true;
+      }),
+    [overview.topics, formSubjectId, formGradeId],
+  );
+
+  const effectiveTopicId = useMemo(() => {
+    if (formTopics.some((t) => t.id === topicId)) return topicId;
+    return formTopics[0]?.id ?? defaultTopicId;
+  }, [formTopics, topicId, defaultTopicId]);
+
   const activeTopic = useMemo(
-    () => overview.topics.find((t) => t.id === (topicId || defaultTopicId)) ?? null,
-    [overview.topics, topicId, defaultTopicId],
+    () => overview.topics.find((t) => t.id === effectiveTopicId) ?? null,
+    [overview.topics, effectiveTopicId],
   );
   const createScopedSkills = useMemo(() => {
     if (!activeTopic) return overview.skills;
@@ -778,7 +821,7 @@ function LessonsTab({
     event.preventDefault();
     onAction(async () => {
       await adminCurriculumApi.createLesson({
-        topicId: topicId || defaultTopicId,
+        topicId: effectiveTopicId,
         code: code.trim().toUpperCase(),
         title: title.trim(),
         description: description.trim() || undefined,
@@ -822,19 +865,65 @@ function LessonsTab({
 
   return (
     <>
+      {showCreate && (
       <section className="admin-panel">
-        <h2>Thêm bài học mới</h2>
+        <div className="admin-error-card-head">
+          <h2>Thêm bài học mới</h2>
+          <button
+            type="button"
+            className="admin-btn-secondary"
+            onClick={() => setShowCreate(false)}
+          >
+            Đóng
+          </button>
+        </div>
         <form className="admin-form" onSubmit={handleCreate}>
+          <div className="admin-two-col">
+            <label>
+              Môn học
+              <select
+                value={formSubjectId}
+                onChange={(event) => {
+                  setFormSubjectId(event.target.value);
+                  setSelectedSkills([]);
+                }}
+              >
+                <option value="ALL">Tất cả môn</option>
+                {overview.subjects.map((subject) => (
+                  <option key={subject.id} value={String(subject.id)}>
+                    {subject.code} · {subject.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Khối lớp
+              <select
+                value={formGradeId}
+                onChange={(event) => {
+                  setFormGradeId(event.target.value);
+                  setSelectedSkills([]);
+                }}
+              >
+                <option value="ALL">Tất cả khối</option>
+                {overview.grades.map((grade) => (
+                  <option key={grade.id} value={String(grade.id)}>
+                    {grade.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <div className="admin-two-col">
             <label>
               Chủ đề
               <select
-                value={topicId || defaultTopicId}
+                value={effectiveTopicId}
                 onChange={(event) => setTopicId(Number(event.target.value))}
               >
-                {overview.topics.map((topic) => (
+                {formTopics.map((topic) => (
                   <option key={topic.id} value={topic.id}>
-                    {topic.code} · {topic.name}
+                    [{topic.subjectCode} · {topic.gradeName}] {topic.code} · {topic.name}
                   </option>
                 ))}
               </select>
@@ -905,6 +994,7 @@ function LessonsTab({
           </div>
         </form>
       </section>
+      )}
 
       <section className="admin-panel">
         <div className="admin-filter-bar">
@@ -928,6 +1018,14 @@ function LessonsTab({
               ))}
             </select>
           </label>
+          <button
+            type="button"
+            className={showCreate ? "admin-btn-secondary" : "admin-btn-primary"}
+            onClick={() => setShowCreate((v) => !v)}
+            style={{ flexShrink: 0 }}
+          >
+            {showCreate ? "Đóng biểu mẫu" : "+ Thêm bài học"}
+          </button>
         </div>
 
         {!filtered.length ? (
@@ -1076,6 +1174,7 @@ function SkillsTab({
 
   const [filterReview, setFilterReview] = useState<string>("ALL");
   const [search, setSearch] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
 
   const [gradeId, setGradeId] = useState<number>(defaultGradeId);
   const [subjectId, setSubjectId] = useState<number>(defaultSubjectId);
@@ -1117,6 +1216,8 @@ function SkillsTab({
     });
   }, [overview.skills, filterReview, search]);
 
+  const [prereqSearch, setPrereqSearch] = useState("");
+
   const scopedCreateOutcomes = useMemo(
     () =>
       overview.outcomes.filter(
@@ -1126,6 +1227,16 @@ function SkillsTab({
       ),
     [overview.outcomes, gradeId, defaultGradeId, subjectId, defaultSubjectId],
   );
+
+  const scopedCreatePrereqSkills = useMemo(() => {
+    const activeSubject = subjectId || defaultSubjectId;
+    const q = prereqSearch.trim().toLowerCase();
+    return overview.skills.filter((skill) => {
+      if (!prereqIds.includes(skill.id) && skill.subjectId !== activeSubject) return false;
+      if (!q) return true;
+      return `${skill.code} ${skill.name}`.toLowerCase().includes(q);
+    });
+  }, [overview.skills, subjectId, defaultSubjectId, prereqSearch, prereqIds]);
 
   function handleCreate(event: FormEvent) {
     event.preventDefault();
@@ -1182,8 +1293,18 @@ function SkillsTab({
 
   return (
     <>
+      {showCreate && (
       <section className="admin-panel">
-        <h2>Thêm kỹ năng mới</h2>
+        <div className="admin-error-card-head">
+          <h2>Thêm kỹ năng mới</h2>
+          <button
+            type="button"
+            className="admin-btn-secondary"
+            onClick={() => setShowCreate(false)}
+          >
+            Đóng
+          </button>
+        </div>
         <form className="admin-form" onSubmit={handleCreate}>
           <div className="admin-two-col">
             <label>
@@ -1303,8 +1424,15 @@ function SkillsTab({
           {overview.skills.length > 0 && (
             <div className="admin-skill-picker">
               <strong>Kỹ năng tiên quyết ({prereqIds.length})</strong>
+              <input
+                type="search"
+                aria-label="Tìm kỹ năng tiên quyết"
+                placeholder="Tìm mã hoặc tên kỹ năng tiên quyết…"
+                value={prereqSearch}
+                onChange={(event) => setPrereqSearch(event.target.value)}
+              />
               <div className="admin-skill-picker-grid">
-                {overview.skills.map((skill) => {
+                {scopedCreatePrereqSkills.map((skill) => {
                   const checked = prereqIds.includes(skill.id);
                   return (
                     <label
@@ -1332,6 +1460,7 @@ function SkillsTab({
           </div>
         </form>
       </section>
+      )}
 
       <section className="admin-panel">
         <div className="admin-filter-bar">
@@ -1354,6 +1483,14 @@ function SkillsTab({
               <option value="DEPRECATED">Ngừng dùng</option>
             </select>
           </label>
+          <button
+            type="button"
+            className={showCreate ? "admin-btn-secondary" : "admin-btn-primary"}
+            onClick={() => setShowCreate((v) => !v)}
+            style={{ flexShrink: 0 }}
+          >
+            {showCreate ? "Đóng biểu mẫu" : "+ Thêm kỹ năng"}
+          </button>
         </div>
 
         {!filtered.length ? (

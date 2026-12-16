@@ -15,6 +15,13 @@ public final class AdminSystemDtos {
       String metadataJson,
       Instant createdAt) {}
 
+  public record AdminAuditLogPageResponse(
+      List<AdminAuditLogItem> items,
+      long totalCount,
+      int page,
+      int pageSize,
+      int totalPages) {}
+
   public record AdminDashboardSummaryResponse(
       long totalUsers,
       long activeStudents,

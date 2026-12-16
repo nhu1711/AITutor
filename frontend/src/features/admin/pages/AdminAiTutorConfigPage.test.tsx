@@ -75,8 +75,8 @@ describe("AdminAiTutorConfigPage (UC-28)", () => {
       mandatoryGuardrails: [
         {
           code: "PRACTICE_ONLY",
-          title: "Chỉ hỗ trợ Luyện tập (BR-06)",
-          description: "Vô hiệu hóa trong Assessment.",
+          title: "Chỉ hỗ trợ Luyện tập",
+          description: "Vô hiệu hóa trong đánh giá.",
         },
       ],
     });
@@ -125,7 +125,7 @@ describe("AdminAiTutorConfigPage (UC-28)", () => {
     );
 
     expect(await screen.findByText("Cấu hình AI Tutor")).toBeInTheDocument();
-    expect(screen.getByText("Chỉ hỗ trợ Luyện tập (BR-06)")).toBeInTheDocument();
+    expect(screen.getByText("Chỉ hỗ trợ Luyện tập")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Bật AI Tutor cho yêu cầu Luyện tập mới"));
     fireEvent.click(screen.getByRole("button", { name: /Lưu thành phiên bản mới/i }));

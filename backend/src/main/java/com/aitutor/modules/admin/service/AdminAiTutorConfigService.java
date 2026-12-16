@@ -45,24 +45,24 @@ public class AdminAiTutorConfigService {
       List.of(
           new MandatoryGuardrail(
               "PRACTICE_ONLY",
-              "Chỉ hỗ trợ Luyện tập (BR-06)",
-              "AI Tutor luôn bị vô hiệu hóa trong bài Đánh giá độc lập (Assessment)."),
+              "Chỉ hỗ trợ Luyện tập",
+              "AI Tutor luôn bị vô hiệu hóa trong bài Đánh giá độc lập."),
           new MandatoryGuardrail(
               "NO_FIRST_TURN_ANSWER",
-              "Không lộ đáp án lượt đầu (BR-07)",
-              "AI ưu tiên câu hỏi gợi mở, gợi ý ngắn và scaffolding phù hợp học sinh lớp 1."),
+              "Không lộ đáp án lượt đầu",
+              "AI ưu tiên câu hỏi gợi mở, gợi ý ngắn và hướng dẫn từng bước."),
           new MandatoryGuardrail(
               "ANSWER_KEY_ISOLATED",
               "Cô lập đáp án hệ thống",
-              "Không gửi answer_key sang LLM; backend dùng validator nội bộ để chặn rò rỉ đáp án."),
+              "Không gửi đáp án sang LLM; backend tự kiểm tra để chặn rò rỉ đáp án."),
           new MandatoryGuardrail(
               "NO_MASTERY_MUTATION",
-              "Không can thiệp điểm & Mastery (BR-09, BR-14, BR-17)",
-              "AI không chấm bài, không tự cập nhật Mastery và không sửa lịch sử đánh giá."),
+              "Không can thiệp điểm & mức thành thạo",
+              "AI không chấm bài, không tự cập nhật mức thành thạo hay sửa lịch sử đánh giá."),
           new MandatoryGuardrail(
               "OWNERSHIP_AND_PRIVACY",
               "Quyền sở hữu & bảo vệ dữ liệu trẻ em",
-              "Kiểm tra Student sở hữu Attempt ở backend, không gửi PII hoặc dữ liệu học sinh khác."));
+              "Kiểm tra quyền sở hữu lượt làm ở backend, không gửi thông tin cá nhân học sinh."));
 
   public static final int DEFAULT_MAX_SUPPORT_LEVEL = 3;
   public static final int DEFAULT_MAX_TURNS_PER_ATTEMPT = 6;

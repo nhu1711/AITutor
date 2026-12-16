@@ -2,6 +2,10 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../../components/ui/Button";
 import { AdminLayout } from "../components/AdminLayout";
+import {
+  CurriculumFilterControls,
+  useCurriculumFilter,
+} from "../components/CurriculumFilterBar";
 import { adminErrorApi } from "../api/adminErrorApi";
 import type { AdminErrorType, AdminSkillOption } from "../../../types/admin";
 
@@ -222,6 +226,7 @@ function AdminErrorTypesContent() {
   const [filter, setFilter] = useState("");
   const [notice, setNotice] = useState("");
   const [noticeIsError, setNoticeIsError] = useState(false);
+  const curriculumFilter = useCurriculumFilter();
 
   const errorTypesQuery = useQuery({
     queryKey: ["admin", "error-types"],
@@ -256,15 +261,23 @@ function AdminErrorTypesContent() {
   const filteredErrors = useMemo(() => {
     const q = filter.trim().toLowerCase();
     const list = errorTypesQuery.data ?? [];
-    if (!q) return list;
-    return list.filter((item) =>
-      `${item.code} ${item.name} ${item.description ?? ""} ${item.skills
+    return list.filter((item) => {
+      if (
+        !curriculumFilter.matchesItem({
+          skillIds: item.skills.map((s) => s.id),
+          skillCodes: item.skills.map((s) => s.code),
+        })
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return `${item.code} ${item.name} ${item.description ?? ""} ${item.skills
         .map((s) => `${s.code} ${s.name}`)
         .join(" ")}`
         .toLowerCase()
-        .includes(q),
-    );
-  }, [errorTypesQuery.data, filter]);
+        .includes(q);
+    });
+  }, [errorTypesQuery.data, filter, curriculumFilter]);
 
   return (
     <>
@@ -292,6 +305,7 @@ function AdminErrorTypesContent() {
               onChange={(event) => setFilter(event.target.value)}
             />
           </label>
+          <CurriculumFilterControls filter={curriculumFilter} />
         </div>
 
         {errorTypesQuery.isLoading ? (

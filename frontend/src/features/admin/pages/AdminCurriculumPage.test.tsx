@@ -141,6 +141,7 @@ describe("AdminCurriculumPage (UC-24)", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Chủ đề" }));
     expect(await screen.findByText("Các số từ 0 đến 10")).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "+ Thêm chủ đề" }));
     fireEvent.change(screen.getByLabelText("Mã chủ đề"), { target: { value: "g1_shapes" } });
     fireEvent.change(screen.getByLabelText("Tên chủ đề"), { target: { value: "Hình khối cơ bản" } });
     fireEvent.change(screen.getByLabelText("Thứ tự hiển thị"), { target: { value: "2" } });

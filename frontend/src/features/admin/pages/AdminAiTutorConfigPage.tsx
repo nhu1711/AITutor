@@ -1,15 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../../components/ui/Button";
 import { adminAiTutorConfigApi } from "../api/adminAiTutorConfigApi";
 import { AdminLayout } from "../components/AdminLayout";
+import {
+  CurriculumFilterControls,
+  useCurriculumFilter,
+} from "../components/CurriculumFilterBar";
 
 const STRATEGY_LABELS: Record<string, string> = {
-  DIAGNOSTIC_QUESTION: "Câu hỏi chẩn đoán (DIAGNOSTIC_QUESTION)",
-  GUIDING_QUESTION: "Câu hỏi gợi mở (GUIDING_QUESTION)",
-  FOCUSED_HINT: "Gợi ý tập trung (FOCUSED_HINT)",
-  STEP_BY_STEP_SCAFFOLDING: "Hướng dẫn từng bước (STEP_BY_STEP_SCAFFOLDING)",
-  CONCEPTUAL_EXPLANATION: "Giải thích khái niệm ngắn (CONCEPTUAL_EXPLANATION)",
+  DIAGNOSTIC_QUESTION: "Câu hỏi chẩn đoán",
+  GUIDING_QUESTION: "Câu hỏi gợi mở",
+  FOCUSED_HINT: "Gợi ý tập trung",
+  STEP_BY_STEP_SCAFFOLDING: "Hướng dẫn từng bước",
+  CONCEPTUAL_EXPLANATION: "Giải thích khái niệm ngắn",
 };
 
 const DISABLE_MODE_LABELS: Record<string, string> = {
@@ -43,6 +47,8 @@ export function AdminAiTutorConfigPage() {
   const [activeTab, setActiveTab] = useState<"config" | "monitoring" | "history">("config");
   const [tokenSort, setTokenSort] = useState<"desc" | "asc">("desc");
   const [revealUserNames, setRevealUserNames] = useState(false);
+  const [skillSearch, setSkillSearch] = useState("");
+  const scopeFilter = useCurriculumFilter();
 
   const currentQuery = useQuery({
     queryKey: ["admin", "ai-tutor-config", "current"],
@@ -153,6 +159,34 @@ export function AdminAiTutorConfigPage() {
   function toggleString(list: string[], value: string, setter: (next: string[]) => void) {
     setter(list.includes(value) ? list.filter((i) => i !== value) : [...list, value]);
   }
+
+  const filteredScopeTopics = useMemo(() => {
+    const list = currentQuery.data?.topics ?? [];
+    return list.filter((topic) =>
+      scopeFilter.matchesItem({
+        topicIds: [topic.id],
+        gradeIds: [topic.gradeId],
+      }),
+    );
+  }, [currentQuery.data?.topics, scopeFilter]);
+
+  const filteredScopeSkills = useMemo(() => {
+    const list = currentQuery.data?.skills ?? [];
+    const q = skillSearch.trim().toLowerCase();
+    return list.filter((skill) => {
+      if (
+        !scopeFilter.matchesItem({
+          skillIds: [skill.id],
+          skillCodes: [skill.code],
+          gradeIds: [skill.gradeId],
+        })
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return `${skill.code} ${skill.name}`.toLowerCase().includes(q);
+    });
+  }, [currentQuery.data?.skills, scopeFilter, skillSearch]);
 
   return (
     <AdminLayout>
@@ -342,7 +376,7 @@ export function AdminAiTutorConfigPage() {
                   className="admin-btn-secondary"
                   onClick={() => setRevealUserNames((v) => !v)}
                 >
-                  {revealUserNames ? "Ẩn tên (BR-18)" : "Hiện tên tài khoản"}
+                  {revealUserNames ? "Ẩn tên" : "Hiện tên tài khoản"}
                 </button>
               </div>
             </div>
@@ -467,9 +501,9 @@ export function AdminAiTutorConfigPage() {
                         value={maxSupportLevel}
                         onChange={(e) => setMaxSupportLevel(Number(e.target.value))}
                       >
-                        <option value={1}>Cấp 1 · Câu hỏi gợi mở (Guiding Question)</option>
-                        <option value={2}>Cấp 2 · Gợi ý tập trung (Focused Hint)</option>
-                        <option value={3}>Cấp 3 · Hướng dẫn từng bước (Scaffolding)</option>
+                        <option value={1}>Cấp 1 · Câu hỏi gợi mở</option>
+                        <option value={2}>Cấp 2 · Gợi ý tập trung</option>
+                        <option value={3}>Cấp 3 · Hướng dẫn từng bước</option>
                       </select>
                     </label>
 
@@ -538,63 +572,156 @@ export function AdminAiTutorConfigPage() {
                     </div>
                   </div>
 
-                  {/* Knowledge Scope: Grades, Topics, Skills */}
-                  <div className="admin-two-col">
-                    <div className="admin-skill-picker">
-                      <strong>Phạm vi Khối lớp ({allowedGradeIds.length})</strong>
-                      <div className="admin-skill-picker-grid">
-                        {currentQuery.data.grades.map((grade) => {
-                          const checked = allowedGradeIds.includes(grade.id);
-                          return (
-                            <label
-                              key={grade.id}
-                              className={`admin-skill-option ${checked ? "is-checked" : ""}`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() =>
-                                  toggleNumber(allowedGradeIds, grade.id, setAllowedGradeIds)
-                                }
-                              />
-                              <span>{grade.name}</span>
-                            </label>
-                          );
-                        })}
+                  {/* Knowledge Scope: Grades, Topics, Skills (Multi-subject & multi-grade ready) */}
+                  <div className="admin-skill-picker">
+                    <div className="admin-error-card-head">
+                      <strong>
+                        Phạm vi Khối lớp ({allowedGradeIds.length}/{currentQuery.data.grades.length})
+                      </strong>
+                      <div className="admin-inline-actions">
+                        <button
+                          type="button"
+                          className="admin-btn-secondary"
+                          onClick={() =>
+                            setAllowedGradeIds(currentQuery.data.grades.map((g) => g.id))
+                          }
+                        >
+                          Chọn tất cả
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn-secondary"
+                          onClick={() => setAllowedGradeIds([])}
+                        >
+                          Bỏ chọn
+                        </button>
                       </div>
                     </div>
+                    <div className="admin-skill-picker-grid">
+                      {currentQuery.data.grades.map((grade) => {
+                        const checked = allowedGradeIds.includes(grade.id);
+                        return (
+                          <label
+                            key={grade.id}
+                            className={`admin-skill-option ${checked ? "is-checked" : ""}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                toggleNumber(allowedGradeIds, grade.id, setAllowedGradeIds)
+                              }
+                            />
+                            <span>{grade.name}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-                    <div className="admin-skill-picker">
-                      <strong>Phạm vi Chủ đề (để trống = tất cả chủ đề thuộc khối đã chọn)</strong>
-                      <div className="admin-skill-picker-grid">
-                        {currentQuery.data.topics.map((topic) => {
-                          const checked = allowedTopicIds.includes(topic.id);
-                          return (
-                            <label
-                              key={topic.id}
-                              className={`admin-skill-option ${checked ? "is-checked" : ""}`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() =>
-                                  toggleNumber(allowedTopicIds, topic.id, setAllowedTopicIds)
-                                }
-                              />
-                              <span>
-                                {topic.code} · {topic.name}
-                              </span>
-                            </label>
-                          );
-                        })}
+                  {scopeFilter.overview && (
+                    <div
+                      className="admin-filter-bar"
+                      aria-label="Lọc phạm vi chủ đề và kỹ năng theo môn và khối lớp"
+                    >
+                      <CurriculumFilterControls filter={scopeFilter} showSkill={false} />
+                    </div>
+                  )}
+
+                  <div className="admin-skill-picker">
+                    <div className="admin-error-card-head">
+                      <strong>
+                        Phạm vi Chủ đề ({allowedTopicIds.length} đã chọn · để trống = tất cả)
+                      </strong>
+                      <div className="admin-inline-actions">
+                        <button
+                          type="button"
+                          className="admin-btn-secondary"
+                          onClick={() => {
+                            const next = new Set(allowedTopicIds);
+                            for (const t of filteredScopeTopics) next.add(t.id);
+                            setAllowedTopicIds(Array.from(next));
+                          }}
+                        >
+                          Chọn đang lọc ({filteredScopeTopics.length})
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn-secondary"
+                          onClick={() => {
+                            const removeSet = new Set(filteredScopeTopics.map((t) => t.id));
+                            setAllowedTopicIds(allowedTopicIds.filter((id) => !removeSet.has(id)));
+                          }}
+                        >
+                          Bỏ đang lọc
+                        </button>
                       </div>
+                    </div>
+                    <div className="admin-skill-picker-grid">
+                      {filteredScopeTopics.map((topic) => {
+                        const checked = allowedTopicIds.includes(topic.id);
+                        return (
+                          <label
+                            key={topic.id}
+                            className={`admin-skill-option ${checked ? "is-checked" : ""}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                toggleNumber(allowedTopicIds, topic.id, setAllowedTopicIds)
+                              }
+                            />
+                            <span>
+                              {topic.code} · {topic.name}
+                            </span>
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
 
                   <div className="admin-skill-picker">
-                    <strong>Phạm vi Kỹ năng được bật ({allowedSkillCodes.length})</strong>
+                    <div className="admin-error-card-head">
+                      <strong>
+                        Phạm vi Kỹ năng được bật ({allowedSkillCodes.length}/
+                        {currentQuery.data.skills.length})
+                      </strong>
+                      <div className="admin-inline-actions">
+                        <button
+                          type="button"
+                          className="admin-btn-secondary"
+                          onClick={() => {
+                            const next = new Set(allowedSkillCodes);
+                            for (const s of filteredScopeSkills) next.add(s.code);
+                            setAllowedSkillCodes(Array.from(next));
+                          }}
+                        >
+                          Bật đang lọc ({filteredScopeSkills.length})
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn-secondary"
+                          onClick={() => {
+                            const removeSet = new Set(filteredScopeSkills.map((s) => s.code));
+                            setAllowedSkillCodes(
+                              allowedSkillCodes.filter((code) => !removeSet.has(code)),
+                            );
+                          }}
+                        >
+                          Tắt đang lọc
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="search"
+                      aria-label="Tìm kỹ năng bật AI Tutor"
+                      placeholder="Tìm mã hoặc tên kỹ năng (VD: NUM-01, phép cộng)…"
+                      value={skillSearch}
+                      onChange={(e) => setSkillSearch(e.target.value)}
+                    />
                     <div className="admin-skill-picker-grid">
-                      {currentQuery.data.skills.map((skill) => {
+                      {filteredScopeSkills.map((skill) => {
                         const checked = allowedSkillCodes.includes(skill.code);
                         return (
                           <label
@@ -641,7 +768,7 @@ export function AdminAiTutorConfigPage() {
                 className="admin-panel admin-panel--danger"
                 aria-label="Tắt khẩn cấp AI Tutor"
               >
-                <h2>Kiểm soát khẩn cấp (BR-18)</h2>
+                <h2>Kiểm soát khẩn cấp</h2>
                 <p>
                   Tắt khẩn cấp tạo ngay phiên bản mới ở trạng thái tắt và chặn cả các phản hồi đang
                   xử lý.

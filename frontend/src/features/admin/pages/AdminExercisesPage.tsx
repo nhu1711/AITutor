@@ -8,6 +8,10 @@ import type {
 } from "../../../types/admin";
 import { adminExerciseApi } from "../api/adminExerciseApi";
 import { AdminLayout } from "../components/AdminLayout";
+import {
+  CurriculumFilterControls,
+  useCurriculumFilter,
+} from "../components/CurriculumFilterBar";
 
 const INTERACTION_LABELS: Record<string, string> = {
   MULTIPLE_CHOICE: "Trắc nghiệm",
@@ -122,6 +126,7 @@ export function AdminExercisesPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
   const [difficultyFilter, setDifficultyFilter] = useState<string>("ALL");
+  const curriculumFilter = useCurriculumFilter();
 
   const [previewTargetId, setPreviewTargetId] = useState<number | null>(null);
   const [selectedVersionNo, setSelectedVersionNo] = useState<number | null>(null);
@@ -139,6 +144,15 @@ export function AdminExercisesPage() {
       if (statusFilter !== "ALL" && item.status !== statusFilter) return false;
       if (typeFilter !== "ALL" && item.interactionType !== typeFilter) return false;
       if (difficultyFilter !== "ALL" && item.difficulty !== difficultyFilter) return false;
+      if (
+        !curriculumFilter.matchesItem({
+          skillIds: item.skills.map((s) => s.skillId),
+          skillCodes: item.skills.map((s) => s.skillCode),
+          lessonIds: item.lessons.map((l) => l.lessonId),
+        })
+      ) {
+        return false;
+      }
       if (!keyword) return true;
       const haystack = [
         item.code,
@@ -150,7 +164,7 @@ export function AdminExercisesPage() {
         .toLowerCase();
       return haystack.includes(keyword);
     });
-  }, [allExercises, statusFilter, typeFilter, difficultyFilter, search]);
+  }, [allExercises, statusFilter, typeFilter, difficultyFilter, search, curriculumFilter]);
 
   const counts = useMemo(() => {
     const approved = allExercises.filter((e) => e.status === "APPROVED").length;
@@ -217,6 +231,7 @@ export function AdminExercisesPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
+            <CurriculumFilterControls filter={curriculumFilter} />
             <label style={{ flex: "0 1 140px" }}>
               Trạng thái
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
