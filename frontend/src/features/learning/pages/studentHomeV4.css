@@ -14,6 +14,8 @@
 
 /* Chunky tactile 3D buttons */
 .shv4-btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -28,6 +30,87 @@
   box-shadow: 0 4px 0 #1b2559;
   transition: transform 120ms ease, box-shadow 120ms ease;
   cursor: pointer;
+}
+
+.shv4-btn > * {
+  position: relative;
+  z-index: 1;
+}
+
+.shv4-btn--yellow::after,
+.shv4-tate-card::after,
+.shv4-split-right::after,
+.shv4-stone--current::after,
+.shv4-stat-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0) 36%,
+    rgba(255, 255, 255, 0.14) 41%,
+    rgba(255, 255, 255, 0.62) 45.5%,
+    rgba(255, 255, 255, 0.18) 49%,
+    rgba(255, 255, 255, 0) 50.5%,
+    rgba(255, 255, 255, 0.44) 53%,
+    rgba(255, 255, 255, 0) 56%
+  );
+  background-size: 260% 260%;
+  background-position: 140% 140%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 3;
+  animation: shv4MirrorSweep 7.2s cubic-bezier(0.25, 0.1, 0.25, 1) infinite;
+}
+
+.shv4-tate-card:nth-child(2)::after,
+.shv4-stat-tile:nth-child(2)::after {
+  animation-delay: 1s;
+}
+
+.shv4-tate-card:nth-child(3)::after,
+.shv4-stat-tile:nth-child(3)::after {
+  animation-delay: 2s;
+}
+
+.shv4-tate-card:nth-child(4)::after,
+.shv4-stat-tile:nth-child(4)::after {
+  animation-delay: 3s;
+}
+
+.shv4-tate-card:nth-child(5)::after {
+  animation-delay: 4s;
+}
+
+.shv4-split-right::after {
+  animation-duration: 8.4s;
+  animation-delay: 1.5s;
+  background-image: linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0) 36%,
+    rgba(255, 255, 255, 0.08) 41%,
+    rgba(255, 255, 255, 0.34) 45.5%,
+    rgba(255, 255, 255, 0.1) 49%,
+    rgba(255, 255, 255, 0) 50.5%,
+    rgba(255, 255, 255, 0.24) 53%,
+    rgba(255, 255, 255, 0) 56%
+  );
+}
+
+.shv4-stone--current::after {
+  animation-duration: 6s;
+}
+
+@keyframes shv4MirrorSweep {
+  0%,
+  52% {
+    background-position: 140% 140%;
+  }
+  96%,
+  100% {
+    background-position: -60% -60%;
+  }
 }
 
 .shv4-btn:hover {
@@ -63,10 +146,11 @@
 
 /* 1. HERO SECTION */
 .shv4-hero-wrap {
-  padding: 24px 0 32px;
+  padding: 32px 0 44px;
 }
 
 .shv4-hero {
+  position: relative;
   border-radius: 20px;
   overflow: hidden;
   display: grid;
@@ -76,9 +160,25 @@
   box-shadow: 0 12px 32px rgba(214, 0, 135, 0.18);
 }
 
+.shv4-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.12;
+  background-repeat: repeat;
+  background-size: 280px 280px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280' viewBox='0 0 280 280' fill='none'%3E%3Cg stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='26,54 58,20 74,62'/%3E%3Ccircle cx='126' cy='40' r='16'/%3E%3Cpath d='M126 32v16M118 40h16'/%3E%3Cpath d='M196 24l18 10v20l-18 10-18-10V34z'/%3E%3Cpath d='M196 44v20M196 44l18-10M196 44l-18-10'/%3E%3Cpath d='M238 72c8-10 18-10 26 0'/%3E%3Cpath d='M24 126l8 8-8 8M44 126l-8 8 8 8'/%3E%3Crect x='92' y='112' width='36' height='26' rx='4' transform='rotate(-8 110 125)'/%3E%3Cpath d='M174 114l6 12 14 2-10 10 2 14-12-6-12 6 2-14-10-10 14-2z'/%3E%3Cpath d='M232 132l24-24 10 10-24 24-14 4z'/%3E%3Cpath d='M28 214c14-16 28 16 42 0s28 16 42 0'/%3E%3Cpath d='M148 198h26M148 208h26'/%3E%3Ccircle cx='226' cy='212' r='18' stroke-dasharray='5 5'/%3E%3Cpath d='M52 248l16-14M52 234l16 14'/%3E%3C/g%3E%3Cg fill='%23ffffff' font-family='Nunito,Arial,sans-serif' font-weight='900' font-size='17'%3E%3Ctext x='18' y='96' transform='rotate(-10 18 96)'%3E1+2=3%3C/text%3E%3Ctext x='128' y='92' transform='rotate(8 128 92)'%3E5+5=10%3C/text%3E%3Ctext x='204' y='176' transform='rotate(-8 204 176)'%3E2%C3%973=6%3C/text%3E%3Ctext x='98' y='254' transform='rotate(6 98 254)'%3E7-4=3%3C/text%3E%3C/g%3E%3C/svg%3E");
+}
+
+.shv4-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
 .shv4-hero-art {
   position: relative;
-  min-height: 320px;
+  min-height: 360px;
   background: #131b3a;
   overflow: hidden;
 }
@@ -163,8 +263,42 @@
 
 /* SHARED COLOR BAND */
 .shv4-band {
+  position: relative;
+  overflow: hidden;
   width: 100%;
-  padding: 44px 0;
+  padding: 76px 0;
+}
+
+.shv4-band > .shv4-container {
+  position: relative;
+  z-index: 2;
+}
+
+.shv4-band--violet::before,
+.shv4-band--orange::before,
+.shv4-band--yellow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-repeat: repeat;
+  background-size: 320px 320px;
+}
+
+.shv4-band--violet::before {
+  opacity: 0.17;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320' fill='none'%3E%3Cg stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='28,62 66,22 86,70'/%3E%3Ccircle cx='152' cy='46' r='18'/%3E%3Cpath d='M152 36v20M142 46h20'/%3E%3Cpath d='M232 26l22 12v24l-22 12-22-12V38z'/%3E%3Cpath d='M232 50v24M232 50l22-12M232 50l-22-12'/%3E%3Cpath d='M28 144l10 10-10 10M50 144l-10 10 10 10'/%3E%3Crect x='106' y='124' width='42' height='30' rx='5' transform='rotate(-9 127 139)'/%3E%3Cpath d='M114 134h26M114 144h18'/%3E%3Cpath d='M206 128l7 14 16 2-12 11 3 16-14-7-14 7 3-16-12-11 16-2z'/%3E%3Cpath d='M266 154l28-28 11 11-28 28-15 4z'/%3E%3Cpath d='M32 246c16-18 32 18 48 0s32 18 48 0'/%3E%3Cpath d='M168 230h30M168 242h30'/%3E%3Ccircle cx='258' cy='244' r='22' stroke-dasharray='6 6'/%3E%3Cpath d='M258 232v24M246 244h24'/%3E%3Cpath d='M62 288l18-16M62 272l18 16'/%3E%3C/g%3E%3Cg fill='%23ffe01b' font-family='Nunito,Arial,sans-serif' font-weight='900' font-size='20'%3E%3Ctext x='20' y='108' transform='rotate(-10 20 108)'%3E1+2=3%3C/text%3E%3Ctext x='144' y='104' transform='rotate(7 144 104)'%3E5+5=10%3C/text%3E%3Ctext x='228' y='204' transform='rotate(-8 228 204)'%3E2%C3%973=6%3C/text%3E%3Ctext x='114' y='292' transform='rotate(6 114 292)'%3E9-4=5%3C/text%3E%3C/g%3E%3C/svg%3E");
+}
+
+.shv4-band--orange::before {
+  opacity: 0.16;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320' fill='none'%3E%3Cg stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='38,70 76,26 96,76'/%3E%3Cpath d='M154 34l8 16 18 2-13 12 3 18-16-8-16 8 3-18-13-12 18-2z'/%3E%3Crect x='232' y='34' width='48' height='22' rx='4' transform='rotate(12 256 45)'/%3E%3Cpath d='M242 36v7M252 38v7M262 40v7M272 42v7'/%3E%3Ccircle cx='54' cy='168' r='22' stroke-dasharray='6 6'/%3E%3Cpath d='M124 150c18-20 36 20 54 0s36 20 54 0'/%3E%3Cpath d='M262 152l22 12v24l-22 12-22-12v-24z'/%3E%3Cpath d='M42 254l28-28 11 11-28 28-15 4z'/%3E%3Ccircle cx='164' cy='258' r='18'/%3E%3Cpath d='M164 248v20M154 258h20'/%3E%3Cpath d='M238 260h34M238 272h34'/%3E%3C/g%3E%3Cg fill='%23fff8dc' font-family='Nunito,Arial,sans-serif' font-weight='900' font-size='20'%3E%3Ctext x='26' y='124' transform='rotate(8 26 124)'%3E3+4=7%3C/text%3E%3Ctext x='186' y='118' transform='rotate(-9 186 118)'%3E10-2=8%3C/text%3E%3Ctext x='92' y='296' transform='rotate(-6 92 296)'%3E4+6=10%3C/text%3E%3C/g%3E%3C/svg%3E");
+}
+
+.shv4-band--yellow::before {
+  opacity: 0.085;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320' fill='none'%3E%3Cg stroke='%231b2559' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='30,66 68,24 88,74'/%3E%3Ccircle cx='158' cy='48' r='18'/%3E%3Cpath d='M158 38v20M148 48h20'/%3E%3Cpath d='M240 28l22 12v24l-22 12-22-12V40z'/%3E%3Cpath d='M206 132l7 14 16 2-12 11 3 16-14-7-14 7 3-16-12-11 16-2z'/%3E%3Cpath d='M36 244c16-18 32 18 48 0s32 18 48 0'/%3E%3Ccircle cx='254' cy='244' r='22' stroke-dasharray='6 6'/%3E%3C/g%3E%3Cg fill='%231b2559' font-family='Nunito,Arial,sans-serif' font-weight='900' font-size='20'%3E%3Ctext x='24' y='124' transform='rotate(-8 24 124)'%3E1 2 3%3C/text%3E%3Ctext x='128' y='198' transform='rotate(7 128 198)'%3E8+2=10%3C/text%3E%3Ctext x='218' y='296' transform='rotate(-6 218 296)'%3E5-1=4%3C/text%3E%3C/g%3E%3C/svg%3E");
 }
 
 .shv4-band--violet {
@@ -185,7 +319,7 @@
 
 .shv4-band-head {
   text-align: center;
-  margin-bottom: 28px;
+  margin-bottom: 36px;
 }
 
 .shv4-band-title {
@@ -235,6 +369,43 @@
 
 .shv4-tate-card:hover {
   transform: translateY(-4px);
+  animation-play-state: paused;
+}
+
+.shv4-tate-card:nth-child(odd) {
+  animation: shv4CardPopWiggle 7.2s ease-in-out infinite;
+}
+
+.shv4-tate-card:nth-child(1) {
+  animation-delay: 0.4s;
+}
+
+.shv4-tate-card:nth-child(3) {
+  animation-delay: 2.8s;
+}
+
+.shv4-tate-card:nth-child(5) {
+  animation-delay: 5.2s;
+}
+
+@keyframes shv4CardPopWiggle {
+  0%,
+  72%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  78% {
+    transform: translateY(-7px) rotate(-1.8deg);
+  }
+  83% {
+    transform: translateY(-8px) rotate(1.8deg);
+  }
+  88% {
+    transform: translateY(-5px) rotate(-1deg);
+  }
+  93% {
+    transform: translateY(-2px) rotate(0.6deg);
+  }
 }
 
 .shv4-tate-card:focus-visible {
@@ -340,6 +511,8 @@
 }
 
 .shv4-split-right {
+  position: relative;
+  overflow: hidden;
   min-height: 220px;
   background: #131b3a;
   color: #ffffff;
@@ -478,6 +651,8 @@
 }
 
 .shv4-stone {
+  position: relative;
+  overflow: hidden;
   width: 52px;
   height: 52px;
   border-radius: 999px;
@@ -510,6 +685,11 @@
   color: #1b2559;
   border-width: 4px;
   box-shadow: 0 4px 0 #1b2559;
+  animation: shv4CardPopWiggle 5.8s ease-in-out 1.4s infinite;
+}
+
+.shv4-stone--current:hover {
+  animation-play-state: paused;
 }
 
 /* 5. PROGRESS STATS BAND */
@@ -520,6 +700,8 @@
 }
 
 .shv4-stat-tile {
+  position: relative;
+  overflow: hidden;
   background: #ffffff;
   border-radius: 12px;
   padding: 20px 16px;
@@ -532,6 +714,19 @@
 
 .shv4-stat-tile:hover {
   transform: translateY(-3px);
+  animation-play-state: paused;
+}
+
+.shv4-stat-tile:nth-child(odd) {
+  animation: shv4CardPopWiggle 8s ease-in-out infinite;
+}
+
+.shv4-stat-tile:nth-child(1) {
+  animation-delay: 1.2s;
+}
+
+.shv4-stat-tile:nth-child(3) {
+  animation-delay: 4.8s;
 }
 
 .shv4-stat-val {
@@ -582,6 +777,10 @@
 }
 
 @media (max-width: 780px) {
+  .shv4-band {
+    padding: 54px 0;
+  }
+
   .shv4-hero {
     grid-template-columns: 1fr;
   }
@@ -620,7 +819,18 @@
   .shv4-tate-card,
   .shv4-tate-pill,
   .shv4-stone,
-  .shv4-stat-tile {
+  .shv4-stat-tile,
+  .shv4-peek-paw {
     transition: none;
+    animation: none;
+  }
+
+  .shv4-btn--yellow::after,
+  .shv4-tate-card::after,
+  .shv4-split-right::after,
+  .shv4-stone--current::after,
+  .shv4-stat-tile::after {
+    animation: none;
+    display: none;
   }
 }

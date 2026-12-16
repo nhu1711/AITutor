@@ -14,6 +14,8 @@ import {
   LoadingState,
 } from "../../../components/ui/States";
 import { LessonVideoPlayer } from "../components/LessonVideoPlayer";
+import { InteractiveLessonPlayer } from "../components/InteractiveLessonPlayer";
+import { getInteractiveLesson } from "../data/interactiveLessons";
 import {
   LessonMaterialContent,
   hasRenderableMaterialContent,
@@ -149,10 +151,38 @@ export function LessonDetailPage() {
 export function LearnPage() {
   const { lessonId = "" } = useParams();
   const query = useMaterial(lessonId);
+  const interactiveLesson = getInteractiveLesson(lessonId);
   const hasContent = query.data
     ? hasRenderableMaterialContent(query.data.components)
     : false;
   const hasVideo = query.data ? query.data.video.kind !== "NONE" : false;
+  const showMaterialCard =
+    hasContent ||
+    lessonId === "lesson-num-order" ||
+    lessonId === "lesson-num-read" ||
+    lessonId === "lesson-num-write";
+
+  type LearnTabId = "interactive" | "video" | "material";
+  const tabs: Array<{ id: LearnTabId; label: string }> = [];
+  if (interactiveLesson) {
+    tabs.push({ id: "interactive", label: "Bài giảng tương tác" });
+  }
+  if (hasVideo || (!interactiveLesson && !showMaterialCard)) {
+    tabs.push({ id: "video", label: "Video bài giảng" });
+  }
+  if (showMaterialCard) {
+    tabs.push({ id: "material", label: "Tài liệu bài học" });
+  }
+
+  const [selectedTab, setSelectedTab] = useState<LearnTabId | null>(null);
+  useEffect(() => {
+    setSelectedTab(null);
+  }, [lessonId]);
+
+  const activeTab: LearnTabId =
+    selectedTab && tabs.some((t) => t.id === selectedTab)
+      ? selectedTab
+      : tabs[0]?.id ?? "video";
 
   return (
     <QueryState loading={query.isLoading} error={query.error}>
@@ -180,17 +210,44 @@ export function LearnPage() {
               <ArrowRight aria-hidden="true" size={17} />
             </Link>
           </header>
-          {hasVideo || !hasContent ? (
+
+          {tabs.length > 1 ? (
+            <div
+              className="learn-v4-tabs"
+              role="tablist"
+              aria-label="Học liệu của bài học"
+            >
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={`learn-v4-tab ${activeTab === tab.id ? "is-active" : ""}`}
+                  onClick={() => setSelectedTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {activeTab === "interactive" && interactiveLesson ? (
+            <InteractiveLessonPlayer
+              lesson={interactiveLesson}
+              practiceTo={`/student/lessons/${lessonId}/practice`}
+            />
+          ) : null}
+
+          {activeTab === "video" ? (
             <LessonVideoPlayer
               video={query.data.video}
               backTo={`/student/lessons/${lessonId}`}
               practiceTo={`/student/lessons/${lessonId}/practice`}
             />
           ) : null}
-          {hasContent ||
-          lessonId === "lesson-num-order" ||
-          lessonId === "lesson-num-read" ||
-          lessonId === "lesson-num-write" ? (
+
+          {activeTab === "material" && showMaterialCard ? (
             <section className="exercise-card" aria-label="Nội dung bài học">
               <LessonMaterialContent
                 components={query.data.components}

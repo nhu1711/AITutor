@@ -459,6 +459,47 @@
   color: #ffffff;
 }
 
+/* Horizontal Scrollable Material Tabs */
+.learn-v4-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+  margin-bottom: 14px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.learn-v4-tab {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 14px;
+  border: 2.5px solid #1b2559;
+  box-shadow: 0 3px 0 #1b2559;
+  background: #ffffff;
+  color: #1b2559;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.learn-v4-tab:hover {
+  background: #f8fafc;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 #1b2559;
+}
+
+.learn-v4-tab.is-active {
+  background: #ffe01b;
+  color: #1b2559;
+  box-shadow: 0 4px 0 #1b2559;
+}
+
 .learn-v4-page .lesson-video-frame,
 .learn-v4-page .lesson-video {
   border-radius: 18px;

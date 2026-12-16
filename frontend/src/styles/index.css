@@ -3974,3 +3974,45 @@ select:focus-visible {
   padding-top: 14px;
   border-top: 1px solid #e2e8f0;
 }
+
+/* ===== Catemy V4 Shared Subtle Math-Doodle Backdrops (Hero Cards Only) ===== */
+:root {
+  --catemy-doodle-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320' fill='none'%3E%3Cg stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='28,62 66,22 86,70'/%3E%3Ccircle cx='152' cy='46' r='18'/%3E%3Cpath d='M152 36v20M142 46h20'/%3E%3Cpath d='M232 26l22 12v24l-22 12-22-12V38z'/%3E%3Cpath d='M232 50v24M232 50l22-12M232 50l-22-12'/%3E%3Cpath d='M28 144l10 10-10 10M50 144l-10 10 10 10'/%3E%3Crect x='106' y='124' width='42' height='30' rx='5' transform='rotate(-9 127 139)'/%3E%3Cpath d='M114 134h26M114 144h18'/%3E%3Cpath d='M206 128l7 14 16 2-12 11 3 16-14-7-14 7 3-16-12-11 16-2z'/%3E%3Cpath d='M266 154l28-28 11 11-28 28-15 4z'/%3E%3Cpath d='M32 246c16-18 32 18 48 0s32 18 48 0'/%3E%3Cpath d='M168 230h30M168 242h30'/%3E%3Ccircle cx='258' cy='244' r='22' stroke-dasharray='6 6'/%3E%3Cpath d='M62 288l18-16M62 272l18 16'/%3E%3C/g%3E%3Cg fill='%23ffe01b' font-family='Nunito,Arial,sans-serif' font-weight='900' font-size='19'%3E%3Ctext x='20' y='108' transform='rotate(-10 20 108)'%3E1+2=3%3C/text%3E%3Ctext x='144' y='104' transform='rotate(7 144 104)'%3E5+5=10%3C/text%3E%3Ctext x='228' y='204' transform='rotate(-8 228 204)'%3E2%C3%973=6%3C/text%3E%3Ctext x='114' y='292' transform='rotate(6 114 292)'%3E9-4=5%3C/text%3E%3C/g%3E%3C/svg%3E");
+}
+
+.stv4-hero,
+.spv4-hero,
+.sldv4-hero,
+.scv4-hero,
+.sav4-hero,
+.exercise-session-frame.is-v4 .exercise-session-summary {
+  position: relative;
+  overflow: hidden;
+}
+
+.stv4-hero > *,
+.spv4-hero > *,
+.sldv4-hero > *,
+.scv4-hero > *,
+.sav4-hero > *,
+.exercise-session-frame.is-v4 .exercise-session-summary > * {
+  position: relative;
+  z-index: 2;
+}
+
+.stv4-hero::before,
+.spv4-hero::before,
+.sldv4-hero::before,
+.scv4-hero::before,
+.sav4-hero::before,
+.exercise-session-frame.is-v4 .exercise-session-summary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-image: var(--catemy-doodle-light);
+  background-repeat: repeat;
+  background-size: 300px 300px;
+  opacity: 0.14;
+}

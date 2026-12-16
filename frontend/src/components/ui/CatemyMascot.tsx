@@ -1,6 +1,23 @@
-import type { SVGProps } from "react";
+import { useRef, type SVGProps } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+
+gsap.registerPlugin(useGSAP);
 
 type MascotProps = SVGProps<SVGSVGElement>;
+
+function isJsdomOrReducedMotion(): boolean {
+  if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) {
+    return true;
+  }
+  if (
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return true;
+  }
+  return false;
+}
 
 /**
  * Pop-Art / Scandinavian Flat Graphic Catemy Avatar
@@ -77,8 +94,130 @@ export function CatemyAvatarSvg({ className, ...props }: MascotProps) {
  * yellow, periwinkle, tangerine, black, and our star White Catemy with turquoise eye-rings & star bandana.
  */
 export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  useGSAP(
+    () => {
+      if (isJsdomOrReducedMotion() || !svgRef.current) return;
+
+      // 1. Center Star Catemy: glance left/right + natural blink + periodic happy laugh
+      const mainPupils = svgRef.current.querySelector(".hero-main-pupils");
+      if (mainPupils) {
+        const glanceTl = gsap.timeline({ repeat: -1, repeatDelay: 1.4 });
+        glanceTl
+          .to(mainPupils, { x: 4.5, y: -1, duration: 0.45, ease: "power2.inOut" })
+          .to(mainPupils, { x: 4.5, y: -1, duration: 1.1 })
+          .to(mainPupils, { x: -4.5, y: 0, duration: 0.55, ease: "power2.inOut" })
+          .to(mainPupils, { x: -4.5, y: 0, duration: 0.9 })
+          .to(mainPupils, { x: 0, y: 0, duration: 0.45, ease: "power2.out" });
+      }
+
+      const mainEyes = svgRef.current.querySelector(".hero-main-eyes");
+      if (mainEyes) {
+        const blinkTl = gsap.timeline({ repeat: -1, repeatDelay: 3.4 });
+        blinkTl
+          .to(mainEyes, { scaleY: 0.1, svgOrigin: "112 106", duration: 0.08, ease: "power2.in" })
+          .to(mainEyes, { scaleY: 1, svgOrigin: "112 106", duration: 0.1, ease: "power2.out" });
+      }
+
+      const mainLaugh = svgRef.current.querySelector(".hero-main-laugh");
+      const mainSmile = svgRef.current.querySelector(".hero-main-smile");
+      if (mainLaugh && mainSmile) {
+        const laughTl = gsap.timeline({ repeat: -1, repeatDelay: 3.2, delay: 1.2 });
+        laughTl
+          .set(mainSmile, { opacity: 0 })
+          .to(mainLaugh, { opacity: 1, scaleY: 1, svgOrigin: "112 138", duration: 0.16, ease: "back.out(2)" })
+          .to(mainLaugh, { scaleY: 0.85, svgOrigin: "112 138", duration: 0.18, yoyo: true, repeat: 3, ease: "sine.inOut" })
+          .to(mainLaugh, { opacity: 0, duration: 0.14 })
+          .set(mainSmile, { opacity: 1 });
+      }
+
+      // 2. Back-left Sunny Yellow Cat: playful side-to-side eye glance
+      const yellowEyes = svgRef.current.querySelector(".hero-yellow-eyes");
+      if (yellowEyes) {
+        const yGlance = gsap.timeline({ repeat: -1, repeatDelay: 1.8, delay: 0.5 });
+        yGlance
+          .to(yellowEyes, { x: 4, duration: 0.4, ease: "power2.inOut" })
+          .to(yellowEyes, { x: 4, duration: 1.0 })
+          .to(yellowEyes, { x: -3.5, duration: 0.45, ease: "power2.inOut" })
+          .to(yellowEyes, { x: -3.5, duration: 0.8 })
+          .to(yellowEyes, { x: 0, duration: 0.4, ease: "power2.out" });
+      }
+
+      // 3. Back-right Tangerine Curious Cat: wide-eyed glance left & right
+      const orangePupils = svgRef.current.querySelector(".hero-orange-pupils");
+      if (orangePupils) {
+        const oGlance = gsap.timeline({ repeat: -1, repeatDelay: 1.2, delay: 0.9 });
+        oGlance
+          .to(orangePupils, { x: 6, y: -1.5, duration: 0.38, ease: "power2.inOut" })
+          .to(orangePupils, { x: 6, y: -1.5, duration: 1.15 })
+          .to(orangePupils, { x: -2.5, y: 1, duration: 0.42, ease: "power2.inOut" })
+          .to(orangePupils, { x: -2.5, y: 1, duration: 0.9 })
+          .to(orangePupils, { x: 0, y: 0, duration: 0.35, ease: "power2.out" });
+      }
+
+      // 4. Mid-right Pink-Patch Cat: glance with its pink-patch eye
+      const pinkPupil = svgRef.current.querySelector(".hero-pink-pupil");
+      if (pinkPupil) {
+        const pGlance = gsap.timeline({ repeat: -1, repeatDelay: 2.1, delay: 1.5 });
+        pGlance
+          .to(pinkPupil, { x: -4.5, duration: 0.35, ease: "power2.inOut" })
+          .to(pinkPupil, { x: -4.5, duration: 0.95 })
+          .to(pinkPupil, { x: 4, duration: 0.4, ease: "power2.inOut" })
+          .to(pinkPupil, { x: 4, duration: 0.85 })
+          .to(pinkPupil, { x: 0, duration: 0.35, ease: "power2.out" });
+      }
+
+      // 5. Back-center Periwinkle & Mid-left Black Cat: happy laughing bob
+      const blueCat = svgRef.current.querySelector(".hero-blue-cat");
+      if (blueCat) {
+        gsap.to(blueCat, {
+          y: -5,
+          duration: 1.6,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+        });
+      }
+
+      const blackCat = svgRef.current.querySelector(".hero-black-cat");
+      if (blackCat) {
+        const blackTl = gsap.timeline({ repeat: -1, repeatDelay: 2.2, delay: 0.8 });
+        blackTl
+          .to(blackCat, { y: -6, duration: 0.22, ease: "power2.out" })
+          .to(blackCat, { y: 0, duration: 0.2, ease: "power2.in" })
+          .to(blackCat, { y: -4, duration: 0.18, ease: "power2.out" })
+          .to(blackCat, { y: 0, duration: 0.2, ease: "power2.in" });
+      }
+
+      // 6. Floating math badges (1, +, 3) & cap tassel sway
+      gsap.to(svgRef.current.querySelectorAll(".hero-float-badge"), {
+        y: -5,
+        duration: 1.8,
+        stagger: 0.35,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+      });
+
+      const tassel = svgRef.current.querySelector(".hero-cap-tassel");
+      if (tassel) {
+        gsap.to(tassel, {
+          rotation: 8,
+          svgOrigin: "162 18",
+          duration: 1.4,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+        });
+      }
+    },
+    { scope: svgRef },
+  );
+
   return (
     <svg
+      ref={svgRef}
       viewBox="0 0 460 360"
       className={className}
       preserveAspectRatio="xMidYMid slice"
@@ -96,8 +235,10 @@ export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
         <polygon points="110,28 100,48 122,50" fill="#ff6b00" />
         <rect x="68" y="48" width="6" height="16" rx="3" fill="#131b3a" />
         <rect x="78" y="48" width="6" height="12" rx="3" fill="#131b3a" />
-        <circle cx="52" cy="86" r="7" fill="#131b3a" />
-        <circle cx="98" cy="86" r="7" fill="#131b3a" />
+        <g className="hero-yellow-eyes">
+          <circle cx="52" cy="86" r="7" fill="#131b3a" />
+          <circle cx="98" cy="86" r="7" fill="#131b3a" />
+        </g>
         <ellipse cx="36" cy="100" rx="8" ry="5" fill="#ff85b3" />
         <ellipse cx="114" cy="100" rx="8" ry="5" fill="#ff85b3" />
         <polygon points="70,94 80,94 75,102" fill="#ff6b00" />
@@ -106,16 +247,18 @@ export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
 
       {/* Back-center: Periwinkle Blue Happy Cat */}
       <g transform="translate(138, 6)">
-        <path d="M14 230 L20 56 L46 14 L64 46 L112 46 L130 14 L156 56 L162 230 Z" fill="#6c8cff" />
-        <polygon points="44,24 56,46 32,48" fill="#ff85b3" />
-        <polygon points="132,24 120,46 144,48" fill="#ff85b3" />
-        {/* Happy closed eyes */}
-        <path d="M48 86 Q60 76 72 86" fill="none" stroke="#131b3a" strokeWidth="4" strokeLinecap="round" />
-        <path d="M104 86 Q116 76 128 86" fill="none" stroke="#131b3a" strokeWidth="4" strokeLinecap="round" />
-        <ellipse cx="40" cy="100" rx="9" ry="5.5" fill="#ff85b3" />
-        <ellipse cx="136" cy="100" rx="9" ry="5.5" fill="#ff85b3" />
-        <polygon points="82,92 94,92 88,101" fill="#131b3a" />
-        <path d="M74 104 Q81 112 88 103 Q95 112 102 104" fill="none" stroke="#131b3a" strokeWidth="3.5" strokeLinecap="round" />
+        <g className="hero-blue-cat">
+          <path d="M14 230 L20 56 L46 14 L64 46 L112 46 L130 14 L156 56 L162 230 Z" fill="#6c8cff" />
+          <polygon points="44,24 56,46 32,48" fill="#ff85b3" />
+          <polygon points="132,24 120,46 144,48" fill="#ff85b3" />
+          {/* Happy closed eyes */}
+          <path d="M48 86 Q60 76 72 86" fill="none" stroke="#131b3a" strokeWidth="4" strokeLinecap="round" />
+          <path d="M104 86 Q116 76 128 86" fill="none" stroke="#131b3a" strokeWidth="4" strokeLinecap="round" />
+          <ellipse cx="40" cy="100" rx="9" ry="5.5" fill="#ff85b3" />
+          <ellipse cx="136" cy="100" rx="9" ry="5.5" fill="#ff85b3" />
+          <polygon points="82,92 94,92 88,101" fill="#131b3a" />
+          <path d="M74 104 Q81 112 88 103 Q95 112 102 104" fill="none" stroke="#131b3a" strokeWidth="3.5" strokeLinecap="round" />
+        </g>
       </g>
 
       {/* Back-right: Tangerine Orange Curious Cat */}
@@ -126,8 +269,10 @@ export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
         {/* Big white expressive eyes */}
         <circle cx="56" cy="86" r="14" fill="#ffffff" />
         <circle cx="108" cy="86" r="14" fill="#ffffff" />
-        <circle cx="52" cy="86" r="7" fill="#131b3a" />
-        <circle cx="104" cy="86" r="7" fill="#131b3a" />
+        <g className="hero-orange-pupils">
+          <circle cx="52" cy="86" r="7" fill="#131b3a" />
+          <circle cx="104" cy="86" r="7" fill="#131b3a" />
+        </g>
         <ellipse cx="36" cy="104" rx="9" ry="5.5" fill="#ff85b3" />
         <ellipse cx="128" cy="104" rx="9" ry="5.5" fill="#ff85b3" />
         <polygon points="76,98 88,98 82,106" fill="#131b3a" />
@@ -136,18 +281,20 @@ export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
 
       {/* Mid-left: Jet-Black Smiling Cat with Pink Ears */}
       <g transform="translate(-8, 152)">
-        <path d="M12 220 L20 58 L44 16 L62 48 L104 48 L122 16 L146 58 L154 220 Z" fill="#1c1118" />
-        <polygon points="44,26 56,48 32,50" fill="#ff2e88" />
-        <polygon points="122,26 110,48 134,50" fill="#ff2e88" />
-        <circle cx="58" cy="86" r="13" fill="#ffffff" />
-        <circle cx="108" cy="86" r="13" fill="#ffffff" />
-        <path d="M51 86 Q58 78 65 86" fill="none" stroke="#1c1118" strokeWidth="3.5" strokeLinecap="round" />
-        <path d="M101 86 Q108 78 115 86" fill="none" stroke="#1c1118" strokeWidth="3.5" strokeLinecap="round" />
-        <polygon points="78,96 88,96 83,104" fill="#ff2e88" />
-        <path d="M72 107 Q78 114 83 106 Q88 114 94 107" fill="none" stroke="#ff2e88" strokeWidth="3" strokeLinecap="round" />
-        {/* Yellow fur ticks */}
-        <line x1="68" y1="138" x2="68" y2="152" stroke="#ffe01b" strokeWidth="3.5" strokeLinecap="round" />
-        <line x1="78" y1="142" x2="78" y2="154" stroke="#ffe01b" strokeWidth="3.5" strokeLinecap="round" />
+        <g className="hero-black-cat">
+          <path d="M12 220 L20 58 L44 16 L62 48 L104 48 L122 16 L146 58 L154 220 Z" fill="#1c1118" />
+          <polygon points="44,26 56,48 32,50" fill="#ff2e88" />
+          <polygon points="122,26 110,48 134,50" fill="#ff2e88" />
+          <circle cx="58" cy="86" r="13" fill="#ffffff" />
+          <circle cx="108" cy="86" r="13" fill="#ffffff" />
+          <path d="M51 86 Q58 78 65 86" fill="none" stroke="#1c1118" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M101 86 Q108 78 115 86" fill="none" stroke="#1c1118" strokeWidth="3.5" strokeLinecap="round" />
+          <polygon points="78,96 88,96 83,104" fill="#ff2e88" />
+          <path d="M72 107 Q78 114 83 106 Q88 114 94 107" fill="none" stroke="#ff2e88" strokeWidth="3" strokeLinecap="round" />
+          {/* Yellow fur ticks */}
+          <line x1="68" y1="138" x2="68" y2="152" stroke="#ffe01b" strokeWidth="3.5" strokeLinecap="round" />
+          <line x1="78" y1="142" x2="78" y2="154" stroke="#ffe01b" strokeWidth="3.5" strokeLinecap="round" />
+        </g>
       </g>
 
       {/* Mid-right: Cheeky Winking White Cat with Pink Eye Patch */}
@@ -157,7 +304,9 @@ export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
         <polygon points="118,28 108,46 130,48" fill="#ff85b3" />
         {/* Hot-pink eye patch */}
         <circle cx="54" cy="84" r="17" fill="#ff2e88" />
-        <circle cx="54" cy="84" r="6" fill="#131b3a" />
+        <g className="hero-pink-pupil">
+          <circle cx="54" cy="84" r="6" fill="#131b3a" />
+        </g>
         {/* Winking eye */}
         <path d="M94 84 Q104 75 114 84" fill="none" stroke="#131b3a" strokeWidth="4" strokeLinecap="round" />
         <polygon points="75,92 85,92 80,100" fill="#131b3a" />
@@ -165,7 +314,7 @@ export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
         <polygon points="34,132 126,132 80,174" fill="#00d67d" />
       </g>
 
-      {/* CENTER HERO: Star White Catemy (Big Turquoise Eye-Rings + Star Bandana + Grad Cap + Math Book) */}
+      {/* CENTER HERO: Star White Catemy */}
       <g transform="translate(118, 94)">
         {/* Body & head */}
         <path
@@ -183,18 +332,23 @@ export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
         <rect x="110" y="52" width="6" height="20" rx="3" fill="#131b3a" />
         <rect x="122" y="54" width="6" height="16" rx="3" fill="#131b3a" />
         {/* Signature huge turquoise eye-rings */}
-        <circle cx="80" cy="106" r="22" fill="#00c8d7" />
-        <circle cx="144" cy="106" r="22" fill="#00c8d7" />
-        <circle cx="82" cy="106" r="11" fill="#131b3a" />
-        <circle cx="142" cy="106" r="11" fill="#131b3a" />
-        <circle cx="86" cy="101" r="4" fill="#ffffff" />
-        <circle cx="146" cy="101" r="4" fill="#ffffff" />
+        <g className="hero-main-eyes">
+          <circle cx="80" cy="106" r="22" fill="#00c8d7" />
+          <circle cx="144" cy="106" r="22" fill="#00c8d7" />
+          <g className="hero-main-pupils">
+            <circle cx="82" cy="106" r="11" fill="#131b3a" />
+            <circle cx="142" cy="106" r="11" fill="#131b3a" />
+            <circle cx="86" cy="101" r="4" fill="#ffffff" />
+            <circle cx="146" cy="101" r="4" fill="#ffffff" />
+          </g>
+        </g>
         {/* Rosy cheeks */}
         <ellipse cx="52" cy="128" rx="10" ry="6" fill="#ff85b3" />
         <ellipse cx="172" cy="128" rx="10" ry="6" fill="#ff85b3" />
-        {/* Orange nose & cheerful smile */}
+        {/* Orange nose & cheerful smile + periodic happy laugh */}
         <polygon points="104,120 120,120 112,131" fill="#ff6b00" />
         <path
+          className="hero-main-smile"
           d="M96 135 Q104 145 112 134 Q120 145 128 135"
           fill="none"
           stroke="#131b3a"
@@ -202,6 +356,10 @@ export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        <g className="hero-main-laugh" opacity="0">
+          <path d="M97 134 Q112 154 127 134 Z" fill="#131b3a" />
+          <ellipse cx="112" cy="143" rx="8" ry="4" fill="#ff2e88" />
+        </g>
         {/* Crisp whiskers */}
         <g stroke="#131b3a" strokeWidth="3.2" strokeLinecap="round">
           <line x1="16" y1="116" x2="44" y2="120" />
@@ -220,16 +378,24 @@ export function CatemyHeroSceneSvg({ className, ...props }: MascotProps) {
         {/* Tilted Royal-Blue Graduation Cap */}
         <polygon points="112,-6 168,16 112,38 56,16" fill="#2b4eff" />
         <rect x="86" y="24" width="52" height="16" rx="5" fill="#ffe01b" />
-        <line x1="162" y1="18" x2="166" y2="48" stroke="#ffe01b" strokeWidth="4.5" strokeLinecap="round" />
-        <circle cx="166" cy="51" r="6" fill="#ffe01b" />
+        <g className="hero-cap-tassel">
+          <line x1="162" y1="18" x2="166" y2="48" stroke="#ffe01b" strokeWidth="4.5" strokeLinecap="round" />
+          <circle cx="166" cy="51" r="6" fill="#ffe01b" />
+        </g>
         {/* Floating vibrant math badges */}
         <g fontWeight="900" fontSize="26">
-          <circle cx="18" cy="24" r="18" fill="#ffe01b" />
-          <text x="11" y="33" fill="#131b3a">1</text>
-          <circle cx="206" cy="28" r="18" fill="#00e8a5" />
-          <text x="198" y="37" fill="#131b3a">+</text>
-          <circle cx="212" cy="76" r="16" fill="#ff2e88" />
-          <text x="205" y="84" fill="#ffffff">3</text>
+          <g className="hero-float-badge">
+            <circle cx="18" cy="24" r="18" fill="#ffe01b" />
+            <text x="11" y="33" fill="#131b3a">1</text>
+          </g>
+          <g className="hero-float-badge">
+            <circle cx="206" cy="28" r="18" fill="#00e8a5" />
+            <text x="198" y="37" fill="#131b3a">+</text>
+          </g>
+          <g className="hero-float-badge">
+            <circle cx="212" cy="76" r="16" fill="#ff2e88" />
+            <text x="205" y="84" fill="#ffffff">3</text>
+          </g>
         </g>
       </g>
     </svg>
