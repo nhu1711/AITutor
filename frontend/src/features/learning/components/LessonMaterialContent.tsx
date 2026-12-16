@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ExternalLink, ImageOff, Volume2 } from "lucide-react";
 import type { LessonVideo, MaterialComponent } from "../../../types/learning";
+import { getInteractiveLessonByKey } from "../data/interactiveLessons";
 import { safeYouTubeEmbed } from "./LessonVideoPlayer";
 
 function safeMediaUrl(url?: string): string | null {
@@ -81,10 +82,48 @@ function TtsBlock({ text }: { text: string }) {
   );
 }
 
+function isPrimaryVideoComponent(
+  component: MaterialComponent,
+  primaryVideo?: LessonVideo,
+): boolean {
+  if (!primaryVideo || primaryVideo.kind === "NONE" || component.type !== "VIDEO") {
+    return false;
+  }
+  const url = safeMediaUrl(component.url);
+  return (
+    (primaryVideo.kind === "YOUTUBE" && primaryVideo.videoId === component.youtubeId) ||
+    (primaryVideo.kind === "LOCAL" && primaryVideo.src === url)
+  );
+}
+
+export function findPrimaryVideoCaption(
+  components: MaterialComponent[],
+  primaryVideo?: LessonVideo,
+): { text?: string; transcript?: string } | null {
+  const match = components.find((c) => isPrimaryVideoComponent(c, primaryVideo));
+  if (!match) return null;
+  const text = match.text?.trim() || undefined;
+  const transcript = match.transcript?.trim() || undefined;
+  if (!text && !transcript) return null;
+  return { text, transcript };
+}
+
 export function hasRenderableMaterialContent(
   components: MaterialComponent[],
+  primaryVideo?: LessonVideo,
 ): boolean {
+  let skippedPrimary = false;
   return components.some((component) => {
+    if (!skippedPrimary && isPrimaryVideoComponent(component, primaryVideo)) {
+      skippedPrimary = true;
+      return false;
+    }
+    if (
+      component.type === "INTERACTIVE" &&
+      getInteractiveLessonByKey(component.url)
+    ) {
+      return false;
+    }
     if (component.text && component.text.trim()) return true;
     if (component.transcript && component.transcript.trim()) return true;
     if (component.youtubeId && safeYouTubeEmbed(component.youtubeId)) return true;
@@ -113,25 +152,11 @@ export function LessonMaterialContent({
 
         if (component.type === "VIDEO") {
           const matchesPrimary =
-            !skippedPrimaryVideo &&
-            primaryVideo.kind !== "NONE" &&
-            ((primaryVideo.kind === "YOUTUBE" &&
-              primaryVideo.videoId === component.youtubeId) ||
-              (primaryVideo.kind === "LOCAL" && primaryVideo.src === url));
+            !skippedPrimaryVideo && isPrimaryVideoComponent(component, primaryVideo);
 
           if (matchesPrimary) {
             skippedPrimaryVideo = true;
-            if (!component.text && !component.transcript) return null;
-            return (
-              <div key={key} className="lesson-material-caption-box">
-                {component.text ? <p>{component.text}</p> : null}
-                {component.transcript ? (
-                  <p className="lesson-material-transcript">
-                    <strong>Lời dẫn:</strong> {component.transcript}
-                  </p>
-                ) : null}
-              </div>
-            );
+            return null;
           }
 
           if (ytEmbed) {
@@ -206,6 +231,12 @@ export function LessonMaterialContent({
         }
 
         if (component.type === "EMBED" || component.type === "INTERACTIVE") {
+          if (
+            component.type === "INTERACTIVE" &&
+            getInteractiveLessonByKey(component.url)
+          ) {
+            return null;
+          }
           const matchesPrimary =
             !skippedPrimaryVideo &&
             primaryVideo.kind === "YOUTUBE" &&

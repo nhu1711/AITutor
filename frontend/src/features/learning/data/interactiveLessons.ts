@@ -267,12 +267,49 @@ const NUM_01_INTERACTIVE_LESSON: InteractiveLessonScript = {
   ],
 };
 
-const INTERACTIVE_LESSONS: Record<string, InteractiveLessonScript> = {
+export type InteractiveLessonCatalogEntry = {
+  key: string;
+  code: string;
+  title: string;
+  lesson: InteractiveLessonScript;
+};
+
+export const INTERACTIVE_LESSON_CATALOG: InteractiveLessonCatalogEntry[] = [
+  {
+    key: "/interactive/num-01",
+    code: "NUM-01",
+    title: "Bài giảng tương tác: Đếm đối tượng trong phạm vi 10",
+    lesson: NUM_01_INTERACTIVE_LESSON,
+  },
+];
+
+const INTERACTIVE_BY_KEY: Record<string, InteractiveLessonScript> = {
+  "/interactive/num-01": NUM_01_INTERACTIVE_LESSON,
+  "num-01": NUM_01_INTERACTIVE_LESSON,
   "lesson-num-count": NUM_01_INTERACTIVE_LESSON,
 };
+
+export function getInteractiveLessonByKey(
+  key?: string | null,
+): InteractiveLessonScript | undefined {
+  if (!key) return undefined;
+  return INTERACTIVE_BY_KEY[key.trim().toLowerCase()];
+}
 
 export function getInteractiveLesson(
   lessonId: string,
 ): InteractiveLessonScript | undefined {
-  return INTERACTIVE_LESSONS[lessonId];
+  return INTERACTIVE_BY_KEY[lessonId.trim().toLowerCase()];
+}
+
+export function findInteractiveLessonFromComponents(
+  components: Array<{ type: string; url?: string }>,
+): InteractiveLessonScript | undefined {
+  for (const component of components) {
+    if (component.type === "INTERACTIVE") {
+      const matched = getInteractiveLessonByKey(component.url);
+      if (matched) return matched;
+    }
+  }
+  return undefined;
 }

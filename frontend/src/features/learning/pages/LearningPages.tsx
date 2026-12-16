@@ -15,9 +15,10 @@ import {
 } from "../../../components/ui/States";
 import { LessonVideoPlayer } from "../components/LessonVideoPlayer";
 import { InteractiveLessonPlayer } from "../components/InteractiveLessonPlayer";
-import { getInteractiveLesson } from "../data/interactiveLessons";
+import { findInteractiveLessonFromComponents } from "../data/interactiveLessons";
 import {
   LessonMaterialContent,
+  findPrimaryVideoCaption,
   hasRenderableMaterialContent,
 } from "../components/LessonMaterialContent";
 import { ExerciseRenderer } from "../components/ExerciseRenderer";
@@ -151,10 +152,15 @@ export function LessonDetailPage() {
 export function LearnPage() {
   const { lessonId = "" } = useParams();
   const query = useMaterial(lessonId);
-  const interactiveLesson = getInteractiveLesson(lessonId);
+  const interactiveLesson = query.data
+    ? findInteractiveLessonFromComponents(query.data.components)
+    : undefined;
   const hasContent = query.data
-    ? hasRenderableMaterialContent(query.data.components)
+    ? hasRenderableMaterialContent(query.data.components, query.data.video)
     : false;
+  const videoCaption = query.data
+    ? findPrimaryVideoCaption(query.data.components, query.data.video)
+    : null;
   const hasVideo = query.data ? query.data.video.kind !== "NONE" : false;
   const showMaterialCard =
     hasContent ||
@@ -240,11 +246,23 @@ export function LearnPage() {
           ) : null}
 
           {activeTab === "video" ? (
-            <LessonVideoPlayer
-              video={query.data.video}
-              backTo={`/student/lessons/${lessonId}`}
-              practiceTo={`/student/lessons/${lessonId}/practice`}
-            />
+            <>
+              <LessonVideoPlayer
+                video={query.data.video}
+                backTo={`/student/lessons/${lessonId}`}
+                practiceTo={`/student/lessons/${lessonId}/practice`}
+              />
+              {videoCaption ? (
+                <div className="lesson-material-caption-box">
+                  {videoCaption.text ? <p>{videoCaption.text}</p> : null}
+                  {videoCaption.transcript ? (
+                    <p className="lesson-material-transcript">
+                      <strong>Lời dẫn:</strong> {videoCaption.transcript}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
           ) : null}
 
           {activeTab === "material" && showMaterialCard ? (

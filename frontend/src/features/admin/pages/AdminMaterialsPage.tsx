@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../../components/ui/Button";
+import { INTERACTIVE_LESSON_CATALOG } from "../../learning/data/interactiveLessons";
 import { AdminLayout } from "../components/AdminLayout";
 import {
   CurriculumFilterControls,
@@ -635,6 +636,21 @@ function AdminMaterialsContent() {
                   >
                     + Thêm hình/video
                   </button>
+                  <button
+                    type="button"
+                    className="admin-btn-secondary"
+                    onClick={() =>
+                      setComponents((cur) => [
+                        ...cur,
+                        {
+                          ...createDraft("INTERACTIVE"),
+                          storageUrl: INTERACTIVE_LESSON_CATALOG[0]?.key ?? "/interactive/num-01",
+                        },
+                      ])
+                    }
+                  >
+                    + Bài giảng tương tác
+                  </button>
                 </div>
               )}
             </div>
@@ -708,14 +724,45 @@ function AdminMaterialsContent() {
                   </label>
                 ) : (
                   <>
+                    {comp.componentType === "INTERACTIVE" && (
+                      <label>
+                        Chọn bài giảng tương tác có sẵn
+                        <select
+                          disabled={componentsLocked}
+                          value={
+                            INTERACTIVE_LESSON_CATALOG.some((item) => item.key === comp.storageUrl)
+                              ? comp.storageUrl
+                              : ""
+                          }
+                          onChange={(event) => {
+                            if (event.target.value) {
+                              updateComponent(comp.key, { storageUrl: event.target.value });
+                            }
+                          }}
+                        >
+                          <option value="">-- Nhập đường dẫn tùy chỉnh bên dưới --</option>
+                          {INTERACTIVE_LESSON_CATALOG.map((item) => (
+                            <option key={item.key} value={item.key}>
+                              {item.code} · {item.title} ({item.key})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     <div className="admin-two-col">
                       <label>
-                        Đường dẫn media (https:// hoặc /images/…)
+                        {comp.componentType === "INTERACTIVE"
+                          ? "Mã / đường dẫn bài giảng tương tác (VD: /interactive/num-01)"
+                          : "Đường dẫn media (https:// hoặc /images/…)"}
                         <input
                           required={!componentsLocked}
                           disabled={componentsLocked}
                           maxLength={1000}
-                          placeholder="https://… hoặc /images/…"
+                          placeholder={
+                            comp.componentType === "INTERACTIVE"
+                              ? "/interactive/num-01"
+                              : "https://… hoặc /images/…"
+                          }
                           value={comp.storageUrl}
                           onChange={(event) =>
                             updateComponent(comp.key, { storageUrl: event.target.value })
