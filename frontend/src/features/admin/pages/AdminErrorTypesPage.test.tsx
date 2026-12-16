@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("AdminErrorTypesPage (UC-27)", () => {
-  it("lists error types, disables delete when evidence exists, and updates skill mappings", async () => {
+  it("lists error types in streamlined mode (no create/delete) and updates skill mappings", async () => {
     vi.mocked(adminAuthApi.me).mockResolvedValue({
       id: 1,
       email: "admin@catemy.local",
@@ -101,7 +101,8 @@ describe("AdminErrorTypesPage (UC-27)", () => {
     );
 
     expect(await screen.findByText("Chưa chọn đủ đồ vật")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Xóa" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Xóa" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Thêm loại lỗi" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Ánh xạ kỹ năng \(1\)/ }));
     const checkboxes = screen.getAllByLabelText(/NUM-05 · Đếm đối tượng trong phạm vi 20/);

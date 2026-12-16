@@ -142,6 +142,7 @@ describe("AdminMaterialsPage (UC-25)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Phê duyệt" }));
     await waitFor(() => expect(adminMaterialApi.updateStatus).toHaveBeenCalledWith(1, "APPROVED"));
 
+    fireEvent.click(screen.getByRole("button", { name: "+ Tạo học liệu" }));
     fireEvent.change(screen.getByLabelText("Mã học liệu"), { target: { value: "mat_new_01" } });
     fireEvent.change(screen.getByLabelText("Tiêu đề học liệu"), { target: { value: "Bài đọc mới" } });
     fireEvent.change(screen.getByLabelText("Nội dung văn bản hiển thị"), {

@@ -68,14 +68,12 @@ function ErrorTypeCard({
   busy,
   onSaveEdit,
   onSaveSkills,
-  onDelete,
 }: {
   item: AdminErrorType;
   skills: AdminSkillOption[];
   busy: boolean;
   onSaveEdit: (id: number, name: string, description: string) => void;
   onSaveSkills: (id: number, skillIds: number[]) => void;
-  onDelete: (id: number) => void;
 }) {
   const [editingInfo, setEditingInfo] = useState(false);
   const [editingSkills, setEditingSkills] = useState(false);
@@ -135,7 +133,7 @@ function ErrorTypeCard({
             disabled={busy}
             onClick={openInfo}
           >
-            {editingInfo ? "Đóng sửa" : "Sửa thông tin"}
+            {editingInfo ? "Đóng sửa" : "Sửa"}
           </button>
           <button
             type="button"
@@ -144,23 +142,6 @@ function ErrorTypeCard({
             onClick={openSkills}
           >
             {editingSkills ? "Đóng ánh xạ" : `Ánh xạ kỹ năng (${item.skills.length})`}
-          </button>
-          <button
-            type="button"
-            className="admin-btn-reject"
-            disabled={busy || item.evidenceCount > 0}
-            title={
-              item.evidenceCount > 0
-                ? "Không thể xóa loại lỗi đã có dữ liệu ghi nhận từ học sinh"
-                : "Xóa loại lỗi này"
-            }
-            onClick={() => {
-              if (window.confirm(`Xóa loại lỗi ${item.code}?`)) {
-                onDelete(item.id);
-              }
-            }}
-          >
-            Xóa
           </button>
         </div>
       </div>
@@ -238,10 +219,6 @@ function ErrorTypeCard({
 
 function AdminErrorTypesContent() {
   const cache = useQueryClient();
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [initialSkillIds, setInitialSkillIds] = useState<number[]>([]);
   const [filter, setFilter] = useState("");
   const [notice, setNotice] = useState("");
   const [noticeIsError, setNoticeIsError] = useState(false);
@@ -276,22 +253,6 @@ function AdminErrorTypesContent() {
     });
   }
 
-  function handleCreate(event: FormEvent) {
-    event.preventDefault();
-    runAction(async () => {
-      await adminErrorApi.create({
-        code: code.trim().toUpperCase(),
-        name: name.trim(),
-        description: description.trim() || undefined,
-        skillIds: initialSkillIds,
-      });
-      setCode("");
-      setName("");
-      setDescription("");
-      setInitialSkillIds([]);
-    }, "Đã thêm loại lỗi mới vào danh mục.");
-  }
-
   const filteredErrors = useMemo(() => {
     const q = filter.trim().toLowerCase();
     const list = errorTypesQuery.data ?? [];
@@ -308,13 +269,7 @@ function AdminErrorTypesContent() {
   return (
     <>
       <section className="admin-hero">
-        <div>
-          <h1>Quản lý danh mục lỗi và ánh xạ lỗi–kỹ năng</h1>
-          <p>
-            Định nghĩa các loại lỗi quan sát được từ bài làm của học sinh và gắn với từng kỹ năng
-            tương ứng trong chương trình.
-          </p>
-        </div>
+        <h1>Danh mục lỗi</h1>
       </section>
 
       {notice && (
@@ -325,66 +280,6 @@ function AdminErrorTypesContent() {
           {notice}
         </p>
       )}
-
-      <section className="admin-panel">
-        <h2>Thêm loại lỗi mới</h2>
-        <form className="admin-form" onSubmit={handleCreate}>
-          <div className="admin-two-col">
-            <label>
-              Mã lỗi (in hoa, gạch dưới)
-              <input
-                required
-                maxLength={40}
-                placeholder="Ví dụ: COUNTING_SKIP_OBJECT"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-              />
-            </label>
-            <label>
-              Tên loại lỗi
-              <input
-                required
-                maxLength={200}
-                placeholder="Ví dụ: Đếm sót đồ vật"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-          </div>
-          <label>
-            Mô tả quan sát (không bắt buộc)
-            <textarea
-              maxLength={1000}
-              placeholder="Mô tả biểu hiện quan sát được trong câu trả lời của học sinh…"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </label>
-          <div>
-            <strong>Ánh xạ kỹ năng ban đầu (đã chọn {initialSkillIds.length})</strong>
-            {skillsQuery.data ? (
-              <SkillCheckboxPicker
-                skills={skillsQuery.data}
-                selectedIds={initialSkillIds}
-                onToggle={(skillId) =>
-                  setInitialSkillIds((current) =>
-                    current.includes(skillId)
-                      ? current.filter((id) => id !== skillId)
-                      : [...current, skillId],
-                  )
-                }
-              />
-            ) : (
-              <p>Đang tải danh sách kỹ năng…</p>
-            )}
-          </div>
-          <div>
-            <Button type="submit" disabled={mutate.isPending}>
-              Thêm loại lỗi
-            </Button>
-          </div>
-        </form>
-      </section>
 
       <section className="admin-panel">
         <div className="admin-filter-bar">
@@ -429,12 +324,6 @@ function AdminErrorTypesContent() {
                   runAction(
                     () => adminErrorApi.replaceSkills(id, { skillIds: nextSkillIds }),
                     `Đã lưu ánh xạ kỹ năng cho ${item.code}.`,
-                  )
-                }
-                onDelete={(id) =>
-                  runAction(
-                    () => adminErrorApi.remove(id),
-                    `Đã xóa loại lỗi ${item.code}.`,
                   )
                 }
               />

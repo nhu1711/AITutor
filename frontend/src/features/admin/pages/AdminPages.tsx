@@ -1,19 +1,13 @@
 import { useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  BookOpen,
-  Bot,
-  ClipboardCheck,
-  FileText,
-  Layers,
-  Users,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ScrollText } from "lucide-react";
 import QRCode from "qrcode";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { AuthPageLayout } from "../../auth/components/AuthPageLayout";
 import { adminAuthApi } from "../api/adminAuthApi";
+import { adminSystemApi } from "../api/adminSystemApi";
 import { AdminAssessmentSets } from "../components/AdminAssessmentSets";
 import { AdminLayout } from "../components/AdminLayout";
 
@@ -253,83 +247,110 @@ export function AdminRecoveryPage() {
   );
 }
 
+function AdminDashboardContent() {
+  const summaryQuery = useQuery({
+    queryKey: ["admin", "dashboard", "summary"],
+    queryFn: () => adminSystemApi.dashboardSummary(),
+  });
+
+  const data = summaryQuery.data;
+
+  return (
+    <>
+      <section className="admin-hero">
+        <h1>Tổng quan</h1>
+      </section>
+
+      {summaryQuery.isLoading ? (
+        <p className="admin-muted">Đang tải số liệu…</p>
+      ) : summaryQuery.isError ? (
+        <p className="admin-notice admin-notice--error" role="alert">
+          {errorMessage(summaryQuery.error)}
+        </p>
+      ) : data ? (
+        <>
+          <section className="admin-kpi-grid" aria-label="Chỉ số tổng quan hệ thống">
+            <div className="admin-kpi">
+              <strong>{data.totalUsers}</strong>
+              <span>Tài khoản ({data.activeStudents} HS)</span>
+            </div>
+            <div className={`admin-kpi ${data.pendingTeachers > 0 ? "admin-kpi--highlight" : ""}`}>
+              <strong>{data.pendingTeachers}</strong>
+              <span>GV chờ duyệt</span>
+            </div>
+            <div className="admin-kpi">
+              <strong>{data.approvedMaterials}</strong>
+              <span>Học liệu ({data.publishedLessons} bài)</span>
+            </div>
+            <div className="admin-kpi">
+              <strong>{data.publishedAssessmentSets}</strong>
+              <span>Bộ đề công bố</span>
+            </div>
+            <div
+              className={`admin-kpi ${data.aiTutorEmergencyDisabled ? "admin-kpi--highlight" : ""}`}
+            >
+              <strong>
+                {data.aiTutorEmergencyDisabled
+                  ? "TẮT KHẨN CẤP"
+                  : data.aiTutorEnabled
+                    ? "Đang bật"
+                    : "Đang tắt"}
+              </strong>
+              <span>AI Tutor ({data.totalAiSessions} phiên)</span>
+            </div>
+            <div className="admin-kpi">
+              <strong>{data.totalAiTokens.toLocaleString("vi-VN")}</strong>
+              <span>Tổng Token AI</span>
+            </div>
+          </section>
+
+          <section className="admin-panel" aria-label="Nhật ký kiểm toán gần nhất">
+            <div className="admin-material-card-head">
+              <h2 style={{ border: "none", paddingBottom: 0 }}>Nhật ký gần nhất</h2>
+              <Link className="admin-btn-secondary" to="/admin/audit-logs" style={{ textDecoration: "none" }}>
+                <ScrollText aria-hidden="true" size={15} />
+                <span>Xem tất cả</span>
+              </Link>
+            </div>
+            {data.recentAuditLogs.length > 0 ? (
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Thời gian</th>
+                      <th>Người thực hiện</th>
+                      <th>Hành động</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.recentAuditLogs.map((log) => (
+                      <tr key={log.id}>
+                        <td style={{ whiteSpace: "nowrap" }}>
+                          {new Date(log.createdAt).toLocaleString("vi-VN")}
+                        </td>
+                        <td>{log.actorFullName || log.actorEmail || "Hệ thống"}</td>
+                        <td>
+                          <span className="admin-pill admin-pill--code">{log.action}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="admin-muted">Chưa có bản ghi nhật ký.</p>
+            )}
+          </section>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 export function AdminDashboardPage() {
   return (
     <AdminLayout>
-      <section className="admin-hero">
-        <div>
-          <h1>Quản trị AI Tutor</h1>
-          <p>Phiên quản trị đã được xác thực bằng MFA. Chọn phân hệ cần quản lý bên dưới.</p>
-        </div>
-      </section>
-      <section className="admin-overview-grid" aria-label="Các phân hệ quản trị">
-        <Link className="admin-overview-card" to="/admin/users">
-          <div className="admin-overview-card-head">
-            <span className="admin-overview-icon" aria-hidden="true">
-              <Users size={19} />
-            </span>
-            <h2>Tài khoản & Phân quyền</h2>
-          </div>
-          <p>Duyệt giáo viên chờ phê duyệt, phân vai trò và khóa/mở khóa tài khoản.</p>
-        </Link>
-        <Link className="admin-overview-card" to="/admin/curriculum">
-          <div className="admin-overview-card-head">
-            <span className="admin-overview-icon" aria-hidden="true">
-              <BookOpen size={19} />
-            </span>
-            <h2>Chương trình học</h2>
-          </div>
-          <p>Quản lý Môn học, Chủ đề, Chuẩn đầu ra, Kỹ năng (tiên quyết) và Bài học.</p>
-        </Link>
-        <Link className="admin-overview-card" to="/admin/materials">
-          <div className="admin-overview-card-head">
-            <span className="admin-overview-icon" aria-hidden="true">
-              <FileText size={19} />
-            </span>
-            <h2>Quản lý học liệu</h2>
-          </div>
-          <p>Soạn học liệu đa thành phần, gắn bài học/kỹ năng và phê duyệt phát hành.</p>
-        </Link>
-        <Link className="admin-overview-card" to="/admin/exercises">
-          <div className="admin-overview-card-head">
-            <span className="admin-overview-icon" aria-hidden="true">
-              <Layers size={19} />
-            </span>
-            <h2>Ngân hàng bài tập</h2>
-          </div>
-          <p>Soạn bản nháp, xem lịch sử phiên bản, kiểm định đề/đáp án và nhân bản an toàn.</p>
-        </Link>
-        <Link className="admin-overview-card" to="/admin/errors">
-          <div className="admin-overview-card-head">
-            <span className="admin-overview-icon" aria-hidden="true">
-              <AlertTriangle size={19} />
-            </span>
-            <h2>Danh mục lỗi & Ánh xạ kỹ năng</h2>
-          </div>
-          <p>Quản lý danh mục lỗi quan sát được và ánh xạ với từng kỹ năng chương trình.</p>
-        </Link>
-        <Link className="admin-overview-card" to="/admin/assessment-sets">
-          <div className="admin-overview-card-head">
-            <span className="admin-overview-icon" aria-hidden="true">
-              <ClipboardCheck size={19} />
-            </span>
-            <h2>Quản lý bộ đề đánh giá</h2>
-          </div>
-          <p>Xem câu hỏi, nhân bản nháp, sắp xếp thứ tự, công bố và chọn bộ đề đang áp dụng.</p>
-        </Link>
-        <Link className="admin-overview-card" to="/admin/ai-tutor-config">
-          <div className="admin-overview-card-head">
-            <span className="admin-overview-icon" aria-hidden="true">
-              <Bot size={19} />
-            </span>
-            <h2>Cấu hình AI Tutor</h2>
-          </div>
-          <p>Bật/tắt AI Tutor, giới hạn phạm vi kỹ năng, mức gợi ý, guardrail và tắt khẩn cấp.</p>
-        </Link>
-      </section>
-      <section className="admin-panel">
-        <AdminAssessmentSets />
-      </section>
+      <AdminDashboardContent />
     </AdminLayout>
   );
 }
@@ -337,9 +358,7 @@ export function AdminDashboardPage() {
 export function AdminAssessmentSetsPage() {
   return (
     <AdminLayout>
-      <section className="admin-panel">
-        <AdminAssessmentSets />
-      </section>
+      <AdminAssessmentSets />
     </AdminLayout>
   );
 }

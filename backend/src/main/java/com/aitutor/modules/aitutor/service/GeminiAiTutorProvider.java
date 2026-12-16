@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
@@ -17,11 +18,12 @@ import org.springframework.web.client.RestClient;
 @ConditionalOnProperty(name = "app.ai.provider", havingValue = "gemini")
 public class GeminiAiTutorProvider implements AiTutorProvider {
   private static final String BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
+  private static final int DEFAULT_READ_TIMEOUT_MS = 20000;
 
   private final String apiKey;
   private final String model;
   private final ObjectMapper json;
-  private final RestClient restClient;
+  private final Map<Integer, RestClient> clientsByTimeout = new ConcurrentHashMap<>();
 
   public GeminiAiTutorProvider(
       @Value("${GEMINI_API_KEY:}") String apiKey,
@@ -30,10 +32,22 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
     this.apiKey = apiKey == null ? "" : apiKey.trim();
     this.model = model == null || model.isBlank() ? "gemini-3.5-flash-lite" : model.trim();
     this.json = json;
+    this.clientsByTimeout.put(DEFAULT_READ_TIMEOUT_MS, buildClient(DEFAULT_READ_TIMEOUT_MS));
+  }
+
+  private RestClient buildClient(int readTimeoutMs) {
     var factory = new SimpleClientHttpRequestFactory();
-    factory.setConnectTimeout(Duration.ofMillis(5000));
-    factory.setReadTimeout(Duration.ofMillis(20000));
-    this.restClient = RestClient.builder().requestFactory(factory).build();
+    factory.setConnectTimeout(Duration.ofMillis(Math.min(5000, readTimeoutMs)));
+    factory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
+    return RestClient.builder().requestFactory(factory).build();
+  }
+
+  private RestClient clientForTimeout(int requestedTimeoutMs) {
+    int effectiveMs =
+        requestedTimeoutMs > 0
+            ? Math.max(1000, Math.min(30000, requestedTimeoutMs))
+            : DEFAULT_READ_TIMEOUT_MS;
+    return clientsByTimeout.computeIfAbsent(effectiveMs, this::buildClient);
   }
 
   @Override
@@ -42,7 +56,7 @@ public class GeminiAiTutorProvider implements AiTutorProvider {
       throw new IllegalStateException("Chưa cấu hình GEMINI_API_KEY tại backend.");
     }
     long start = System.currentTimeMillis();
-    RestClient client = this.restClient;
+    RestClient client = clientForTimeout(request.timeoutMs());
 
     var body = new LinkedHashMap<String, Object>();
     body.put(

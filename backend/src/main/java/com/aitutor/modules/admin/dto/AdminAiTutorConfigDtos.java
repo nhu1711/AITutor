@@ -82,4 +82,23 @@ public final class AdminAiTutorConfigDtos {
       long unavailableCount,
       int avgLatencyMs,
       List<AiTutorSkillMetricItem> topSkills) {}
+
+  public record AiTutorUserTokenUsageItem(
+      long userId,
+      String maskedLabel,
+      String fullName,
+      String username,
+      String role,
+      long sessionCount,
+      long interactionCount,
+      long promptTokens,
+      long candidateTokens,
+      long totalTokens) {}
+
+  public record AiTutorTokenUsageResponse(
+      long totalPromptTokens,
+      long totalCandidateTokens,
+      long totalTokens,
+      long activeAiUsers,
+      List<AiTutorUserTokenUsageItem> users) {}
 }

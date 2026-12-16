@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -224,58 +224,19 @@ describe("AdminExercisesPage (UC-26)", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText(/đang bị khóa chờ cấu hình publisher DB role/i)).toBeInTheDocument();
+    expect(await screen.findByText("Ngân hàng bài tập")).toBeInTheDocument();
     expect(screen.getByText("Cùng đếm quả táo")).toBeInTheDocument();
-    expect(screen.getByText("Bài tập đã phê duyệt/xuất bản không được sửa tại chỗ.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tạo bài tập bản nháp" })).not.toBeInTheDocument();
 
-    // Expand separated preview for APPROVED exercise and validate
-    const previewButtons = screen.getAllByRole("button", { name: "Xem trước & Phiên bản" });
+    // Expand separated read-only preview for APPROVED exercise
+    const previewButtons = screen.getAllByRole("button", { name: "Xem chi tiết & Phiên bản" });
     fireEvent.click(previewButtons[0]);
     expect(
-      await screen.findByText("Đề bài công khai (questionData — hiển thị cho học sinh)"),
+      await screen.findByText("Nội dung câu hỏi (questionData — công khai)"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Đáp án chấm điểm riêng (answerKey — chỉ Admin MFA thấy)"),
+      screen.getByText("Đáp án chấm điểm (answerKey — riêng tư)"),
     ).toBeInTheDocument();
     expect(screen.getByText(/Chỉ vào từng quả táo khi đếm/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Kiểm định phiên bản v1" }));
-    await waitFor(() => expect(adminExerciseApi.validateVersion).toHaveBeenCalledWith(1, 10));
-    expect(await screen.findByText(/Kết quả kiểm định: Hợp lệ/)).toBeInTheDocument();
-
-    // Clone APPROVED exercise to DRAFT
-    const cloneButtons = screen.getAllByRole("button", { name: "Nhân bản bản nháp" });
-    fireEvent.click(cloneButtons[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Xác nhận nhân bản" }));
-    await waitFor(() =>
-      expect(adminExerciseApi.cloneToDraft).toHaveBeenCalledWith(1, {
-        newCode: "EX-N01-01_COPY",
-        newTitle: "Cùng đếm quả táo (Bản sao)",
-      }),
-    );
-
-    // Archive DRAFT exercise (soft archive)
-    fireEvent.click(screen.getByRole("button", { name: "Lưu trữ" }));
-    await waitFor(() => expect(adminExerciseApi.archive).toHaveBeenCalledWith(2));
-
-    // Create a new DRAFT exercise
-    fireEvent.change(screen.getByLabelText("Mã bài tập"), { target: { value: "ex_new_01" } });
-    fireEvent.change(screen.getByLabelText("Tiêu đề bài tập"), {
-      target: { value: "Phép cộng mới" },
-    });
-    fireEvent.click(screen.getByLabelText(/NUM-01 · Đếm trong phạm vi 10/));
-    fireEvent.click(screen.getByRole("button", { name: "Tạo bài tập bản nháp" }));
-
-    await waitFor(() =>
-      expect(adminExerciseApi.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          code: "EX_NEW_01",
-          title: "Phép cộng mới",
-          interactionType: "MULTIPLE_CHOICE",
-          difficulty: "EASY",
-          skillIds: [101],
-        }),
-      ),
-    );
   });
 });

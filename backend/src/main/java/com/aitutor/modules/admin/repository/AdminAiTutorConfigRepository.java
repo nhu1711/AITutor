@@ -145,6 +145,44 @@ public class AdminAiTutorConfigRepository {
         limit);
   }
 
+  public Map<String, Object> findTokenTotals() {
+    return db.queryForMap(
+        "select "
+            + "coalesce(sum(case when (i.token_usage->>'promptTokens') ~ '^[0-9]+$' "
+            + "then (i.token_usage->>'promptTokens')::bigint else 0 end), 0) total_prompt_tokens,"
+            + "coalesce(sum(case when (i.token_usage->>'candidateTokens') ~ '^[0-9]+$' "
+            + "then (i.token_usage->>'candidateTokens')::bigint else 0 end), 0) total_candidate_tokens,"
+            + "coalesce(sum(case when (i.token_usage->>'totalTokens') ~ '^[0-9]+$' "
+            + "then (i.token_usage->>'totalTokens')::bigint else 0 end), 0) total_tokens,"
+            + "(select count(distinct student_id) from aitutor.ai_tutor_sessions) active_ai_users "
+            + "from aitutor.ai_tutor_interactions i");
+  }
+
+  public List<Map<String, Object>> findUserTokenUsage(boolean ascending, int limit) {
+    String direction = ascending ? "asc" : "desc";
+    return db.queryForList(
+        "select u.id user_id, u.full_name, u.username, u.role,"
+            + "count(distinct sess.id) session_count,"
+            + "count(i.id) filter (where i.role<>'STUDENT') interaction_count,"
+            + "coalesce(sum(case when (i.token_usage->>'promptTokens') ~ '^[0-9]+$' "
+            + "then (i.token_usage->>'promptTokens')::bigint else 0 end), 0) prompt_tokens,"
+            + "coalesce(sum(case when (i.token_usage->>'candidateTokens') ~ '^[0-9]+$' "
+            + "then (i.token_usage->>'candidateTokens')::bigint else 0 end), 0) candidate_tokens,"
+            + "coalesce(sum(case when (i.token_usage->>'totalTokens') ~ '^[0-9]+$' "
+            + "then (i.token_usage->>'totalTokens')::bigint else 0 end), 0) total_tokens "
+            + "from aitutor.ai_tutor_sessions sess "
+            + "join aitutor.users u on u.id=sess.student_id "
+            + "left join aitutor.ai_tutor_interactions i on i.session_id=sess.id "
+            + "group by u.id, u.full_name, u.username, u.role "
+            + "order by total_tokens "
+            + direction
+            + ", interaction_count "
+            + direction
+            + ", u.id asc "
+            + "limit ?",
+        limit);
+  }
+
   public List<Long> findGradeOneIds() {
     return db.queryForList("select id from aitutor.grades where grade_number=1", Long.class);
   }

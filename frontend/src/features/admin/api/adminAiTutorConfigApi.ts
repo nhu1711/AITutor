@@ -3,11 +3,13 @@ import {
   adminAiTutorConfigCurrentSchema,
   adminAiTutorConfigVersionSchema,
   adminAiTutorMetricsSchema,
+  adminAiTutorTokenUsageSchema,
 } from "../../../schemas/admin";
 import type {
   AdminAiTutorConfigCurrent,
   AdminAiTutorConfigVersion,
   AdminAiTutorMetrics,
+  AdminAiTutorTokenUsage,
 } from "../../../types/admin";
 import { adminRequest } from "./adminAuthApi";
 
@@ -25,6 +27,13 @@ export const adminAiTutorConfigApi = {
   async metrics(): Promise<AdminAiTutorMetrics> {
     const raw = await adminRequest<unknown>("/admin/ai-tutor-config/metrics");
     return adminAiTutorMetricsSchema.parse(raw);
+  },
+
+  async tokenUsage(sort: "desc" | "asc" = "desc", limit = 50): Promise<AdminAiTutorTokenUsage> {
+    const raw = await adminRequest<unknown>(
+      `/admin/ai-tutor-config/token-usage?sort=${sort}&limit=${limit}`,
+    );
+    return adminAiTutorTokenUsageSchema.parse(raw);
   },
 
   async update(body: {

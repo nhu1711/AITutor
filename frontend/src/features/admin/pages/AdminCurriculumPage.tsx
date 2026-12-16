@@ -2011,13 +2011,7 @@ function AdminCurriculumContent() {
   return (
     <>
       <section className="admin-hero">
-        <div>
-          <h1>Quản lý chương trình học</h1>
-          <p>
-            Quản lý cấu trúc Khối lớp, Môn học, Chủ đề, Chuẩn đầu ra, Kỹ năng (cùng kỹ năng tiên
-            quyết) và Bài học.
-          </p>
-        </div>
+        <h1>Chương trình học</h1>
       </section>
 
       {overview && (

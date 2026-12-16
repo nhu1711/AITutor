@@ -24,6 +24,8 @@ import { AdminCurriculumPage } from "../features/admin/pages/AdminCurriculumPage
 import { AdminMaterialsPage } from "../features/admin/pages/AdminMaterialsPage";
 import { AdminExercisesPage } from "../features/admin/pages/AdminExercisesPage";
 import { AdminAiTutorConfigPage } from "../features/admin/pages/AdminAiTutorConfigPage";
+import { AdminLayoutRoute } from "../features/admin/components/AdminLayout";
+import { AdminAuditLogsPage } from "../features/admin/pages/AdminAuditLogsPage";
 import {
   RegisterPage,
   VerifyEmailPage,
@@ -82,14 +84,17 @@ export function AppRoutes() {
       <Route path="/admin/mfa/setup" element={<AdminMfaSetupPage />} />
       <Route path="/admin/mfa/verify" element={<AdminMfaVerifyPage />} />
       <Route path="/admin/recovery" element={<AdminRecoveryPage />} />
-      <Route path="/admin" element={<AdminDashboardPage />} />
-      <Route path="/admin/users" element={<AdminUsersPage />} />
-      <Route path="/admin/curriculum" element={<AdminCurriculumPage />} />
-      <Route path="/admin/materials" element={<AdminMaterialsPage />} />
-      <Route path="/admin/exercises" element={<AdminExercisesPage />} />
-      <Route path="/admin/errors" element={<AdminErrorTypesPage />} />
-      <Route path="/admin/assessment-sets" element={<AdminAssessmentSetsPage />} />
-      <Route path="/admin/ai-tutor-config" element={<AdminAiTutorConfigPage />} />
+      <Route element={<AdminLayoutRoute />}>
+        <Route path="/admin" element={<AdminDashboardPage />} />
+        <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route path="/admin/curriculum" element={<AdminCurriculumPage />} />
+        <Route path="/admin/materials" element={<AdminMaterialsPage />} />
+        <Route path="/admin/exercises" element={<AdminExercisesPage />} />
+        <Route path="/admin/errors" element={<AdminErrorTypesPage />} />
+        <Route path="/admin/assessment-sets" element={<AdminAssessmentSetsPage />} />
+        <Route path="/admin/ai-tutor-config" element={<AdminAiTutorConfigPage />} />
+        <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
+      </Route>
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />

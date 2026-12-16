@@ -49,6 +49,8 @@ function AdminUsersContent() {
   const [notice, setNotice] = useState("");
   const [noticeIsError, setNoticeIsError] = useState(false);
 
+  const hasActiveFilter = Boolean(roleFilter || statusFilter || approvalFilter || search);
+
   const usersQuery = useQuery({
     queryKey: ["admin", "users", roleFilter, statusFilter, approvalFilter, search],
     queryFn: () =>
@@ -63,10 +65,11 @@ function AdminUsersContent() {
   const allUsersQuery = useQuery({
     queryKey: ["admin", "users", "summary"],
     queryFn: () => adminUserApi.list(),
+    enabled: hasActiveFilter,
   });
 
   const stats = useMemo(() => {
-    const items = allUsersQuery.data ?? [];
+    const items = (hasActiveFilter ? allUsersQuery.data : usersQuery.data) ?? [];
     return {
       total: items.length,
       pendingTeachers: items.filter(
@@ -75,7 +78,7 @@ function AdminUsersContent() {
       active: items.filter((u) => u.status === "ACTIVE").length,
       restricted: items.filter((u) => u.status !== "ACTIVE").length,
     };
-  }, [allUsersQuery.data]);
+  }, [allUsersQuery.data, hasActiveFilter, usersQuery.data]);
 
   const mutate = useMutation({
     mutationFn: async (work: () => Promise<unknown>) => work(),
@@ -112,13 +115,7 @@ function AdminUsersContent() {
   return (
     <>
       <section className="admin-hero">
-        <div>
-          <h1>Quản lý tài khoản và phân quyền</h1>
-          <p>
-            Tra cứu tài khoản, duyệt giáo viên chờ phê duyệt, điều chỉnh vai trò và khóa/mở khóa
-            quyền truy cập.
-          </p>
-        </div>
+        <h1>Tài khoản</h1>
       </section>
 
       <section className="admin-kpi-grid" aria-label="Tổng quan tài khoản">
@@ -151,7 +148,7 @@ function AdminUsersContent() {
         </p>
       )}
 
-      <section className="admin-panel">
+      <section className="admin-table-card">
         <div className="admin-filter-bar">
           <label>
             Tìm tài khoản

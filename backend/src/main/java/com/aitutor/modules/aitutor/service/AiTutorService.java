@@ -362,10 +362,20 @@ public class AiTutorService {
           config);
     }
 
+    String providerTokenUsageJson = encode(providerResponse.tokenUsage());
+
     // BR-18 Emergency check #2 (immediately after LLM call, before returning to student)
     if (configService.isEmergencyDisabled()) {
       return recordUnavailable(
-          requestId, sessionId, nextTurn, requestType, currentLevel, config, "emergency-post");
+          requestId,
+          sessionId,
+          nextTurn,
+          requestType,
+          currentLevel,
+          config,
+          "emergency-post",
+          providerResponse.latencyMs(),
+          providerTokenUsageJson);
     }
 
     var validated =
@@ -402,7 +412,7 @@ public class AiTutorService {
                 config.id(),
                 "guardrail-check-prompt",
                 providerResponse.latencyMs(),
-                null);
+                providerTokenUsageJson);
         repo.updateSessionProgress(sessionId, Math.max(currentLevel, safeLevel), nextTurn);
         return toInteractResponse(
             "AI_HINT_GENERATED",
@@ -425,7 +435,9 @@ public class AiTutorService {
           requestType,
           decision.supportLevel(),
           currentLevel,
-          config);
+          config,
+          providerResponse.latencyMs(),
+          providerTokenUsageJson);
     }
 
     int updatedLevel = Math.max(currentLevel, validated.supportLevel());
@@ -443,7 +455,7 @@ public class AiTutorService {
             config.id(),
             providerResponse.providerModel(),
             providerResponse.latencyMs(),
-            encode(providerResponse.tokenUsage()));
+            providerTokenUsageJson);
     repo.updateSessionProgress(sessionId, updatedLevel, nextTurn);
     // Sync to hint_usages(source='AI') so attempts.hint_count reflects AI support (BR-05/BR-09)
     repo.recordHintUsageAi(
@@ -512,6 +524,32 @@ public class AiTutorService {
       int targetLevel,
       int currentLevel,
       AiTutorConfigVersionItem config) {
+    return fallbackOrUnavailable(
+        requestId,
+        sessionId,
+        attemptId,
+        exerciseVersionId,
+        turnNumber,
+        requestType,
+        targetLevel,
+        currentLevel,
+        config,
+        0,
+        null);
+  }
+
+  private AiTutorInteractResponse fallbackOrUnavailable(
+      String requestId,
+      long sessionId,
+      long attemptId,
+      long exerciseVersionId,
+      int turnNumber,
+      String requestType,
+      int targetLevel,
+      int currentLevel,
+      AiTutorConfigVersionItem config,
+      int latencyMs,
+      String tokenUsageJson) {
     if (config.allowApprovedHintFallback()) {
       var editorial = repo.findApprovedEditorialHint(exerciseVersionId, targetLevel);
       if (editorial != null) {
@@ -532,12 +570,12 @@ public class AiTutorService {
                   AiPromptBuilder.PROMPT_VERSION,
                   config.id(),
                   "editorial-fallback",
-                  0,
-                  null);
+                  latencyMs,
+                  tokenUsageJson);
           repo.updateSessionProgress(sessionId, Math.max(currentLevel, level), turnNumber);
           repo.recordHintUsageEditorial(
               attemptId, longVal(editorial.get("id")), level, str(editorial.get("content_json")));
-          logSafe(requestId, config.versionNumber(), "editorial-fallback", 0, "APPROVED_HINT_FALLBACK");
+          logSafe(requestId, config.versionNumber(), "editorial-fallback", latencyMs, "APPROVED_HINT_FALLBACK");
           return toInteractResponse(
               "APPROVED_HINT_FALLBACK",
               "FOCUSED_HINT",
@@ -552,7 +590,15 @@ public class AiTutorService {
       }
     }
     return recordUnavailable(
-        requestId, sessionId, turnNumber, requestType, currentLevel, config, "fallback-none");
+        requestId,
+        sessionId,
+        turnNumber,
+        requestType,
+        currentLevel,
+        config,
+        "fallback-none",
+        latencyMs,
+        tokenUsageJson);
   }
 
   private AiTutorInteractResponse recordUnavailable(
@@ -563,6 +609,20 @@ public class AiTutorService {
       int currentLevel,
       AiTutorConfigVersionItem config,
       String reasonTag) {
+    return recordUnavailable(
+        requestId, sessionId, turnNumber, requestType, currentLevel, config, reasonTag, 0, null);
+  }
+
+  private AiTutorInteractResponse recordUnavailable(
+      String requestId,
+      long sessionId,
+      int turnNumber,
+      String requestType,
+      int currentLevel,
+      AiTutorConfigVersionItem config,
+      String reasonTag,
+      int latencyMs,
+      String tokenUsageJson) {
     // Do NOT penalize the student's turn quota when the AI provider is unavailable or errors out.
     int preservedTurns = Math.max(0, turnNumber - 1);
     long interactionId =
@@ -578,10 +638,10 @@ public class AiTutorService {
             AiPromptBuilder.PROMPT_VERSION,
             config.id(),
             reasonTag,
-            0,
-            null);
+            latencyMs,
+            tokenUsageJson);
     repo.updateSessionProgress(sessionId, currentLevel, preservedTurns);
-    logSafe(requestId, config.versionNumber(), reasonTag, 0, "AI_UNAVAILABLE");
+    logSafe(requestId, config.versionNumber(), reasonTag, latencyMs, "AI_UNAVAILABLE");
     return toInteractResponse(
         "AI_UNAVAILABLE",
         null,

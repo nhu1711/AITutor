@@ -224,6 +224,7 @@ function AdminMaterialsContent() {
   const cache = useQueryClient();
 
   const [editingMaterial, setEditingMaterial] = useState<AdminMaterial | null>(null);
+  const [showForm, setShowForm] = useState(false);
   const [previewId, setPreviewId] = useState<number | null>(null);
 
   const [code, setCode] = useState("");
@@ -276,6 +277,7 @@ function AdminMaterialsContent() {
 
   function resetForm() {
     setEditingMaterial(null);
+    setShowForm(false);
     setCode("");
     setTitle("");
     setMaterialType("TEXT");
@@ -288,6 +290,7 @@ function AdminMaterialsContent() {
 
   function startEdit(material: AdminMaterial) {
     setEditingMaterial(material);
+    setShowForm(true);
     setCode(material.code);
     setTitle(material.title);
     setMaterialType(material.materialType);
@@ -451,13 +454,20 @@ function AdminMaterialsContent() {
   return (
     <>
       <section className="admin-hero">
-        <div>
-          <h1>Quản lý học liệu</h1>
-          <p>
-            Soạn thảo học liệu đa thành phần (văn bản, đọc TTS, hình ảnh, video, âm thanh), gắn
-            với bài học và kỹ năng, xem trước nội dung và quản lý trạng thái phê duyệt.
-          </p>
-        </div>
+        <h1>Học liệu</h1>
+        <button
+          type="button"
+          className={showForm || editingMaterial ? "admin-btn-secondary" : "admin-btn-primary"}
+          onClick={() => {
+            if (showForm || editingMaterial) {
+              resetForm();
+            } else {
+              setShowForm(true);
+            }
+          }}
+        >
+          {showForm || editingMaterial ? "Đóng biểu mẫu" : "+ Tạo học liệu"}
+        </button>
       </section>
 
       <section className="admin-kpi-grid" aria-label="Thống kê học liệu">
@@ -488,6 +498,7 @@ function AdminMaterialsContent() {
         </p>
       )}
 
+      {(showForm || editingMaterial) && (
       <section className="admin-panel">
         <div className="admin-error-card-head">
           <h2>
@@ -495,11 +506,9 @@ function AdminMaterialsContent() {
               ? `Chỉnh sửa học liệu ${editingMaterial.code} (v${editingMaterial.version})`
               : "Tạo học liệu mới"}
           </h2>
-          {editingMaterial && (
-            <button type="button" className="admin-btn-secondary" onClick={resetForm}>
-              Hủy chỉnh sửa
-            </button>
-          )}
+          <button type="button" className="admin-btn-secondary" onClick={resetForm}>
+            {editingMaterial ? "Hủy chỉnh sửa" : "Đóng"}
+          </button>
         </div>
 
         {componentsLocked && (
@@ -841,14 +850,13 @@ function AdminMaterialsContent() {
             <Button type="submit" disabled={mutate.isPending}>
               {editingMaterial ? "Lưu thay đổi học liệu" : "Tạo học liệu"}
             </Button>
-            {editingMaterial && (
-              <button type="button" className="admin-btn-secondary" onClick={resetForm}>
-                Hủy
-              </button>
-            )}
+            <button type="button" className="admin-btn-secondary" onClick={resetForm}>
+              Hủy
+            </button>
           </div>
         </form>
       </section>
+      )}
 
       <section className="admin-panel">
         <div className="admin-filter-bar">

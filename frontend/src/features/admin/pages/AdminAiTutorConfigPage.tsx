@@ -40,6 +40,9 @@ export function AdminAiTutorConfigPage() {
 
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [activeTab, setActiveTab] = useState<"config" | "monitoring" | "history">("config");
+  const [tokenSort, setTokenSort] = useState<"desc" | "asc">("desc");
+  const [revealUserNames, setRevealUserNames] = useState(false);
 
   const currentQuery = useQuery({
     queryKey: ["admin", "ai-tutor-config", "current"],
@@ -54,6 +57,11 @@ export function AdminAiTutorConfigPage() {
   const metricsQuery = useQuery({
     queryKey: ["admin", "ai-tutor-config", "metrics"],
     queryFn: () => adminAiTutorConfigApi.metrics(),
+  });
+
+  const tokenUsageQuery = useQuery({
+    queryKey: ["admin", "ai-tutor-config", "token-usage", tokenSort],
+    queryFn: () => adminAiTutorConfigApi.tokenUsage(tokenSort, 50),
   });
 
   const activeConfig = currentQuery.data?.activeConfig;
@@ -149,13 +157,7 @@ export function AdminAiTutorConfigPage() {
   return (
     <AdminLayout>
       <section className="admin-hero">
-        <div>
-          <h1>Cấu hình & Chính sách AI Tutor</h1>
-          <p>
-            Quản lý trạng thái bật/tắt, phạm vi chương trình học, mức hỗ trợ sư phạm, giới hạn yêu
-            cầu và chính sách an toàn có phiên bản (UC-28 · BR-18).
-          </p>
-        </div>
+        <h1>Cấu hình AI Tutor</h1>
       </section>
 
       {notice && (
@@ -197,7 +199,33 @@ export function AdminAiTutorConfigPage() {
             </div>
           </section>
 
-          {/* Monitoring & Safety Metrics */}
+          <nav className="admin-tabs" aria-label="Phân mục AI Tutor">
+            <button
+              type="button"
+              className={`admin-tab ${activeTab === "config" ? "is-active" : ""}`}
+              onClick={() => setActiveTab("config")}
+            >
+              Cấu hình &amp; Khẩn cấp
+            </button>
+            <button
+              type="button"
+              className={`admin-tab ${activeTab === "monitoring" ? "is-active" : ""}`}
+              onClick={() => setActiveTab("monitoring")}
+            >
+              Giám sát &amp; Token AI
+            </button>
+            <button
+              type="button"
+              className={`admin-tab ${activeTab === "history" ? "is-active" : ""}`}
+              onClick={() => setActiveTab("history")}
+            >
+              Lịch sử phiên bản ({historyQuery.data?.length ?? 0})
+            </button>
+          </nav>
+
+          {/* Monitoring & Safety Metrics + Token Usage */}
+          {activeTab === "monitoring" && (
+            <>
           <section className="admin-panel" aria-label="Giám sát chất lượng và an toàn AI Tutor">
             <h2>Giám sát chất lượng &amp; an toàn AI Tutor</h2>
             {metricsQuery.isLoading ? (
@@ -234,6 +262,10 @@ export function AdminAiTutorConfigPage() {
                       {metricsQuery.data.safetyBlockedCount + metricsQuery.data.outOfScopeCount}
                     </strong>
                     <span>An toàn chặn / Ngoài phạm vi</span>
+                  </div>
+                  <div className="admin-kpi">
+                    <strong>{metricsQuery.data.unavailableCount}</strong>
+                    <span>Lượt AI lỗi / Không khả dụng</span>
                   </div>
                   <div className="admin-kpi">
                     <strong>{metricsQuery.data.avgLatencyMs} ms</strong>
@@ -275,6 +307,127 @@ export function AdminAiTutorConfigPage() {
             ) : null}
           </section>
 
+          {/* Read-only Token Usage Analytics per User */}
+          <section className="admin-panel" aria-label="Thống kê tiêu thụ Token AI theo người dùng">
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+                marginBottom: "12px",
+              }}
+            >
+              <h2 style={{ margin: 0, border: "none", paddingBottom: 0 }}>
+                Tiêu thụ Token AI (Input / Output)
+              </h2>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                <button
+                  type="button"
+                  className={tokenSort === "desc" ? "admin-btn-primary" : "admin-btn-secondary"}
+                  onClick={() => setTokenSort("desc")}
+                >
+                  Dùng nhiều nhất
+                </button>
+                <button
+                  type="button"
+                  className={tokenSort === "asc" ? "admin-btn-primary" : "admin-btn-secondary"}
+                  onClick={() => setTokenSort("asc")}
+                >
+                  Dùng ít nhất
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn-secondary"
+                  onClick={() => setRevealUserNames((v) => !v)}
+                >
+                  {revealUserNames ? "Ẩn tên (BR-18)" : "Hiện tên tài khoản"}
+                </button>
+              </div>
+            </div>
+
+            {tokenUsageQuery.isLoading ? (
+              <p className="admin-muted">Đang tải thống kê token…</p>
+            ) : tokenUsageQuery.isError ? (
+              <p className="admin-notice admin-notice--error" role="alert">
+                Chưa tải được thống kê token ({errorMessage(tokenUsageQuery.error)}).
+              </p>
+            ) : tokenUsageQuery.data ? (
+              <>
+                <div className="admin-kpi-grid">
+                  <div className="admin-kpi">
+                    <strong>{tokenUsageQuery.data.totalPromptTokens.toLocaleString("vi-VN")}</strong>
+                    <span>Tổng Input Tokens</span>
+                  </div>
+                  <div className="admin-kpi">
+                    <strong>{tokenUsageQuery.data.totalCandidateTokens.toLocaleString("vi-VN")}</strong>
+                    <span>Tổng Output Tokens</span>
+                  </div>
+                  <div className="admin-kpi">
+                    <strong>{tokenUsageQuery.data.totalTokens.toLocaleString("vi-VN")}</strong>
+                    <span>Tổng Tokens đã dùng</span>
+                  </div>
+                  <div className="admin-kpi">
+                    <strong>{tokenUsageQuery.data.activeAiUsers}</strong>
+                    <span>Người dùng có phiên AI</span>
+                  </div>
+                </div>
+
+                {tokenUsageQuery.data.users.length > 0 ? (
+                  <div className="admin-table-wrap" style={{ marginTop: "14px" }}>
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Người dùng</th>
+                          <th>Phiên AI</th>
+                          <th>Lượt phản hồi</th>
+                          <th>Input Tokens</th>
+                          <th>Output Tokens</th>
+                          <th>Tổng Tokens</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tokenUsageQuery.data.users.map((item, idx) => (
+                          <tr key={item.userId}>
+                            <td>{idx + 1}</td>
+                            <td>
+                              <strong>
+                                {revealUserNames
+                                  ? item.fullName || item.username || item.maskedLabel
+                                  : item.maskedLabel}
+                              </strong>
+                              {revealUserNames && item.username ? (
+                                <span className="admin-muted" style={{ marginLeft: "6px" }}>
+                                  (@{item.username})
+                                </span>
+                              ) : null}
+                            </td>
+                            <td>{item.sessionCount}</td>
+                            <td>{item.interactionCount}</td>
+                            <td>{item.promptTokens.toLocaleString("vi-VN")}</td>
+                            <td>{item.candidateTokens.toLocaleString("vi-VN")}</td>
+                            <td>
+                              <strong>{item.totalTokens.toLocaleString("vi-VN")}</strong>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="admin-muted" style={{ marginTop: "10px" }}>
+                    Chưa có dữ liệu tiêu thụ token nào được ghi nhận.
+                  </p>
+                )}
+              </>
+            ) : null}
+          </section>
+            </>
+          )}
+
+          {activeTab === "config" && (
           <div className="admin-workspace-grid">
             <div className="admin-workspace-col">
               {/* Configuration Form */}
@@ -540,8 +693,10 @@ export function AdminAiTutorConfigPage() {
               </section>
             </div>
           </div>
+          )}
 
           {/* Version History */}
+          {activeTab === "history" && (
           <section className="admin-panel" aria-label="Lịch sử phiên bản cấu hình">
             <h2>Lịch sử phiên bản cấu hình ({historyQuery.data?.length ?? 0})</h2>
             <div className="admin-table-wrap">
@@ -590,6 +745,7 @@ export function AdminAiTutorConfigPage() {
               </table>
             </div>
           </section>
+          )}
         </>
       )}
     </AdminLayout>

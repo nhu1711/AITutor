@@ -4,6 +4,8 @@ import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorConfigCurrent
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorConfigVersionItem;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorMetricsResponse;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorSkillMetricItem;
+import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorTokenUsageResponse;
+import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorUserTokenUsageItem;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.EmergencyDisableRequest;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.GradeOption;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.MandatoryGuardrail;
@@ -186,6 +188,42 @@ public class AdminAiTutorConfigService {
         longVal(summary.get("unavailable_count")),
         intVal(summary.get("avg_latency_ms")),
         topSkills);
+  }
+
+  @Transactional(readOnly = true)
+  public AiTutorTokenUsageResponse getTokenUsage(
+      HttpSession session, String sort, Integer limit) {
+    requireAdmin(session);
+    boolean ascending = "asc".equalsIgnoreCase(sort);
+    int safeLimit = limit == null ? 50 : Math.max(1, Math.min(200, limit));
+    var totals = repo.findTokenTotals();
+    var users =
+        repo.findUserTokenUsage(ascending, safeLimit).stream()
+            .map(
+                row -> {
+                  long uid = longVal(row.get("user_id"));
+                  String fullName = row.get("full_name") == null ? "" : String.valueOf(row.get("full_name"));
+                  String username = row.get("username") == null ? "" : String.valueOf(row.get("username"));
+                  String role = row.get("role") == null ? "STUDENT" : String.valueOf(row.get("role"));
+                  return new AiTutorUserTokenUsageItem(
+                      uid,
+                      "Học sinh #" + uid,
+                      fullName,
+                      username,
+                      role,
+                      longVal(row.get("session_count")),
+                      longVal(row.get("interaction_count")),
+                      longVal(row.get("prompt_tokens")),
+                      longVal(row.get("candidate_tokens")),
+                      longVal(row.get("total_tokens")));
+                })
+            .toList();
+    return new AiTutorTokenUsageResponse(
+        longVal(totals.get("total_prompt_tokens")),
+        longVal(totals.get("total_candidate_tokens")),
+        longVal(totals.get("total_tokens")),
+        longVal(totals.get("active_ai_users")),
+        users);
   }
 
   @Transactional

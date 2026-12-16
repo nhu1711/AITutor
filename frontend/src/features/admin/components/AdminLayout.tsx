@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   BookOpen,
@@ -9,11 +10,12 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  ScrollText,
   ShieldCheck,
   Users,
   X,
 } from "lucide-react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { adminAuthApi } from "../api/adminAuthApi";
 import "../pages/admin.css";
 
@@ -29,30 +31,46 @@ export function useAdminSession() {
   return useContext(AdminSessionContext);
 }
 
+export function AdminLayoutRoute() {
+  return (
+    <AdminLayout>
+      <Outlet />
+    </AdminLayout>
+  );
+}
+
 export function AdminLayout({ children }: PropsWithChildren) {
+  const parentSession = useContext(AdminSessionContext);
   const navigate = useNavigate();
-  const [session, setSession] = useState<AdminSession | null>(null);
+  const queryClient = useQueryClient();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const sessionQuery = useQuery({
+    queryKey: ["admin", "auth", "me"],
+    queryFn: () => adminAuthApi.me(),
+    enabled: !parentSession,
+    staleTime: 60_000,
+    retry: false,
+  });
+
   useEffect(() => {
-    let active = true;
-    adminAuthApi
-      .me()
-      .then((me) => {
-        if (active) setSession(me);
-      })
-      .catch(() => {
-        if (active) navigate("/admin/login", { replace: true });
-      });
-    return () => {
-      active = false;
-    };
-  }, [navigate]);
+    if (!parentSession && sessionQuery.isError) {
+      navigate("/admin/login", { replace: true });
+    }
+  }, [parentSession, sessionQuery.isError, navigate]);
+
+  // If already rendered inside persistent AdminLayoutRoute, render page content directly without remounting sidebar.
+  if (parentSession) {
+    return <>{children}</>;
+  }
 
   async function logout() {
     await adminAuthApi.logout();
+    queryClient.removeQueries({ queryKey: ["admin", "auth", "me"] });
     navigate("/admin/login", { replace: true });
   }
+
+  const session = sessionQuery.data ?? null;
 
   if (!session) {
     return (
@@ -105,8 +123,8 @@ export function AdminLayout({ children }: PropsWithChildren) {
                 alt="Catemy Quản trị"
               />
               <span className="admin-mfa-badge">
-                <ShieldCheck aria-hidden="true" size={14} />
-                Quản trị · MFA
+                <ShieldCheck aria-hidden="true" size={13} />
+                ADMIN · MFA
               </span>
             </div>
             <button
@@ -127,7 +145,7 @@ export function AdminLayout({ children }: PropsWithChildren) {
               className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
               onClick={() => setSidebarOpen(false)}
             >
-              <LayoutDashboard aria-hidden="true" size={18} />
+              <LayoutDashboard aria-hidden="true" size={17} />
               <span>Tổng quan</span>
             </NavLink>
             <NavLink
@@ -135,41 +153,49 @@ export function AdminLayout({ children }: PropsWithChildren) {
               className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
               onClick={() => setSidebarOpen(false)}
             >
-              <Users aria-hidden="true" size={18} />
-              <span>Tài khoản & Phân quyền</span>
+              <Users aria-hidden="true" size={17} />
+              <span>Tài khoản</span>
+            </NavLink>
+            <NavLink
+              to="/admin/audit-logs"
+              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <ScrollText aria-hidden="true" size={17} />
+              <span>Nhật ký</span>
             </NavLink>
 
-            <p className="admin-nav-group-label">Nội dung & Chẩn đoán</p>
+            <p className="admin-nav-group-label">Nội dung &amp; Vận hành</p>
             <NavLink
               to="/admin/curriculum"
               className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
               onClick={() => setSidebarOpen(false)}
             >
-              <BookOpen aria-hidden="true" size={18} />
-              <span>Chương trình học</span>
+              <BookOpen aria-hidden="true" size={17} />
+              <span>Chương trình</span>
             </NavLink>
             <NavLink
               to="/admin/materials"
               className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
               onClick={() => setSidebarOpen(false)}
             >
-              <FileText aria-hidden="true" size={18} />
-              <span>Quản lý học liệu</span>
+              <FileText aria-hidden="true" size={17} />
+              <span>Học liệu</span>
             </NavLink>
             <NavLink
               to="/admin/exercises"
               className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
               onClick={() => setSidebarOpen(false)}
             >
-              <Layers aria-hidden="true" size={18} />
-              <span>Ngân hàng bài tập</span>
+              <Layers aria-hidden="true" size={17} />
+              <span>Bài tập</span>
             </NavLink>
             <NavLink
               to="/admin/errors"
               className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
               onClick={() => setSidebarOpen(false)}
             >
-              <AlertTriangle aria-hidden="true" size={18} />
+              <AlertTriangle aria-hidden="true" size={17} />
               <span>Danh mục lỗi</span>
             </NavLink>
             <NavLink
@@ -177,7 +203,7 @@ export function AdminLayout({ children }: PropsWithChildren) {
               className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
               onClick={() => setSidebarOpen(false)}
             >
-              <ClipboardCheck aria-hidden="true" size={18} />
+              <ClipboardCheck aria-hidden="true" size={17} />
               <span>Bộ đề đánh giá</span>
             </NavLink>
             <NavLink
@@ -185,8 +211,8 @@ export function AdminLayout({ children }: PropsWithChildren) {
               className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
               onClick={() => setSidebarOpen(false)}
             >
-              <Bot aria-hidden="true" size={18} />
-              <span>Cấu hình AI Tutor</span>
+              <Bot aria-hidden="true" size={17} />
+              <span>AI Tutor</span>
             </NavLink>
           </nav>
 

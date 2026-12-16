@@ -445,3 +445,48 @@ export const adminAiTutorMetricsSchema = z.object({
   avgLatencyMs: z.number().int().nonnegative(),
   topSkills: z.array(adminAiTutorSkillMetricSchema),
 });
+
+export const adminAiTutorUserTokenUsageItemSchema = z.object({
+  userId: z.number().int().positive(),
+  maskedLabel: z.string(),
+  fullName: z.string(),
+  username: z.string(),
+  role: z.string(),
+  sessionCount: z.number().int().nonnegative(),
+  interactionCount: z.number().int().nonnegative(),
+  promptTokens: z.number().int().nonnegative(),
+  candidateTokens: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+});
+
+export const adminAiTutorTokenUsageSchema = z.object({
+  totalPromptTokens: z.number().int().nonnegative(),
+  totalCandidateTokens: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+  activeAiUsers: z.number().int().nonnegative(),
+  users: z.array(adminAiTutorUserTokenUsageItemSchema),
+});
+
+export const adminAuditLogItemSchema = z.object({
+  id: z.number().int().positive(),
+  actorUserId: z.number().int().nullable(),
+  actorFullName: z.string().nullable(),
+  actorEmail: z.string().nullable(),
+  action: z.string(),
+  metadataJson: z.string(),
+  createdAt: z.string(),
+});
+
+export const adminDashboardSummarySchema = z.object({
+  totalUsers: z.number().int().nonnegative(),
+  activeStudents: z.number().int().nonnegative(),
+  pendingTeachers: z.number().int().nonnegative(),
+  publishedLessons: z.number().int().nonnegative(),
+  approvedMaterials: z.number().int().nonnegative(),
+  publishedAssessmentSets: z.number().int().nonnegative(),
+  aiTutorEnabled: z.boolean(),
+  aiTutorEmergencyDisabled: z.boolean(),
+  totalAiSessions: z.number().int().nonnegative(),
+  totalAiTokens: z.number().int().nonnegative(),
+  recentAuditLogs: z.array(adminAuditLogItemSchema),
+});

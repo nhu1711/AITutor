@@ -124,7 +124,7 @@ describe("AdminAiTutorConfigPage (UC-28)", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText("Cấu hình & Chính sách AI Tutor")).toBeInTheDocument();
+    expect(await screen.findByText("Cấu hình AI Tutor")).toBeInTheDocument();
     expect(screen.getByText("Chỉ hỗ trợ Luyện tập (BR-06)")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Bật AI Tutor cho yêu cầu Luyện tập mới"));

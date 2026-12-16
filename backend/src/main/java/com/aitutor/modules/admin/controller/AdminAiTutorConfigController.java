@@ -3,6 +3,7 @@ package com.aitutor.modules.admin.controller;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorConfigCurrentResponse;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorConfigVersionItem;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorMetricsResponse;
+import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.AiTutorTokenUsageResponse;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.EmergencyDisableRequest;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.RestoreDefaultsRequest;
 import com.aitutor.modules.admin.dto.AdminAiTutorConfigDtos.UpdateAiTutorConfigRequest;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -42,6 +44,14 @@ public class AdminAiTutorConfigController {
   @GetMapping("/metrics")
   public AiTutorMetricsResponse metrics(HttpSession session) {
     return service.getMetrics(session);
+  }
+
+  @GetMapping("/token-usage")
+  public AiTutorTokenUsageResponse tokenUsage(
+      @RequestParam(defaultValue = "desc") String sort,
+      @RequestParam(defaultValue = "50") Integer limit,
+      HttpSession session) {
+    return service.getTokenUsage(session, sort, limit);
   }
 
   @GetMapping("/versions/{versionNumber}")
