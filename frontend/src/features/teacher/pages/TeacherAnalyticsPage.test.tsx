@@ -34,6 +34,7 @@ describe("TeacherAnalyticsPage", () => {
       studentId: 42, username: "an", fullName: "Bé An", masteredSkills: 1,
       developingSkills: 0, assessedSkills: 1, assignedWork: 1, completedWork: 1,
       assessmentAccuracyPercent: null,
+      practiceAttempts: 0, practiceCorrect: 0, practiceAccuracyPercent: null, practiceHintUses: 0, practiceAiSupportUses: 0,
     }] });
     vi.mocked(teacherApi.content).mockResolvedValue([{ id: 1, kind: "EXERCISE", code: "EX-N01-01",
       title: "Cùng đếm quả táo", gradeId: 1, skillCode: "NUM-01", skillName: "Đếm đối tượng" }]);
@@ -162,6 +163,7 @@ describe("TeacherAnalyticsPage", () => {
         studentId: 42, username: "be_an", fullName: "Bé An",
         masteredSkills: 1, developingSkills: 1, assessedSkills: 2,
         assignedWork: 3, completedWork: 2, assessmentAccuracyPercent: 85,
+        practiceAttempts: 0, practiceCorrect: 0, practiceAccuracyPercent: null, practiceHintUses: 0, practiceAiSupportUses: 0,
       }],
     });
     vi.mocked(teacherApi.content).mockResolvedValue([]);
@@ -175,6 +177,7 @@ describe("TeacherAnalyticsPage", () => {
         completedAssessments: 1, latestAssessmentCorrect: 7, latestAssessmentTotal: 11,
         latestAssessedAt: "2026-12-03T10:00:00Z", evidenceStatus: "ASSESSMENT_RECORDED",
         suggestedAction: "REVIEW", explanation: "Assessment đã hoàn tất nhưng Mastery chưa đạt mức MASTERED.",
+        practiceAiSupportUses: 0,
       }],
     });
     vi.mocked(teacherApi.skillHistory).mockResolvedValue({
@@ -183,7 +186,7 @@ describe("TeacherAnalyticsPage", () => {
       practice: [{
         attemptId: 901, exerciseCode: "NUM02-P-01", exerciseVersion: 2, context: "PRACTICE",
         attemptNumber: 1, correct: true, hintCount: 1,
-        startedAt: "2026-12-03T09:59:00Z", submittedAt: "2026-12-03T10:00:00Z", elapsedMs: 60_000,
+        startedAt: "2026-12-03T09:59:00Z", submittedAt: "2026-12-03T10:00:00Z", elapsedMs: 60_000, aiSupportCount: 0,
       }],
       assessments: [{
         sessionId: 801, attemptNumber: 1, correctCount: 7, totalCount: 11,
@@ -191,7 +194,7 @@ describe("TeacherAnalyticsPage", () => {
         attempts: [{
           attemptId: 902, exerciseCode: "NUM02-A-01", exerciseVersion: 3, context: "ASSESSMENT",
           attemptNumber: 1, correct: false, hintCount: 0,
-          startedAt: "2026-12-03T09:00:00Z", submittedAt: "2026-12-03T09:01:00Z", elapsedMs: 60_000,
+          startedAt: "2026-12-03T09:00:00Z", submittedAt: "2026-12-03T09:01:00Z", elapsedMs: 60_000, aiSupportCount: 0,
         }],
       }],
       evidencedErrors: [],

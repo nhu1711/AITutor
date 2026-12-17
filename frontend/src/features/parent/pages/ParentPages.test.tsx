@@ -53,14 +53,14 @@ describe("Parent pages", () => {
       studentId: 11, fullName: "Student fixture", gradeName: "Lớp 1", from: "2026-01-01", to: "2026-01-31",
       skills: [{ skillCode: "NUM-01", skillName: "Counting", masteryLevel: "DEVELOPING", masteryScore: 0.5,
         practiceAttempts: 1, practiceCorrect: 0, hintUses: 0, completedAssessments: 0,
-        latestAssessmentCorrect: null, latestAssessmentTotal: null, latestAssessmentAt: null }],
+        latestAssessmentCorrect: null, latestAssessmentTotal: null, latestAssessmentAt: null, aiSupportUses: 0 }],
       activities: [], assignments: [],
     });
     vi.mocked(parentApi.report).mockResolvedValue({
       studentId: 11, from: "2026-01-01", to: "2026-01-31", practiceAttempts: 1, practiceCorrect: 0,
       practiceAccuracyPercent: 0, hintUses: 0, completedAssessments: 0, assessmentCorrect: 0,
       assessmentQuestions: 0, assessmentAccuracyPercent: null, assignedWork: 0, completedWork: 0,
-      studyTimeMs: 540000, skills: [],
+      studyTimeMs: 540000, skills: [], aiSupportUses: 0,
     });
     vi.mocked(parentApi.assignments).mockResolvedValue([]);
     renderPage(<ParentDashboardPage />);
@@ -81,7 +81,7 @@ describe("Parent pages", () => {
     vi.mocked(parentApi.report).mockResolvedValue({ studentId: 11, from: "2026-12-01", to: "2026-12-12",
       practiceAttempts: 0, practiceCorrect: 0, practiceAccuracyPercent: null, hintUses: 0,
       completedAssessments: 0, assessmentCorrect: 0, assessmentQuestions: 0,
-      assessmentAccuracyPercent: null, assignedWork: 0, completedWork: 0, studyTimeMs: 0, skills: [] });
+      assessmentAccuracyPercent: null, assignedWork: 0, completedWork: 0, studyTimeMs: 0, skills: [], aiSupportUses: 0 });
     vi.mocked(parentApi.assignments).mockResolvedValue([]);
     renderPage(<ParentDashboardPage />);
     expect(await screen.findByText(/Luyện tập đúng/)).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe("Parent pages", () => {
     vi.mocked(parentApi.report).mockResolvedValue({ studentId: 11, from: "2026-12-01", to: "2026-12-12",
       practiceAttempts: 0, practiceCorrect: 0, practiceAccuracyPercent: null, hintUses: 0,
       completedAssessments: 0, assessmentCorrect: 0, assessmentQuestions: 0,
-      assessmentAccuracyPercent: null, assignedWork: 0, completedWork: 0, studyTimeMs: 0, skills: [] });
+      assessmentAccuracyPercent: null, assignedWork: 0, completedWork: 0, studyTimeMs: 0, skills: [], aiSupportUses: 0 });
     vi.mocked(parentApi.assignments).mockResolvedValue([
       { assignmentId: 9, title: "Bài tập A", kind: "PRACTICE", status: "COMPLETED",
         assignedAt: "2026-12-12T00:00:00Z", availableFrom: null, dueAt: null, contentCount: 1 },

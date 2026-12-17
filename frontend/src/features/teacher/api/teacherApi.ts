@@ -1,17 +1,20 @@
 import { api } from "../../../api/client";
 import { z } from "zod";
 import type {
+  BatchReviewTeacherRecommendationRequest,
   CreateTeacherAssessmentRequest,
   CreateTeacherAssignmentRequest,
   CreateTeacherClassRequest,
   EnrollTeacherStudentRequest,
   ReviewTeacherRecommendationRequest,
+  TeacherLearningPeriod,
   TeacherProgressFilters,
   UpdateTeacherPracticeAssignmentRequest,
   UpdateTeacherClassRequest,
 } from "../../../types/teacher";
 import {
   assignmentStudentStatusSchema,
+  batchReviewTeacherRecommendationSchema,
   createTeacherAssessmentSchema,
   createTeacherAssignmentSchema,
   updateTeacherPracticeAssignmentSchema,
@@ -19,6 +22,7 @@ import {
   enrollTeacherStudentSchema,
   reviewTeacherRecommendationSchema,
   teacherAssignmentSchema,
+  teacherBatchRecommendationReviewResultSchema,
   teacherClassProgressSchema,
   teacherClassSchema,
   teacherContentSchema,
@@ -36,7 +40,13 @@ import {
   updateTeacherClassSchema,
 } from "../../../schemas/teacher";
 const root = "/teacher";
-async function parsed<T>(path: string, schema: z.ZodType<T>, options?: Parameters<typeof api>[1]): Promise<T> {
+const periodQuery = (period: TeacherLearningPeriod = {}) => {
+  const params = new URLSearchParams();
+  if (period.from) params.set("from", period.from);
+  if (period.to) params.set("to", period.to);
+  return params.size ? `?${params.toString()}` : "";
+};
+async function parsed<T>(path: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, options?: Parameters<typeof api>[1]): Promise<T> {
   return schema.parse(await api<unknown>(path, options));
 }
 
@@ -89,6 +99,14 @@ export const teacherApi = {
   reviewRecommendation: async (id: number, body: ReviewTeacherRecommendationRequest, confirmedSimilar = false) =>
     parsed(`${root}/recommendations/${id}/review?confirmedSimilar=${confirmedSimilar}`,
       teacherRecommendationReviewResultSchema, { method: "POST", body: reviewTeacherRecommendationSchema.parse(body) }),
-  studentLearning: (studentId: number) => parsed(`${root}/students/${studentId}/learning`, teacherLearningSnapshotSchema),
-  skillHistory: (studentId: number, code: string) => parsed(`${root}/students/${studentId}/skills/${encodeURIComponent(code)}/history`, teacherSkillHistorySchema),
+  reviewRecommendationGroup: async (classroomId: number, body: BatchReviewTeacherRecommendationRequest,
+      confirmedSimilar = false) =>
+    parsed(`${root}/classes/${classroomId}/recommendations/review-batch?confirmedSimilar=${confirmedSimilar}`,
+      teacherBatchRecommendationReviewResultSchema,
+      { method: "POST", body: batchReviewTeacherRecommendationSchema.parse(body) }),
+  studentLearning: (studentId: number, period?: TeacherLearningPeriod) =>
+    parsed(`${root}/students/${studentId}/learning${periodQuery(period)}`, teacherLearningSnapshotSchema),
+  skillHistory: (studentId: number, code: string, period?: TeacherLearningPeriod) =>
+    parsed(`${root}/students/${studentId}/skills/${encodeURIComponent(code)}/history${periodQuery(period)}`,
+      teacherSkillHistorySchema),
 };

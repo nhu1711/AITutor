@@ -87,6 +87,11 @@ export const teacherStudentProgressSchema = z.object({
   assignedWork: z.number().int().nonnegative(),
   completedWork: z.number().int().nonnegative(),
   assessmentAccuracyPercent: z.number().nullable(),
+  practiceAttempts: z.number().int().nonnegative().default(0),
+  practiceCorrect: z.number().int().nonnegative().default(0),
+  practiceAccuracyPercent: z.number().nullable().default(null),
+  practiceHintUses: z.number().int().nonnegative().default(0),
+  practiceAiSupportUses: z.number().int().nonnegative().default(0),
 });
 export const teacherClassProgressSchema = z.object({
   classroomId: positiveId,
@@ -173,7 +178,10 @@ export const teacherLearningSnapshotSchema = z.object({
     evidenceStatus: z.string(),
     suggestedAction: z.string(),
     explanation: z.string(),
+    practiceAiSupportUses: z.number().int().nonnegative().default(0),
   })),
+  from: nullableText.optional(),
+  to: nullableText.optional(),
 });
 const teacherAttemptHistorySchema = z.object({
   attemptId: positiveId,
@@ -186,6 +194,7 @@ const teacherAttemptHistorySchema = z.object({
   startedAt: nullableText,
   submittedAt: nullableText,
   elapsedMs: z.number().int().nonnegative().nullable(),
+  aiSupportCount: z.number().int().nonnegative().default(0),
 });
 
 export const teacherSkillHistorySchema = z.object({
@@ -208,9 +217,16 @@ export const teacherSkillHistorySchema = z.object({
     count: z.number().int().nonnegative(),
     lastObservedAt: nullableText,
   })),
+  from: nullableText.optional(),
+  to: nullableText.optional(),
 });
 export const teacherRecommendationReviewResultSchema = z.object({
   recommendationId: positiveId,
+  status: z.string(),
+  assignmentId: positiveId.nullable(),
+});
+export const teacherBatchRecommendationReviewResultSchema = z.object({
+  recommendationIds: z.array(positiveId),
   status: z.string(),
   assignmentId: positiveId.nullable(),
 });
@@ -257,4 +273,9 @@ export const reviewTeacherRecommendationSchema = z.object({
   decision: z.enum(["ACCEPTED", "MODIFIED", "REJECTED"]),
   exerciseId: positiveId.optional(),
   title: z.string().max(150).optional(),
+  availableFrom: z.string().optional(),
+  dueAt: z.string().optional(),
+});
+export const batchReviewTeacherRecommendationSchema = reviewTeacherRecommendationSchema.extend({
+  recommendationIds: z.array(positiveId).min(1).max(60),
 });

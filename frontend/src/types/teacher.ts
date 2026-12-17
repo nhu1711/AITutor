@@ -23,6 +23,8 @@ import type {
   updateTeacherPracticeAssignmentSchema,
   updateTeacherClassSchema,
   reviewTeacherRecommendationSchema,
+  batchReviewTeacherRecommendationSchema,
+  teacherBatchRecommendationReviewResultSchema,
 } from "../schemas/teacher";
 
 export type TeacherGrade = Infer<typeof teacherGradeSchema>;
@@ -48,6 +50,9 @@ export type TeacherRecommendation = Infer<typeof teacherRecommendationSchema>;
 export type TeacherLearningSnapshot = Infer<typeof teacherLearningSnapshotSchema>;
 export type TeacherSkillHistory = Infer<typeof teacherSkillHistorySchema>;
 export type TeacherRecommendationReviewResult = Infer<typeof teacherRecommendationReviewResultSchema>;
+export type TeacherBatchRecommendationReviewResult = Infer<typeof teacherBatchRecommendationReviewResultSchema>;
+/** Optional reporting period; `to` is exclusive. Mastery is always the current level. */
+export type TeacherLearningPeriod = { from?: string; to?: string };
 
 export type CreateTeacherClassRequest = Infer<typeof createTeacherClassSchema>;
 export type UpdateTeacherClassRequest = Infer<typeof updateTeacherClassSchema>;
@@ -56,3 +61,4 @@ export type CreateTeacherAssignmentRequest = Infer<typeof createTeacherAssignmen
 export type UpdateTeacherPracticeAssignmentRequest = Infer<typeof updateTeacherPracticeAssignmentSchema>;
 export type CreateTeacherAssessmentRequest = Infer<typeof createTeacherAssessmentSchema>;
 export type ReviewTeacherRecommendationRequest = Infer<typeof reviewTeacherRecommendationSchema>;
+export type BatchReviewTeacherRecommendationRequest = Infer<typeof batchReviewTeacherRecommendationSchema>;

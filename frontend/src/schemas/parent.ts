@@ -26,6 +26,7 @@ export const parentSkillProgressSchema = z.object({
   latestAssessmentCorrect: nullableCount,
   latestAssessmentTotal: nullableCount,
   latestAssessmentAt: nullableText,
+  aiSupportUses: z.number().int().nonnegative().default(0),
 });
 export const parentActivitySchema = z.object({
   kind: z.enum(["PRACTICE", "ASSESSMENT"]),
@@ -38,6 +39,7 @@ export const parentActivitySchema = z.object({
   hintCount: z.number().int().nonnegative(),
   occurredAt: z.string(),
   elapsedMs: z.number().int().nonnegative().nullable(),
+  aiSupportCount: z.number().int().nonnegative().default(0),
 });
 export const parentAssignmentSchema = z.object({
   assignmentId: positiveId,
@@ -90,6 +92,27 @@ export const parentReportSchema = z.object({
   completedWork: z.number().int().nonnegative(),
   studyTimeMs: z.number().int().nonnegative(),
   skills: z.array(parentSkillProgressSchema),
+  aiSupportUses: z.number().int().nonnegative().default(0),
+});
+export const parentMasteryPointSchema = z.object({
+  sessionId: positiveId,
+  completedAt: z.string(),
+  masteryLevel: z.string(),
+  correctCount: z.number().int().nonnegative(),
+  questionCount: z.number().int().nonnegative(),
+  normalizedScore: z.number(),
+});
+export const parentSkillHistorySchema = z.object({
+  studentId: positiveId,
+  skillCode: z.string(),
+  skillName: z.string(),
+  currentMasteryLevel: z.string(),
+  currentMasteryScore: z.number(),
+  from: z.string(),
+  to: z.string(),
+  practice: z.array(parentActivitySchema),
+  assessments: z.array(parentActivitySchema),
+  masteryHistory: z.array(parentMasteryPointSchema),
 });
 
 export const redeemParentLinkSchema = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });

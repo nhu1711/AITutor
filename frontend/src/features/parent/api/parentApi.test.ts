@@ -52,3 +52,21 @@ it("sends the browser time zone with Parent date-range reports", async () => {
     Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
   );
 });
+
+it("loads one child's skill history with recorded mastery points", async () => {
+  const history = {
+    studentId: 7, skillCode: "NUM-01", skillName: "Đếm", currentMasteryLevel: "DEVELOPING",
+    currentMasteryScore: 0.5, from: "2026-12-01", to: "2026-12-13",
+    practice: [], assessments: [],
+    masteryHistory: [{ sessionId: 3, completedAt: "2026-12-05T10:00:00Z", masteryLevel: "DEVELOPING",
+      correctCount: 3, questionCount: 5, normalizedScore: 0.6 }],
+  };
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(history), { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(parentApi.skillHistory(7, "NUM-01", "2026-12-01", "2026-12-13")).resolves.toEqual(history);
+  const requestedUrl = new URL(String(fetchMock.mock.calls[0]?.[0]), "http://localhost");
+  expect(requestedUrl.pathname).toBe("/api/v1/parent/children/7/skills/NUM-01/history");
+  expect(requestedUrl.searchParams.get("from")).toBe("2026-12-01");
+  expect(requestedUrl.searchParams.has("timeZone")).toBe(true);
+});
