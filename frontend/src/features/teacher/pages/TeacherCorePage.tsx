@@ -209,6 +209,12 @@ export function TeacherCorePage() {
   const allCurriculum = useMemo(() => data.curriculum.data ?? [], [data.curriculum.data]);
   const allStudents = useMemo(() => data.students.data ?? [], [data.students.data]);
   const allAssignments = useMemo(() => data.assignments.data ?? [], [data.assignments.data]);
+  // UC-12 recipients by group: groups are the UC-17 difficulty groups of this class (read-only).
+  const difficultyGroups = useQuery({
+    queryKey: ["teacher", "difficulty-groups", classId],
+    queryFn: () => teacherApi.difficultyGroups(classId ?? 0),
+    enabled: !pendingApproval && classId !== null,
+  });
 
   useEffect(() => {
     if (classId === null && data.classes.data?.length) {
@@ -461,6 +467,15 @@ export function TeacherCorePage() {
     } else {
       setContentIds((current) => [...new Set([...current, ...groupIds])]);
     }
+  }
+
+  function pickDifficultyGroup(key: string) {
+    const group = difficultyGroups.data?.find(
+      (item) => `${item.lessonId}:${item.errorCode}` === key,
+    );
+    if (!group) return;
+    const enrolled = new Set(allStudents.map((student) => student.id));
+    setStudentIds(group.students.map((student) => student.studentId).filter((id) => enrolled.has(id)));
   }
 
   function toggleAllStudents() {
@@ -1394,6 +1409,28 @@ export function TeacherCorePage() {
                                   : "Chọn cả lớp"}
                               </button>
                             </div>
+                            {difficultyGroups.data && difficultyGroups.data.length > 0 && (
+                              <label className="teacher-picker-group-select">
+                                <small className="teacher-muted">
+                                  Hoặc chọn theo nhóm khó khăn được phát hiện từ bài làm:
+                                </small>
+                                <select
+                                  value=""
+                                  onChange={(event) => pickDifficultyGroup(event.target.value)}
+                                >
+                                  <option value="">Chọn nhóm khó khăn…</option>
+                                  {difficultyGroups.data.map((group) => (
+                                    <option
+                                      key={`${group.lessonId}:${group.errorCode}`}
+                                      value={`${group.lessonId}:${group.errorCode}`}
+                                    >
+                                      {group.lessonTitle} · {group.errorName} ({group.students.length} học sinh
+                                      {group.patternStatus === "STABLE_PATTERN" ? ", lặp lại ổn định" : ", khó khăn tiềm ẩn"})
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            )}
                             <div className="teacher-student-grid">
                               {allStudents.map((student) => {
                                 const checked = studentIds.includes(student.id);
