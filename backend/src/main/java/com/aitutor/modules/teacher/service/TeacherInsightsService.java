@@ -3,6 +3,8 @@ package com.aitutor.modules.teacher.service;
 import com.aitutor.modules.auth.exception.AccountAccessDeniedException;
 import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
 import com.aitutor.modules.learning.repository.TeacherLearningRepository;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationReview;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationReviewResult;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
@@ -64,7 +66,10 @@ public class TeacherInsightsService {
         .stream().map(row -> new StudentProgress(
         longValue(row.get("student_id")), text(row.get("username")), text(row.get("full_name")),
         number(row.get("mastered")), number(row.get("developing")), number(row.get("assessed")),
-        number(row.get("assigned")), number(row.get("completed")), nullableNumber(row.get("accuracy"))))
+        number(row.get("assigned")), number(row.get("completed")), nullableNumber(row.get("accuracy")),
+        number(row.get("practice_attempts")), number(row.get("practice_correct")),
+        percent(number(row.get("practice_correct")), number(row.get("practice_attempts"))),
+        number(row.get("hint_uses")), number(row.get("ai_support_uses"))))
         .toList();
     return new ClassProgress(classroomId, students);
   }
@@ -203,11 +208,61 @@ public class TeacherInsightsService {
         : request.title().trim();
     var created = assignments.createAssignment(session, new CreateAssignment(classroomId, title,
         "Gợi ý được giáo viên duyệt: " + recommendation.get("id"), "PRACTICE",
-        List.of(chosen), List.of(longValue(recommendation.get("student_id"))), Instant.now(), null),
+        List.of(chosen), List.of(longValue(recommendation.get("student_id"))),
+        request.availableFrom() == null ? Instant.now() : request.availableFrom(), request.dueAt()),
         confirmedSimilar);
     String status = "MODIFIED".equals(decision) ? "MODIFIED" : "ACCEPTED";
     repo.review(recommendationId, status, created.id());
     return new RecommendationReviewResult(recommendationId, status, created.id());
+  }
+
+  @Transactional
+  public BatchRecommendationReviewResult reviewBatch(HttpSession session, long classroomId,
+      BatchRecommendationReview request, boolean confirmedSimilar) {
+    long teacherId = authorizedTeacher(session, classroomId);
+    var ids = request.recommendationIds().stream().distinct().sorted().toList();
+    if (ids.size() != request.recommendationIds().size())
+      throw new IllegalArgumentException("Danh sách đề xuất bị trùng.");
+    var rows = new ArrayList<Map<String, Object>>();
+    for (long id : ids) {
+      Map<String, Object> row = repo.recommendationForUpdate(teacherId, id);
+      if (row == null || longValue(row.get("classroom_id")) != classroomId)
+        throw new AccountAccessDeniedException("Recommendation is unavailable");
+      if (!"PENDING".equals(row.get("status")))
+        throw new IllegalArgumentException("Đề xuất này đã được xử lý.");
+      rows.add(row);
+    }
+    long skillId = longValue(rows.get(0).get("skill_id"));
+    if (rows.stream().anyMatch(row -> longValue(row.get("skill_id")) != skillId))
+      throw new IllegalArgumentException("Các đề xuất được duyệt chung phải cùng một kỹ năng.");
+    String decision = request.decision();
+    if ("REJECTED".equals(decision)) {
+      for (long id : ids) repo.review(id, "REJECTED", null);
+      return new BatchRecommendationReviewResult(ids, "REJECTED", null);
+    }
+    if (!"ACCEPTED".equals(decision) && !"MODIFIED".equals(decision))
+      throw new IllegalArgumentException("Trạng thái xử lý đề xuất không hợp lệ.");
+    Long chosen = "MODIFIED".equals(decision) ? request.exerciseId()
+        : (request.exerciseId() == null ? longValue(rows.get(0).get("exercise_id")) : request.exerciseId());
+    if (chosen == null || repo.exerciseChoices(skillId).stream()
+        .noneMatch(row -> longValue(row.get("id")) == chosen))
+      throw new IllegalArgumentException("Bài luyện tập phải là nội dung đã duyệt của đúng kỹ năng.");
+    var studentIds = rows.stream().map(row -> longValue(row.get("student_id"))).distinct().toList();
+    String title = request.title() == null || request.title().isBlank()
+        ? "Ôn tập " + repo.recommendations(teacherId, classroomId).stream()
+            .filter(row -> longValue(row.get("id")) == ids.get(0))
+            .map(row -> text(row.get("skill_name"))).findFirst().orElse("kỹ năng")
+        : request.title().trim();
+    String description = "Gợi ý được giáo viên duyệt: " + String.join(", ",
+        ids.stream().map(String::valueOf).toList());
+    var created = assignments.createAssignment(session, new CreateAssignment(classroomId, title,
+        description.length() > 1000 ? description.substring(0, 1000) : description, "PRACTICE",
+        List.of(chosen), studentIds,
+        request.availableFrom() == null ? Instant.now() : request.availableFrom(), request.dueAt()),
+        confirmedSimilar);
+    String status = "MODIFIED".equals(decision) ? "MODIFIED" : "ACCEPTED";
+    for (long id : ids) repo.review(id, status, created.id());
+    return new BatchRecommendationReviewResult(ids, status, created.id());
   }
 
   private List<Recommendation> recommendations(long teacherId, long classroomId) {
@@ -236,6 +291,9 @@ public class TeacherInsightsService {
     };
   }
 
+  private Integer percent(int correct, int total) {
+    return total == 0 ? null : Math.round(100f * correct / total);
+  }
   private int number(Object value) { return value == null ? 0 : ((Number) value).intValue(); }
   private long longValue(Object value) { return value == null ? 0L : ((Number) value).longValue(); }
   private Long nullableLong(Object value) { return value == null ? null : ((Number) value).longValue(); }

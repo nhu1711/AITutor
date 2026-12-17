@@ -12,7 +12,8 @@ public final class TeacherInsightDtos {
   public record StudentProgress(
       long studentId, String username, String fullName, int masteredSkills,
       int developingSkills, int assessedSkills, int assignedWork, int completedWork,
-      Integer assessmentAccuracyPercent) {}
+      Integer assessmentAccuracyPercent, int practiceAttempts, int practiceCorrect,
+      Integer practiceAccuracyPercent, int practiceHintUses, int practiceAiSupportUses) {}
 
   public record ClassProgress(long classroomId, List<StudentProgress> students) {}
 
@@ -46,7 +47,27 @@ public final class TeacherInsightDtos {
 
   public record RecommendationReview(
       @NotBlank @Pattern(regexp = "ACCEPTED|MODIFIED|REJECTED") String decision,
-      @Positive Long exerciseId, @Size(max = 150) String title) {}
+      @Positive Long exerciseId, @Size(max = 150) String title,
+      java.time.Instant availableFrom, java.time.Instant dueAt) {
+    public RecommendationReview(String decision, Long exerciseId, String title) {
+      this(decision, exerciseId, title, null, null);
+    }
+  }
+
+  /**
+   * UC-18 (step 4, group recipients): one decision applied to several PENDING recommendations of
+   * the same classroom and Skill. ACCEPTED/MODIFIED create one Practice assignment for all their
+   * students; REJECTED creates none (BR-10).
+   */
+  public record BatchRecommendationReview(
+      @jakarta.validation.constraints.NotEmpty @Size(max = 60)
+          List<@jakarta.validation.constraints.NotNull @Positive Long> recommendationIds,
+      @NotBlank @Pattern(regexp = "ACCEPTED|MODIFIED|REJECTED") String decision,
+      @Positive Long exerciseId, @Size(max = 150) String title,
+      java.time.Instant availableFrom, java.time.Instant dueAt) {}
+
+  public record BatchRecommendationReviewResult(
+      List<Long> recommendationIds, String status, Long assignmentId) {}
 
   public record RecommendationReviewResult(
       long recommendationId, String status, Long assignmentId) {}

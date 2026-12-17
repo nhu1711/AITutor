@@ -58,14 +58,33 @@ public class TeacherInsightsRepository {
         + "where x.status='COMPLETED' and scope.id=? and (f.activity is null or f.activity='ASSESSMENT') "
         + "and (f.skill_code is null or sk.code=f.skill_code) "
         + "and (f.from_at is null or x.completed_at>=f.from_at) and (f.to_before is null or x.completed_at<f.to_before) "
-        + "group by x.student_id) "
+        + "group by x.student_id),"
+        // Assisted Practice (hints and AI Tutor allowed, BR-05) is reported separately from
+        // independent Assessment accuracy (BR-06/BR-09). AI Tutor support is the subset of
+        // hint_usages recorded with source='AI' by the AI Tutor module.
+        + "practice_by_student as (select a.student_id,count(distinct a.id) practice_attempts,"
+        + "count(distinct a.id) filter(where a.is_correct) practice_correct,"
+        + "coalesce(sum(a.hint_count) filter(where a.first_skill),0) hint_uses,"
+        + "coalesce(sum(a.ai_uses) filter(where a.first_skill),0) ai_support_uses from ("
+        + "select a.id,a.student_id,a.is_correct,a.hint_count,"
+        + "(select count(*) from aitutor.hint_usages h where h.attempt_id=a.id and h.source='AI') ai_uses,"
+        + "row_number() over(partition by a.id order by es.skill_id)=1 first_skill "
+        + "from aitutor.attempts a join aitutor.exercise_skills es on es.exercise_id=a.exercise_id "
+        + "join aitutor.skills sk on sk.id=es.skill_id join aitutor.classrooms scope on scope.grade_id=sk.grade_id "
+        + "cross join filters f where scope.id=? and a.context='PRACTICE' and a.status='SUBMITTED' "
+        + "and (f.activity is null or f.activity='PRACTICE') and (f.skill_code is null or sk.code=f.skill_code) "
+        + "and (f.from_at is null or a.submitted_at>=f.from_at) and (f.to_before is null or a.submitted_at<f.to_before)"
+        + ") a group by a.student_id) "
         + "select u.id student_id,u.username,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,coalesce(m.mastered,0) mastered,"
         + "coalesce(m.developing,0) developing,coalesce(m.assessed,0) assessed,"
-        + "coalesce(w.assigned,0) assigned,coalesce(w.completed,0) completed,x.accuracy "
+        + "coalesce(w.assigned,0) assigned,coalesce(w.completed,0) completed,x.accuracy,"
+        + "coalesce(p.practice_attempts,0) practice_attempts,coalesce(p.practice_correct,0) practice_correct,"
+        + "coalesce(p.hint_uses,0) hint_uses,coalesce(p.ai_support_uses,0) ai_support_uses "
         + "from aitutor.classroom_students cs join aitutor.users u on u.id=cs.student_id "
         + "left join mastery_by_student m on m.student_id=u.id left join work_by_student w on w.student_id=u.id "
-        + "left join assessment_by_student x on x.student_id=u.id where cs.classroom_id=? order by coalesce(nullif(btrim(u.full_name),''),u.username),u.id",
-        skillCode, activity, fromTimestamp, toTimestamp, classroomId, classroomId, classroomId, classroomId);
+        + "left join assessment_by_student x on x.student_id=u.id "
+        + "left join practice_by_student p on p.student_id=u.id where cs.classroom_id=? order by coalesce(nullif(btrim(u.full_name),''),u.username),u.id",
+        skillCode, activity, fromTimestamp, toTimestamp, classroomId, classroomId, classroomId, classroomId, classroomId);
   }
 
   public List<Map<String, Object>> evidenceGroups(long classroomId) {
