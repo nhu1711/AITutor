@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../app/auth";
 import { TeacherLayout } from "../../../components/layout/Layouts";
+import { useTeacherCampus } from "../campus/TeacherClassContext";
+import { CampusHeading } from "../campus/CampusHeading";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
@@ -426,18 +428,39 @@ function RecommendationCard({
   );
 }
 
-export function TeacherAnalyticsPage() {
+/** Which part of this page a campus route shows. Without it the page keeps its original single-page layout. */
+export type AnalyticsSection = "reports" | "errors" | "recommendations";
+const ANALYTICS_HEADINGS: Record<AnalyticsSection, { title: string; sticker: string; text: string }> = {
+  reports: { title: "Tiến độ của lớp", sticker: "grade", text: "Mức thành thạo, bài đã hoàn thành và kết quả đánh giá của từng học sinh." },
+  errors: { title: "Phân tích lỗi", sticker: "compare", text: "Lỗi lặp lại và nhóm học sinh gặp cùng khó khăn, dựa trên bài làm thật." },
+  recommendations: { title: "Đề xuất ôn tập", sticker: "leaf", text: "Hệ thống chỉ đề xuất. Giáo viên duyệt, chỉnh sửa hoặc từ chối." },
+};
+
+export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection } = {}) {
+  const campus = useTeacherCampus();
+  const inCampus = Boolean(campus && section);
+  const show = (part: AnalyticsSection) => !inCampus || section === part;
   const { profile } = useAuth();
   const pendingApproval =
     Boolean(profile?.teacherApprovalStatus) && profile?.teacherApprovalStatus !== "APPROVED";
   const cache = useQueryClient();
-  const [classroomId, setClassroomId] = useState<number | null>(null);
+  const [localClassroomId, setLocalClassroomId] = useState<number | null>(null);
+  const classroomId = inCampus && campus ? campus.classId : localClassroomId;
+  const setClassroomId = inCampus && campus ? campus.setClassId : setLocalClassroomId;
   const [notice, setNotice] = useState("");
   const [selectedErrorSkill, setSelectedErrorSkill] = useState("");
   const [progressSkillCode, setProgressSkillCode] = useState("");
   const [progressActivity, setProgressActivity] = useState<TeacherProgressFilters["activity"]>();
   const [progressFromDate, setProgressFromDate] = useState("");
   const [progressToDate, setProgressToDate] = useState("");
+  useEffect(() => {
+    // The campus header switches class for every page: start each class with clear filters.
+    if (!inCampus) return;
+    setProgressSkillCode("");
+    setProgressActivity(undefined);
+    setProgressFromDate("");
+    setProgressToDate("");
+  }, [classroomId, inCampus]);
 
   const classes = useQuery({
     queryKey: ["teacher", "classes"],
@@ -447,7 +470,7 @@ export function TeacherAnalyticsPage() {
 
   useEffect(() => {
     if (classroomId === null && classes.data?.length) setClassroomId(classes.data[0].id);
-  }, [classroomId, classes.data]);
+  }, [classroomId, classes.data, setClassroomId]);
 
   const invalidProgressPeriod = Boolean(
     progressFromDate && progressToDate && progressFromDate > progressToDate,
@@ -545,20 +568,28 @@ export function TeacherAnalyticsPage() {
   });
 
   const busy = refresh.isPending || review.isPending;
+  const Frame = inCampus ? Fragment : TeacherLayout;
   const visibleEvidenceGroups = (groups.data ?? []).filter(
     (group) => !selectedErrorSkill || group.skillCode === selectedErrorSkill,
   );
 
   return (
-    <TeacherLayout>
+    <Frame>
       <div className="teacher-analytics">
-        <header>
+        {inCampus && section && (
+          <CampusHeading {...ANALYTICS_HEADINGS[section]} action={section === "recommendations" && !pendingApproval ? (
+            <button className="btn primary" type="button" disabled={busy} onClick={() => refresh.mutate()}>
+              Cập nhật từ dữ liệu thật
+            </button>
+          ) : undefined} />
+        )}
+        {!inCampus && <header>
           <h1>Tiến độ và cá nhân hóa</h1>
           <p>
             Tổng hợp từ lượt luyện tập, bài đánh giá, mức độ thành thạo và lỗi lặp lại đã ghi nhận
             của học sinh.
           </p>
-        </header>
+        </header>}
 
         {pendingApproval ? (
           <section className="card teacher-panel" role="alert">
@@ -578,7 +609,13 @@ export function TeacherAnalyticsPage() {
             {classes.isLoading && <p>Đang tải danh sách lớp…</p>}
             {classes.error && <p role="alert">{errorMessage(classes.error)}</p>}
 
-            <section className="card teacher-panel">
+            {inCampus && !classes.isLoading && !classes.data?.length && (
+              <section className="card teacher-panel tc-empty">
+                <h2>Bạn chưa có lớp học nào</h2>
+                <p>Tạo lớp và thêm học sinh để xem tiến độ.</p>
+              </section>
+            )}
+            {!inCampus && <section className="card teacher-panel">
               <label>
                 Chọn lớp
                 <select
@@ -599,12 +636,12 @@ export function TeacherAnalyticsPage() {
                   ))}
                 </select>
               </label>
-            </section>
+            </section>}
 
             {classroomId !== null && (
               <>
-                <section className="card teacher-panel">
-                  <h2>Tiến độ lớp</h2>
+                {show("reports") && <section className="card teacher-panel">
+                  {!inCampus && <h2>Tiến độ lớp</h2>}
                   <div className="teacher-filter-row" aria-label="Bộ lọc tiến độ lớp">
                     <label>
                       Kỹ năng
@@ -726,9 +763,9 @@ export function TeacherAnalyticsPage() {
                       </div>
                     </>
                   )}
-                </section>
+                </section>}
 
-                <section className="card teacher-panel">
+                {show("errors") && <section className="card teacher-panel">
                   <h2>Nhóm lỗi thường gặp</h2>
                   <p>
                     Ngưỡng kỹ thuật tạm thời: cùng loại lỗi xuất hiện trong ít nhất 2 lượt làm khác
@@ -790,9 +827,9 @@ export function TeacherAnalyticsPage() {
                     }
                     </>
                   )}
-                </section>
+                </section>}
 
-                <section className="card teacher-panel">
+                {show("errors") && <section className="card teacher-panel">
                   <h2>Nhóm học sinh theo bằng chứng khó khăn</h2>
                   <p>
                     Nhóm ổn định cần cùng loại lỗi trong ít nhất hai lượt làm hợp lệ riêng biệt của một học sinh.
@@ -831,10 +868,10 @@ export function TeacherAnalyticsPage() {
                       ))}
                     </ul>
                   )}
-                </section>
+                </section>}
 
-                <section className="card teacher-panel">
-                  <div className="teacher-analytics-heading">
+                {show("recommendations") && <section className="card teacher-panel">
+                  {!inCampus && <div className="teacher-analytics-heading">
                     <h2>Đề xuất ôn tập có giải thích</h2>
                     <button
                       className="button"
@@ -844,7 +881,7 @@ export function TeacherAnalyticsPage() {
                     >
                       Cập nhật từ dữ liệu thật
                     </button>
-                  </div>
+                  </div>}
                   <p>Giáo viên duyệt, chỉnh sửa hoặc từ chối; hệ thống không tự giao bài.</p>
                   {recommendations.isLoading ? (
                     <p>Đang tải…</p>
@@ -864,12 +901,12 @@ export function TeacherAnalyticsPage() {
                       ))}
                     </div>
                   )}
-                </section>
+                </section>}
               </>
             )}
           </>
         )}
       </div>
-    </TeacherLayout>
+    </Frame>
   );
 }

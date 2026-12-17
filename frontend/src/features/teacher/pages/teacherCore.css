@@ -125,9 +125,9 @@
 }
 
 .teacher-class-card.is-selected {
-  border-color: #168a9c;
-  background: #f0f9fb;
-  box-shadow: 0 0 0 1px #168a9c;
+  border-color: var(--teacher-accent, #168a9c);
+  background: var(--teacher-accent-soft, #f0f9fb);
+  box-shadow: 0 0 0 1px var(--teacher-accent, #168a9c);
 }
 
 .teacher-class-card span,
@@ -238,7 +238,7 @@
 .teacher-inline select:focus-visible,
 .teacher-class-card:focus-visible {
   outline: none;
-  border-color: #168a9c;
+  border-color: var(--teacher-accent, #168a9c);
   box-shadow: 0 0 0 3px rgba(22, 138, 156, 0.14);
 }
 
@@ -374,7 +374,7 @@
 .teacher-count-pill {
   padding: 0.16rem 0.55rem;
   border-radius: 6px;
-  background: #f0f9fb;
+  background: var(--teacher-accent-soft, #f0f9fb);
   border: 1px solid #cbe6f1;
   color: #0e6977;
   font-size: 0.74rem;
@@ -457,8 +457,8 @@
 }
 
 .teacher-filter-pills button.is-active {
-  background: #168a9c;
-  border-color: #168a9c;
+  background: var(--teacher-accent, #168a9c);
+  border-color: var(--teacher-accent, #168a9c);
   color: #ffffff;
 }
 
@@ -606,9 +606,9 @@
 }
 
 .teacher-mode-card.is-selected {
-  border-color: #168a9c;
-  background: #f0f9fb;
-  box-shadow: 0 0 0 1px #168a9c;
+  border-color: var(--teacher-accent, #168a9c);
+  background: var(--teacher-accent-soft, #f0f9fb);
+  box-shadow: 0 0 0 1px var(--teacher-accent, #168a9c);
 }
 
 .teacher-picker-box {
@@ -663,7 +663,7 @@
 .teacher-link-btn {
   border: none;
   background: transparent;
-  color: #168a9c;
+  color: var(--teacher-accent, #168a9c);
   font: inherit;
   font-size: 0.8rem;
   font-weight: 700;
@@ -703,8 +703,8 @@
 }
 
 .teacher-pick-item.is-checked {
-  border-color: #168a9c;
-  background: #f0f9fb;
+  border-color: var(--teacher-accent, #168a9c);
+  background: var(--teacher-accent-soft, #f0f9fb);
 }
 
 .teacher-pick-item.is-disabled {
@@ -717,7 +717,7 @@
   height: 15px;
   margin-top: 2px;
   flex-shrink: 0;
-  accent-color: #168a9c;
+  accent-color: var(--teacher-accent, #168a9c);
 }
 
 .teacher-pick-copy {
@@ -747,7 +747,7 @@
   gap: 0.35rem;
   padding: 0.2rem 0.55rem;
   border-radius: 6px;
-  background: #f0f9fb;
+  background: var(--teacher-accent-soft, #f0f9fb);
   border: 1px solid #bae6fd;
   color: #0e6977;
   font-size: 0.76rem;

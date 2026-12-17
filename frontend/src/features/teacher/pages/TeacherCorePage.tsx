@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -14,7 +14,10 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../../app/auth";
+import { Link } from "react-router-dom";
 import { TeacherLayout } from "../../../components/layout/Layouts";
+import { useTeacherCampus } from "../campus/TeacherClassContext";
+import { CampusHeading } from "../campus/CampusHeading";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
@@ -22,6 +25,11 @@ import type { TeacherContent, TeacherCurriculumLesson } from "../../../types/tea
 import "./teacherCore.css";
 
 type WorkspaceTab = "students" | "curriculum" | "assign" | "assigned";
+/** Which part of this page a campus route shows. Without it the page keeps its original tabbed layout. */
+export type CoreSection = "classes" | "students" | "library" | "assignments";
+const SECTION_TAB: Record<CoreSection, WorkspaceTab> = {
+  classes: "students", students: "students", library: "curriculum", assignments: "assigned",
+};
 type AssignMode = "PRACTICE" | "EXISTING_ASSESSMENT" | "NEW_ASSESSMENT";
 type ContentFilter = "ALL" | "LESSON" | "MATERIAL" | "EXERCISE" | "ASSESSMENT";
 
@@ -158,14 +166,45 @@ function MaterialPreviewDetails({ classId, materialId }: { classId: number; mate
   </details>;
 }
 
-export function TeacherCorePage() {
+const CORE_HEADINGS: Record<CoreSection, { title: string; sticker: string; text: string }> = {
+  classes: { title: "Lớp của tôi", sticker: "school", text: "Tạo lớp, chọn lớp đang làm việc và cập nhật thông tin lớp." },
+  students: { title: "Danh sách lớp", sticker: "kids", text: "Thêm học sinh bằng tên đăng nhập hoặc cho học sinh rời lớp." },
+  library: { title: "Chương trình và học liệu", sticker: "box", text: "Tra cứu chủ đề, bài học, kỹ năng và học liệu của lớp đang chọn." },
+  assignments: { title: "Quản lý bài tập", sticker: "tasks", text: "Giao bài luyện tập hoặc đánh giá và theo dõi tình trạng làm bài." },
+};
+
+function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCreate, composing, onToggleCompose }: {
+  section: CoreSection; pendingApproval: boolean; showCreateClass: boolean; onToggleCreate: () => void;
+  composing: boolean; onToggleCompose: () => void;
+}) {
+  const heading = CORE_HEADINGS[section];
+  const action = pendingApproval ? null
+    : section === "classes" ? (
+      <button type="button" className="btn primary" onClick={onToggleCreate}>
+        <Plus aria-hidden="true" size={19} />{showCreateClass ? "Đóng tạo lớp" : "Tạo lớp"}
+      </button>
+    ) : section === "assignments" ? (
+      <button type="button" className={`btn ${composing ? "" : "primary"}`} onClick={onToggleCompose}>
+        {composing ? <ClipboardList aria-hidden="true" size={19} /> : <Plus aria-hidden="true" size={19} />}
+        {composing ? "Xem bài đã giao" : "Giao bài"}
+      </button>
+    ) : null;
+  return <CampusHeading title={composing && section === "assignments" ? "Giao bài mới" : heading.title}
+    sticker={heading.sticker} text={heading.text} action={action} />;
+}
+
+export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
+  const campus = useTeacherCampus();
+  const inCampus = Boolean(campus && section);
   const { profile } = useAuth();
   const pendingApproval =
     Boolean(profile?.teacherApprovalStatus) && profile?.teacherApprovalStatus !== "APPROVED";
   const cache = useQueryClient();
 
-  const [classId, setClassId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("students");
+  const [localClassId, setLocalClassId] = useState<number | null>(null);
+  const classId = inCampus && campus ? campus.classId : localClassId;
+  const setClassId = inCampus && campus ? campus.setClassId : setLocalClassId;
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(section ? SECTION_TAB[section] : "students");
   const [showCreateClass, setShowCreateClass] = useState(false);
 
   // UC-10 state
@@ -204,6 +243,7 @@ export function TeacherCorePage() {
   const [noticeIsError, setNoticeIsError] = useState(false);
 
   const data = useTeacherData(classId, !pendingApproval);
+  const Frame = inCampus ? Fragment : TeacherLayout;
   const selectedClass = data.classes.data?.find((item) => item.id === classId);
   const allContent = useMemo(() => data.content.data ?? [], [data.content.data]);
   const allCurriculum = useMemo(() => data.curriculum.data ?? [], [data.curriculum.data]);
@@ -220,7 +260,7 @@ export function TeacherCorePage() {
     if (classId === null && data.classes.data?.length) {
       setClassId(data.classes.data[0].id);
     }
-  }, [classId, data.classes.data]);
+  }, [classId, data.classes.data, setClassId]);
 
   useEffect(() => {
     setEditName(selectedClass?.name ?? "");
@@ -618,9 +658,14 @@ export function TeacherCorePage() {
     showCreateClass || (!data.classes.isLoading && !data.classes.data?.length);
 
   return (
-    <TeacherLayout>
+    <Frame>
       <div className="teacher-core">
-        <section className="hero teacher-hero">
+        {inCampus && section && (
+          <CorePageHeading section={section} pendingApproval={pendingApproval}
+            showCreateClass={showCreateClass} onToggleCreate={() => setShowCreateClass((open) => !open)}
+            composing={activeTab === "assign"} onToggleCompose={() => setActiveTab((tab) => (tab === "assign" ? "assigned" : "assign"))} />
+        )}
+        {!inCampus && <section className="hero teacher-hero">
           <div>
             <h1>Lớp học của tôi</h1>
             <p>Quản lý lớp, tra cứu chương trình theo chủ đề và giao bài luyện tập / đánh giá.</p>
@@ -635,7 +680,7 @@ export function TeacherCorePage() {
               {showCreateClass ? "Đóng tạo lớp" : "Tạo lớp mới"}
             </button>
           )}
-        </section>
+        </section>}
 
         {pendingApproval ? (
           <section className="card teacher-panel" role="alert">
@@ -658,7 +703,14 @@ export function TeacherCorePage() {
             {data.classes.isLoading && <p>Đang tải lớp học…</p>}
             {data.classes.error && <p role="alert">{message(data.classes.error)}</p>}
 
-            {shouldShowCreateForm && (
+            {inCampus && section !== "classes" && !data.classes.isLoading && !data.classes.data?.length && (
+              <section className="card teacher-panel tc-empty">
+                <h2>Bạn chưa có lớp học nào</h2>
+                <p>Tạo lớp trước, sau đó thêm học sinh và giao bài.</p>
+                <Link className="button" to="/teacher/classes">Tạo lớp</Link>
+              </section>
+            )}
+            {shouldShowCreateForm && (!inCampus || section === "classes") && (
               <section className="card teacher-panel">
                 <h2>Tạo lớp học mới</h2>
                 <form onSubmit={createClass} className="teacher-inline">
@@ -703,7 +755,7 @@ export function TeacherCorePage() {
               </section>
             )}
 
-            {Boolean(data.classes.data?.length) && (
+            {Boolean(data.classes.data?.length) && (!inCampus || section === "classes") && (
               <section className="card teacher-panel">
                 <h2>Chọn lớp đang làm việc</h2>
                 <div className="teacher-class-grid">
@@ -732,7 +784,7 @@ export function TeacherCorePage() {
 
             {selectedClass && (
               <>
-                <nav
+                {!inCampus && <nav
                   className="teacher-workspace-tabs"
                   aria-label="Khu vực làm việc của lớp"
                 >
@@ -771,11 +823,11 @@ export function TeacherCorePage() {
                     <span>Bài đã giao</span>
                     <em>{allAssignments.length}</em>
                   </button>
-                </nav>
+                </nav>}
 
                 {activeTab === "students" && (
                   <div className="teacher-tab-stack">
-                    <section className="card teacher-panel">
+                    {(!inCampus || section === "classes") && <section className="card teacher-panel">
                       <h2>Thông tin lớp · {selectedClass.classCode}</h2>
                       <form
                         className="teacher-inline"
@@ -813,9 +865,9 @@ export function TeacherCorePage() {
                           Lưu lớp
                         </button>
                       </form>
-                    </section>
+                    </section>}
 
-                    <section className="card teacher-panel">
+                    {(!inCampus || section === "students") && <section className="card teacher-panel">
                       <div className="teacher-panel-header">
                         <h2>
                           {selectedClass.name} · Danh sách học sinh ({allStudents.length})
@@ -872,7 +924,7 @@ export function TeacherCorePage() {
                           ))}
                         </ul>
                       )}
-                    </section>
+                    </section>}
                   </div>
                 )}
 
@@ -1583,6 +1635,6 @@ export function TeacherCorePage() {
           </>
         )}
       </div>
-    </TeacherLayout>
+    </Frame>
   );
 }

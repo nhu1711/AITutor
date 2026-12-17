@@ -1,0 +1,92 @@
+/* Bridge between Kha's V4 campus CSS (assets/*.scoped.css) and the React Teacher pages. */
+.teacher-campus { min-height: 100vh; --teacher-accent: #6b48cc; --teacher-accent-soft: #f5f2ff; --brand: #6b48cc; }
+.teacher-campus a.logo, .teacher-campus a.nav { display: flex; align-items: center; text-decoration: none; }
+/* App-wide .nav/.hero (styles/index.css) share these class names: undo what leaks in. */
+.teacher-campus .nav { justify-content: flex-start; background: transparent; border-radius: 13px; color: #5b5673; gap: 14px; }
+.teacher-campus .nav:hover:not(.on) { background: var(--lav); color: var(--purple); }
+.teacher-campus .hero { margin-bottom: 0; }
+.teacher-campus a.nav svg { flex: none; }
+.teacher-campus .tc-nav { display: block; }
+.teacher-campus .napbox { cursor: default; }
+
+/* Header profile menu */
+.teacher-campus .tc-profile { position: relative; }
+.teacher-campus .tc-profile-name { display: flex; flex-direction: column; text-align: left; }
+.teacher-campus .tc-profile-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 210px; display: grid; gap: 2px;
+  padding: 8px; background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 16px 40px #30244f24; }
+.teacher-campus .tc-profile-menu a, .teacher-campus .tc-profile-menu button { display: flex; justify-content: flex-start; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; font-weight: 700; }
+.teacher-campus .tc-profile-menu a:hover, .teacher-campus .tc-profile-menu button:hover { background: var(--lav); color: var(--purple); }
+.teacher-campus .tc-profile-menu .tc-logout { color: #c03a4a; border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; }
+
+/* Page heading used by every campus page (design: .subhead) */
+.teacher-campus .subhead { margin: 4px 0 18px; gap: 12px; flex-wrap: wrap; }
+.teacher-campus .subhead p { color: var(--muted); font-size: 15px; margin-top: 4px; max-width: 70ch; }
+.teacher-campus .tc-stack { display: grid; gap: 20px; }
+
+/* Existing Teacher page markup restyled to the campus look */
+.teacher-campus .card.teacher-panel { background: #fff; border-radius: 18px; border: 1px solid var(--border);
+  box-shadow: 0 3px 8px #44345904; padding: 21px 22px; margin: 0; min-width: 0; }
+.teacher-campus .teacher-panel h2 { font-size: 21px; margin-bottom: 12px; }
+.teacher-campus .teacher-panel h3 { margin: 6px 0; }
+.teacher-campus .teacher-panel p, .teacher-campus .teacher-panel small { color: var(--muted); }
+.teacher-campus .teacher-panel p + *, .teacher-campus .teacher-panel form + * { margin-top: 12px; }
+.teacher-campus .teacher-core, .teacher-campus .teacher-analytics { display: grid; gap: 20px; padding: 0; max-width: none; }
+.teacher-campus .teacher-tab-stack { display: grid; gap: 20px; }
+.teacher-campus .button, .teacher-campus .teacher-panel button:not([class]), .teacher-campus .teacher-panel summary {
+  border-radius: 12px; padding: 9px 15px; min-height: 40px; font-size: 15px; font-weight: 700; background: #fff;
+  border: 1px solid #e0dcec; color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.teacher-campus .button { background: linear-gradient(#7758d9, #6442bf); border-color: #6244be; color: #fff; box-shadow: 0 2px 0 #442f99; }
+.teacher-campus .button:hover:not(:disabled) { color: #fff; filter: brightness(1.05); }
+.teacher-campus .teacher-panel button:not([class]):hover:not(:disabled) { background: var(--lav); color: var(--purple); }
+.teacher-campus .teacher-panel summary { list-style: none; }
+.teacher-campus .teacher-panel summary::-webkit-details-marker { display: none; }
+.teacher-campus .teacher-inline, .teacher-campus .teacher-filter-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.teacher-campus .teacher-panel label { display: grid; gap: 6px; font-size: 14px; font-weight: 700; color: #4d4868; }
+.teacher-campus .teacher-panel label:has(> input[type="checkbox"]), .teacher-campus .teacher-panel label:has(> input[type="radio"]) {
+  display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.teacher-campus .teacher-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
+.teacher-campus .teacher-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--border); }
+.teacher-campus .teacher-list > li:last-child { border-bottom: 0; }
+.teacher-campus .teacher-notice { border-radius: 14px; padding: 12px 16px; font-weight: 700; margin: 0; }
+.teacher-campus .teacher-notice.is-success { background: #e9f8f1; color: var(--green); }
+.teacher-campus .teacher-notice.is-error { background: #fff0f1; color: #b0293b; }
+.teacher-campus .teacher-empty { color: var(--muted); }
+.teacher-campus .teacher-progress-table-wrap, .teacher-campus .table { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border); }
+.teacher-campus .teacher-progress-table th, .teacher-campus .teacher-progress-table td { white-space: normal; }
+.teacher-campus .teacher-analytics-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 14px 0; }
+.teacher-campus .teacher-analytics-kpi { display: grid; gap: 2px; padding: 16px 18px; border-radius: 16px; background: var(--lav); }
+.teacher-campus .teacher-analytics-kpi strong { font-size: 26px; color: var(--purple); }
+.teacher-campus .teacher-class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.teacher-campus .teacher-class-card { display: grid; justify-items: start; gap: 4px; text-align: left; padding: 16px 18px; border-radius: 16px;
+  border: 1px solid var(--border); background: #fff; }
+.teacher-campus .teacher-class-card.is-selected { border-color: var(--purple); background: var(--lav); box-shadow: 0 0 0 2px #6b48cc33; }
+.teacher-campus .teacher-class-card span, .teacher-campus .teacher-class-card small { color: var(--muted); font-weight: 600; }
+
+/* Pending approval and empty states */
+.teacher-campus .tc-empty { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 34px 20px; }
+.teacher-campus .tc-empty .sticker { width: 72px; height: 72px; }
+
+@media (max-width: 620px) {
+  .teacher-campus .tc-profile-name { display: none; }
+  .teacher-campus .card.teacher-panel { padding: 16px; }
+}
+.teacher-campus .tc-sticker { display: inline-flex; flex: none; }
+.teacher-campus .tc-sticker > svg { width: 100%; height: 100%; }
+.teacher-campus .subhead h2 .tc-sticker { width: 49px; height: 49px; }
+.teacher-campus a.workname { display: flex; align-items: center; font-weight: 700; }
+.teacher-campus a.metric, .teacher-campus a.btn, .teacher-campus a.workname, .teacher-campus a.slot, .teacher-campus a.link { text-decoration: none; color: inherit; }
+.teacher-campus a.btn { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.teacher-campus a.btn.primary { color: #fff; }
+.teacher-campus a.link { color: var(--purple); font-weight: 700; }
+.teacher-campus a.metric { display: flex; align-items: center; }
+.teacher-campus .tc-pad { padding: 8px 4px 4px; }
+.teacher-campus .tc-facts { display: grid; gap: 10px; margin: 6px 0 0; }
+.teacher-campus .tc-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #faf9fd; }
+.teacher-campus .tc-facts dt { color: var(--muted); }
+.teacher-campus .tc-facts dd { margin: 0; font-weight: 800; }
+/* Filter pills (Tất cả / Luyện tập / Đánh giá …) in the V4 .switch look */
+.teacher-campus .teacher-filter-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: #f3f1f9; }
+.teacher-campus .teacher-filter-pills button { padding: 7px 14px; border-radius: 10px; font-size: 14px; color: #5b5673; background: transparent; border: 0; }
+.teacher-campus .teacher-filter-pills button.is-active, .teacher-campus .teacher-filter-pills button[aria-pressed="true"] {
+  background: #fff; color: var(--purple); box-shadow: 0 2px 6px #30244f14; }

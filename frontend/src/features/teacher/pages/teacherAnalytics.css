@@ -52,7 +52,7 @@
 .teacher-analytics select:focus,
 .teacher-analytics input:focus {
   outline: none;
-  border-color: #168a9c;
+  border-color: var(--teacher-accent, #168a9c);
   box-shadow: 0 0 0 3px rgba(22, 138, 156, 0.14);
 }
 
@@ -185,7 +185,7 @@
   padding: 0.2rem 0;
   font-size: 0.82rem;
   font-weight: 700;
-  color: #168a9c;
+  color: var(--teacher-accent, #168a9c);
 }
 
 .teacher-skill-history-body {

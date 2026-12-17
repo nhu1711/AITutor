@@ -5,6 +5,8 @@ import { StudentLayout } from "../components/layout/Layouts";
 import { TeacherCorePage } from "../features/teacher/pages/TeacherCorePage";
 import { TeacherAnalyticsPage } from "../features/teacher/pages/TeacherAnalyticsPage";
 import { ParentDashboardPage, StudentParentLinkPage } from "../features/parent/pages/ParentPages";
+import { TeacherCampusLayout } from "../features/teacher/campus/TeacherCampusLayout";
+import { TeacherOverviewPage } from "../features/teacher/campus/TeacherOverviewPage";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import {
   OAuthCompleteRegistrationPage,
@@ -187,15 +189,17 @@ export function AppRoutes() {
           </Student>
         }
       />
-      <Route
-        path="/teacher"
-        element={
-          <RoleGuard role="TEACHER">
-            <TeacherCorePage />
-          </RoleGuard>
-        }
-      />
-      <Route path="/teacher/analytics" element={<RoleGuard role="TEACHER"><TeacherAnalyticsPage /></RoleGuard>} />
+      <Route path="/teacher" element={<RoleGuard role="TEACHER"><TeacherCampusLayout /></RoleGuard>}>
+        <Route index element={<TeacherOverviewPage />} />
+        <Route path="classes" element={<TeacherCorePage key="classes" section="classes" />} />
+        <Route path="students" element={<TeacherCorePage key="students" section="students" />} />
+        <Route path="assignments" element={<TeacherCorePage key="assignments" section="assignments" />} />
+        <Route path="library" element={<TeacherCorePage key="library" section="library" />} />
+        <Route path="reports" element={<TeacherAnalyticsPage key="reports" section="reports" />} />
+        <Route path="errors" element={<TeacherAnalyticsPage key="errors" section="errors" />} />
+        <Route path="recommendations" element={<TeacherAnalyticsPage key="recommendations" section="recommendations" />} />
+        <Route path="analytics" element={<Navigate to="/teacher/reports" replace />} />
+      </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
