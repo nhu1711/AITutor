@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="33 402 230 248" width="230" height="248" stroke-linecap="round" stroke-linejoin="round" role="img">
+  <title>Catemy • mist-kitten</title>
+  <defs>
+    <linearGradient id="ear" x2="0.7" y2="1">
+      <stop offset="0.000" stop-color="#ff8f8c" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ffb3a7" stop-opacity="1.00"/>
+    </linearGradient>
+
+    <radialGradient id="milk" cx=".46" cy=".4" r=".68">
+      <stop offset="0.000" stop-color="#fffefa" stop-opacity="1.00"/>
+      <stop offset="0.333" stop-color="#fff7e9" stop-opacity="1.00"/>
+      <stop offset="0.667" stop-color="#fff3e1" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ffe3c7" stop-opacity="1.00"/>
+    </radialGradient>
+    <linearGradient id="ivory" x2="0.7" y2="1">
+      <stop offset="0.000" stop-color="#fffefb" stop-opacity="1.00"/>
+      <stop offset="0.500" stop-color="#fff8ed" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#fff5e8" stop-opacity="1.00"/>
+    </linearGradient>
+    <radialGradient id="seal" cx=".60" cy=".38" r=".71">
+      <stop offset="0.000" stop-color="#bfbec6" stop-opacity="1.00"/>
+      <stop offset="0.333" stop-color="#b5b2bc" stop-opacity="1.00"/>
+      <stop offset="0.667" stop-color="#b3abb2" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#96909b" stop-opacity="1.00"/>
+    </radialGradient>
+    <radialGradient id="cheek" cx=".5" cy=".5" r=".5">
+      <stop offset="0.000" stop-color="#ffaba7" stop-opacity="0.94"/>
+      <stop offset="0.500" stop-color="#ffa9a4" stop-opacity="0.68"/>
+      <stop offset="1.000" stop-color="#ffaaa4" stop-opacity="0.00"/>
+    </radialGradient>
+    <linearGradient id="softPink" x2="0.7" y2="1">
+      <stop offset="0.000" stop-color="#ffb7af" stop-opacity="1.00"/>
+      <stop offset="0.500" stop-color="#ff938e" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ff7179" stop-opacity="1.00"/>
+    </linearGradient>
+    <linearGradient id="tongue" x2="0" y2="1">
+      <stop offset="0.000" stop-color="#ff6c70" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ff9491" stop-opacity="1.00"/>
+    </linearGradient>
+    <linearGradient id="lips" x2="0" y2="1">
+      <stop offset="0.000" stop-color="#ae2b21" stop-opacity="1.00"/>
+      <stop offset="0.500" stop-color="#e93735" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ff6769" stop-opacity="1.00"/>
+    </linearGradient>
+    <linearGradient id="outer" x2="0.7" y2="1">
+      <stop offset="0.000" stop-color="#483d4c" stop-opacity="1.00"/>
+      <stop offset="0.333" stop-color="#5f5057" stop-opacity="1.00"/>
+      <stop offset="0.667" stop-color="#806b64" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#b88254" stop-opacity="1.00"/>
+    </linearGradient>
+  </defs>
+  <style>:root { --speed:1 }
+.glide,.sway,.wave,.float,.hop,.wag,.dream,.peek,.breathe,.eyes { transform-box:fill-box; transform-origin:center; animation:var(--move) calc(var(--time) * var(--speed)) ease-in-out infinite }
+.glide { --move:glide; --time:22s }
+.sway { --move:sway; --time:3.6s; transform-origin:50% 96% }
+#bell-charm { transform-origin:50% 4%; --time:2.3s }
+.wave { --move:sway; --time:2.5s; transform-origin:50% 95% }
+.float { --move:float; --time:3.8s }
+#butterfly { --move:fly; --time:4.2s }
+.hop { --move:hop; --time:5.4s; transform-origin:50% 92% }
+#coal-kitten { animation-delay:.7s }
+#honey-kitten { animation-delay:1.4s }
+#mist-kitten { animation-delay:2.1s }
+#sunny-kitten { animation-delay:2.8s }
+.wag { --move:wag; --time:2.7s; transform-origin:95% 75% }
+#honey-tail,#dream-tail { transform-origin:8% 76% }
+#dream-tail { --time:5s }
+.dream { --move:dream; --time:3.5s }
+.peek { --move:peek; --time:6.3s; transform-origin:50% 90% }
+.breathe { --move:breathe; --time:3.5s; transform-origin:50% 96% }
+@keyframes glide { 50% { transform:translateX(35px) } }
+@keyframes sway { 30% { transform:rotate(3deg) } 75% { transform:rotate(-3deg) } }
+@keyframes float { 50% { transform:translateY(-9px) rotate(2deg) } }
+@keyframes fly { 28% { transform:translate(-10px,-9px) rotate(12deg) } 68% { transform:translate(7px,-14px) rotate(-9deg) } }
+@keyframes hop { 0%,16%,100% { transform:none } 8% { transform:translateY(-10px) rotate(-1deg) } }
+@keyframes wag { 50% { transform:rotate(8deg) } }
+@keyframes dream { 55% { transform:translate(7px,-13px);opacity:.45 } }
+@keyframes peek { 35%,65% {transform:none} 50% { transform:rotate(4deg) translateY(3px) } }
+@keyframes breathe { 50% { transform:scale(1.012,1.044) } }
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+
+  <g id="mist-kitten" class="hop">
+
+    <g id="mist-tail" class="wag">
+      <path d="M111 578Q81 582 75 551C72 530 44 537 48 561Q57 604 112 598Z" fill="url(#seal)" stroke="#504753" stroke-width="2.1"/>
+      <path d="M53 574Q64 564 78 563Q73 550 68 542Q41 532 53 574M78 595Q73 583 86 573Q94 581 110 579L107 596Q91 600 78 595" fill="#5c5660" opacity=".49"/>
+    </g>
+
+    <path d="M157 601Q173 615 185 631C199 647 232 614 211 601Q206 597 200 598L188 580Z" fill="url(#milk)" stroke="#8e6144" stroke-width="2.1"/>
+    <path d="M192 633Q195 608 215 606Q221 619 207 629Q200 635 192 633" fill="#ffe2c5"/>
+    <path d="M200 598L194 602" fill="none" stroke="#a07154" stroke-width="1.5"/>
+    <g transform="translate(201 623) rotate(32) scale(0.82)">
+      <ellipse cx="0" cy="0" rx="7.3" ry="9.9" fill="url(#softPink)" transform="rotate(12 0 0)"/>
+      <ellipse cx="-8.6" cy="-12" rx="3.2" ry="5" fill="url(#softPink)" transform="rotate(5 -8.6 -12)"/>
+      <ellipse cx="-1" cy="-15.9" rx="3.1" ry="5.2" fill="url(#softPink)"/>
+      <ellipse cx="6.4" cy="-13" rx="3.3" ry="5" fill="url(#softPink)" transform="rotate(3 6.4 -13)"/>
+    </g>
+    <path d="M127 558Q107 564 107 600Q97 598 96 617Q94 635 110 634Q119 633 122 627Q138 627 145 610Q174 613 193 591Q203 577 200 564Q233 553 235 535Q233 517 208 524Z" fill="url(#milk)" stroke="#86604e" stroke-width="2.1"/>
+    <path d="M109 601Q106 570 122 555L154 563Q154 613 109 601Z" fill="url(#seal)"/>
+    <path d="M115 560L136 557Q134 584 109 582ZM196 550L222 538Q217 554 200 558Z" fill="#746876" opacity=".43"/>
+    <path d="M107 598L107 603M106 617Q112 627 122 627M106 631L107 627M113 633L115 631M145 610L146 607M200 564L199 556" fill="none" stroke="#946b56" stroke-width="1.75"/>
+    <path d="M129 565Q83 552 90 509Q70 434 128 463Q141 455 157 454Q174 398 207 460C230 476 251 509 222 534Q201 549 192 555Q171 570 129 565Z" fill="url(#milk)" stroke="url(#outer)" stroke-width="2.1"/>
+    <path d="M95 543Q86 525 91 509Q70 435 128 464Q143 455 159 455Q175 402 206 461Q222 474 230 490Q191 495 160 467Q178 520 95 543" fill="url(#seal)"/>
+    <path d="M99 496Q93 481 94 466Q104 466 117 473Q105 484 99 496M171 453Q176 438 178 437Q189 445 195 457Z" fill="url(#ear)"/>
+    <path d="M128 463Q141 455 160 454M88 497Q70 436 128 463" fill="none" stroke="#5b4d58" stroke-width="2.2"/>
+    <path d="M136 564Q166 566 175 549Q187 537 219 524Q214 544 198 551L197 563Q151 571 136 564" fill="url(#ivory)"/>
+    <path d="M94 542Q104 560 141 560Q157 559 166 544Q158 574 123 563Q104 558 94 542" fill="#f7d5b7" opacity=".62"/>
+
+    <g id="mist-face">
+      <ellipse cx="133" cy="523" rx="16.200000000000003" ry="10.05" fill="url(#cheek)" transform="rotate(-15 133 523)" opacity="0.42"/>
+      <ellipse cx="133" cy="523" rx="12" ry="6.7" fill="#ffaeaa" transform="rotate(-15 133 523)" opacity="0.68"/>
+      <ellipse cx="132" cy="519.65" rx="7.92" ry="1.8760000000000003" fill="#fff6ed" transform="rotate(-15 132 519.65)" opacity="0.08"/>
+      <ellipse cx="219" cy="498" rx="12.825000000000001" ry="9.0" fill="url(#cheek)" transform="rotate(-10 219 498)" opacity="0.42"/>
+      <ellipse cx="219" cy="498" rx="9.5" ry="6" fill="#ffaeaa" transform="rotate(-10 219 498)" opacity="0.68"/>
+      <ellipse cx="218" cy="495.0" rx="6.2700000000000005" ry="1.6800000000000002" fill="#fff6ed" transform="rotate(-10 218 495.0)" opacity="0.08"/>
+      <g class="eyes">
+        <path d="M136.5 511C140 503 150 500 158 505M193 493C196 485 203 484 211 490" fill="none" stroke="#130f10" stroke-width="4.45"/>
+      </g>
+      <g transform="translate(180 501) rotate(-16) scale(0.7474 0.74)">
+        <path d="M-15 8C-14 17-9 36 1 36Q14 36 15 7Q6 9 0 2Q-6 9-15 8Z" fill="url(#lips)" stroke="#d42b26" stroke-width="1.3"/>
+        <path d="M-10 23C-5 14 8 15 10 27Q8 35 1 35Q-6 35-10 23Z" fill="url(#tongue)"/>
+        <path d="M-18 5Q-11 13 0 2Q11 13 18 5M0 2V0" fill="none" stroke="#c42d21" stroke-width="1.8"/>
+      </g>
+      <g transform="translate(179 498) rotate(-13) scale(0.82)">
+        <path d="M-5 0C-6-4 5-4 5-1Q5 1 0 4Q-4 2-5 0Z" fill="#ff8d7e"/>
+        <ellipse cx="-1.4" cy="-1" rx="1.7" ry="0.72" fill="#fff6d8" transform="rotate(-7 -1.4 -1)" opacity="0.44"/>
+      </g>
+    </g>
+
+    <g id="mist-paw" class="wave">
+      <path d="M132 539Q140 518 159 530Q178 546 151 561Q143 566 126 563L116 550Z" fill="url(#ivory)"/>
+      <path d="M136 538Q142 520 160 529C177 540 162 568 136 565" fill="none" stroke="#8e6c56" stroke-width="2"/>
+      <g transform="translate(152 544) rotate(-17) scale(0.94)" opacity="0.75">
+        <ellipse cx="0" cy="0" rx="5.65" ry="6.6" fill="url(#softPink)" transform="rotate(-12 0 0)"/>
+        <ellipse cx="-7.3" cy="-6.6" rx="2.4" ry="3.1" fill="url(#softPink)" transform="rotate(-25 -7.3 -6.6)"/>
+        <ellipse cx="-2.1" cy="-10.2" rx="2.55" ry="3.1" fill="url(#softPink)" transform="rotate(-5 -2.1 -10.2)"/>
+        <ellipse cx="4.6" cy="-9.2" rx="2.6" ry="3.1" fill="url(#softPink)" transform="rotate(25 4.6 -9.2)"/>
+        <ellipse cx="8" cy="-4.2" rx="2" ry="2.6" fill="url(#softPink)" transform="rotate(40 8 -4.2)"/>
+      </g>
+    </g>
+
+    <g id="mist-right-paw" class="wave">
+      <path d="M199 552Q213 544 215 533Q213 511 231 513Q245 515 246 530Q247 542 233 544Q220 557 201 564Z" fill="url(#milk)"/>
+      <path d="M199 553L218 539Q216 552 201 563Z" fill="#b4a4a2" opacity=".65"/>
+      <path d="M215 535Q214 512 231 513Q245 515 246 530Q247 542 233 544Q220 557 201 564" fill="none" stroke="#886451" stroke-width="2.1"/>
+      <g transform="translate(229 532) rotate(18) scale(0.94)" opacity="0.9">
+        <ellipse cx="0" cy="0" rx="5.65" ry="6.6" fill="url(#softPink)" transform="rotate(-12 0 0)"/>
+        <ellipse cx="-7.3" cy="-6.6" rx="2.4" ry="3.1" fill="url(#softPink)" transform="rotate(-25 -7.3 -6.6)"/>
+        <ellipse cx="-2.1" cy="-10.2" rx="2.55" ry="3.1" fill="url(#softPink)" transform="rotate(-5 -2.1 -10.2)"/>
+        <ellipse cx="4.6" cy="-9.2" rx="2.6" ry="3.1" fill="url(#softPink)" transform="rotate(25 4.6 -9.2)"/>
+        <ellipse cx="8" cy="-4.2" rx="2" ry="2.6" fill="url(#softPink)" transform="rotate(40 8 -4.2)"/>
+      </g>
+    </g>
+
+  </g>
+
+</svg>

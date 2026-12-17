@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="211 401 296 324" width="296" height="324" stroke-linecap="round" stroke-linejoin="round" role="img">
+  <title>Catemy • sunny-kitten</title>
+  <defs>
+    <linearGradient id="ear" x2="0.7" y2="1">
+      <stop offset="0.000" stop-color="#ff8f8c" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ffb3a7" stop-opacity="1.00"/>
+    </linearGradient>
+
+    <linearGradient id="pad" x2="0.7" y2="1">
+      <stop offset="0.000" stop-color="#ffbdb4" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ff807f" stop-opacity="1.00"/>
+    </linearGradient>
+
+    <linearGradient id="red" x2="0" y2="1">
+      <stop offset="0.000" stop-color="#ff685b" stop-opacity="1.00"/>
+      <stop offset="0.500" stop-color="#d9131d" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ff4839" stop-opacity="1.00"/>
+    </linearGradient>
+
+    <linearGradient id="bell" x2="0" y2="1">
+      <stop offset="0.000" stop-color="#fff900" stop-opacity="1.00"/>
+      <stop offset="0.500" stop-color="#ffc20b" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ff8b00" stop-opacity="1.00"/>
+    </linearGradient>
+
+    <radialGradient id="milk" cx=".46" cy=".4" r=".68">
+      <stop offset="0.000" stop-color="#fffefa" stop-opacity="1.00"/>
+      <stop offset="0.333" stop-color="#fff7e9" stop-opacity="1.00"/>
+      <stop offset="0.667" stop-color="#fff3e1" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ffe3c7" stop-opacity="1.00"/>
+    </radialGradient>
+    <linearGradient id="ivory" x2="0.7" y2="1">
+      <stop offset="0.000" stop-color="#fffefb" stop-opacity="1.00"/>
+      <stop offset="0.500" stop-color="#fff8ed" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#fff5e8" stop-opacity="1.00"/>
+    </linearGradient>
+    <linearGradient id="amber" x2="0.7" y2="1">
+      <stop offset="0.000" stop-color="#ffad38" stop-opacity="1.00"/>
+      <stop offset="0.500" stop-color="#ffbe63" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ffa832" stop-opacity="1.00"/>
+    </linearGradient>
+    <radialGradient id="cheek" cx=".5" cy=".5" r=".5">
+      <stop offset="0.000" stop-color="#ffaba7" stop-opacity="0.94"/>
+      <stop offset="0.500" stop-color="#ffa9a4" stop-opacity="0.68"/>
+      <stop offset="1.000" stop-color="#ffaaa4" stop-opacity="0.00"/>
+    </radialGradient>
+    <linearGradient id="softPink" x2="0.7" y2="1">
+      <stop offset="0.000" stop-color="#ffb7af" stop-opacity="1.00"/>
+      <stop offset="0.500" stop-color="#ff938e" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ff7179" stop-opacity="1.00"/>
+    </linearGradient>
+    <linearGradient id="tongue" x2="0" y2="1">
+      <stop offset="0.000" stop-color="#ff6c70" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ff9491" stop-opacity="1.00"/>
+    </linearGradient>
+    <linearGradient id="lips" x2="0" y2="1">
+      <stop offset="0.000" stop-color="#ae2b21" stop-opacity="1.00"/>
+      <stop offset="0.500" stop-color="#e93735" stop-opacity="1.00"/>
+      <stop offset="1.000" stop-color="#ff6769" stop-opacity="1.00"/>
+    </linearGradient>
+    <linearGradient id="biscuit" x2="0" y2="1">
+      <stop offset="0.000" stop-color="#f7ceac" stop-opacity="0.00"/>
+      <stop offset="1.000" stop-color="#fab167" stop-opacity="0.69"/>
+    </linearGradient>
+  </defs>
+  <style>:root { --speed:1 }
+.glide,.sway,.wave,.float,.hop,.wag,.dream,.peek,.breathe,.eyes { transform-box:fill-box; transform-origin:center; animation:var(--move) calc(var(--time) * var(--speed)) ease-in-out infinite }
+.glide { --move:glide; --time:22s }
+.sway { --move:sway; --time:3.6s; transform-origin:50% 96% }
+#bell-charm { transform-origin:50% 4%; --time:2.3s }
+.wave { --move:sway; --time:2.5s; transform-origin:50% 95% }
+.float { --move:float; --time:3.8s }
+#butterfly { --move:fly; --time:4.2s }
+.hop { --move:hop; --time:5.4s; transform-origin:50% 92% }
+#coal-kitten { animation-delay:.7s }
+#honey-kitten { animation-delay:1.4s }
+#mist-kitten { animation-delay:2.1s }
+#sunny-kitten { animation-delay:2.8s }
+.wag { --move:wag; --time:2.7s; transform-origin:95% 75% }
+#honey-tail,#dream-tail { transform-origin:8% 76% }
+#dream-tail { --time:5s }
+.dream { --move:dream; --time:3.5s }
+.peek { --move:peek; --time:6.3s; transform-origin:50% 90% }
+.breathe { --move:breathe; --time:3.5s; transform-origin:50% 96% }
+@keyframes glide { 50% { transform:translateX(35px) } }
+@keyframes sway { 30% { transform:rotate(3deg) } 75% { transform:rotate(-3deg) } }
+@keyframes float { 50% { transform:translateY(-9px) rotate(2deg) } }
+@keyframes fly { 28% { transform:translate(-10px,-9px) rotate(12deg) } 68% { transform:translate(7px,-14px) rotate(-9deg) } }
+@keyframes hop { 0%,16%,100% { transform:none } 8% { transform:translateY(-10px) rotate(-1deg) } }
+@keyframes wag { 50% { transform:rotate(8deg) } }
+@keyframes dream { 55% { transform:translate(7px,-13px);opacity:.45 } }
+@keyframes peek { 35%,65% {transform:none} 50% { transform:rotate(4deg) translateY(3px) } }
+@keyframes breathe { 50% { transform:scale(1.012,1.044) } }
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+
+  <g id="sunny-kitten" class="hop">
+
+    <g id="sunny-tail" class="wag">
+      <path d="M315 639C291 641 274 641 257 625C241 609 219 626 231 647Q248 676 307 666Z" fill="url(#amber)" stroke="#b87840" stroke-width="2.1"/>
+      <path d="M256 664Q236 659 230 644C225 629 237 613 252 624L264 633Q249 643 256 664" fill="url(#milk)"/>
+      <path d="M284 641Q276 655 282 667L299 666L303 641Z" fill="#ed922e"/>
+      <path d="M233 643Q247 665 300 663L299 667Q243 669 233 643" fill="#d78435" opacity=".29"/>
+    </g>
+
+    <path d="M391 679L420 704C439 720 464 696 465 679Q465 655 442 657L430 643Z" fill="url(#milk)" stroke="#b87840" stroke-width="2.1"/>
+    <path d="M392 679Q422 672 434 651L440 657Q416 679 422 705Z" fill="url(#biscuit)"/>
+    <path d="M424 706C426 686 448 662 462 670Q469 683 449 701Q439 710 424 706" fill="#ffe6d2"/>
+    <path d="M442 657Q434 658 428 667" fill="none" stroke="#c2834b" stroke-width="1.6"/>
+    <g transform="translate(441 693) rotate(33) scale(1.04)">
+      <ellipse cx="0" cy="0" rx="7.3" ry="9.9" fill="url(#softPink)" transform="rotate(12 0 0)"/>
+      <ellipse cx="-8.6" cy="-12" rx="3.2" ry="5" fill="url(#softPink)" transform="rotate(5 -8.6 -12)"/>
+      <ellipse cx="-1" cy="-15.9" rx="3.1" ry="5.2" fill="url(#softPink)"/>
+      <ellipse cx="6.4" cy="-13" rx="3.3" ry="5" fill="url(#softPink)" transform="rotate(3 6.4 -13)"/>
+    </g>
+
+    <g id="sunny-right-paw" class="wave">
+      <path d="M413 565L453 543C490 522 505 566 474 579Q468 587 435 606Z" fill="url(#milk)" stroke="#b87840" stroke-width="2.1"/>
+      <path d="M474 579Q468 580 465 579" fill="none" stroke="#f3cfb1" stroke-width="1.2"/>
+      <ellipse cx="471" cy="561" rx="5.8" ry="7.4" fill="url(#pad)" transform="rotate(-28 471 561)"/>
+      <ellipse cx="465" cy="550" rx="3.1" ry="3.6" fill="url(#pad)" transform="rotate(-12 465 550)"/>
+      <ellipse cx="473" cy="551" rx="3.2" ry="3.5" fill="url(#pad)" transform="rotate(20 473 551)"/>
+      <ellipse cx="481" cy="557" rx="3.2" ry="2.7" fill="url(#pad)" transform="rotate(26 481 557)"/>
+    </g>
+
+    <path d="M324 575Q298 606 304 652Q290 654 289 680Q285 703 306 704Q313 705 319 700Q345 703 355 678C411 686 439 655 442 627Q444 591 428 564Z" fill="url(#milk)" stroke="#b87840" stroke-width="2.25"/>
+    <path d="M305 650L304 623L321 623Q325 647 305 650" fill="url(#amber)"/>
+    <path d="M291 689Q308 699 318 698Q337 701 354 675Q347 704 320 700Q298 710 291 689M355 675Q404 680 431 650Q411 685 355 677" fill="#dfa470" opacity=".34"/>
+    <path d="M303 686Q313 701 326 700M303 703Q300 700 303 696M304 652L304 663M354 680L355 675" fill="none" stroke="#b9804c" stroke-width="1.8"/>
+    <path d="M397 645L405 653M398 653L405 645" fill="none" stroke="#ffce9e" stroke-width="3.4"/>
+    <path d="M326 589Q397 622 430 574Q421 602 382 605Q348 605 326 589" fill="#eec3a6"/>
+    <path d="M316 574Q340 613 408 594Q429 587 430 566Z" fill="url(#red)" stroke="#bb200e" stroke-width="2.1"/>
+    <path d="M337 591Q398 595 427 571Q411 605 337 591" fill="#ff6552" opacity=".53"/>
+
+    <g id="sunny-left-paw" class="wave">
+      <path d="M326 588Q307 577 288 570C254 547 233 596 274 608Q302 623 323 624Q330 613 326 588Z" fill="url(#ivory)"/>
+      <path d="M326 588Q303 575 288 570C254 547 233 596 274 608Q302 623 323 624" fill="none" stroke="#b87840" stroke-width="2.15"/>
+      <path d="M254 591Q272 611 326 619L323 623Q266 615 254 591" fill="#ffebd6"/>
+      <ellipse cx="275" cy="587" rx="5.25" ry="7.25" fill="url(#pad)" transform="rotate(23 275 587)" opacity="0.83"/>
+      <ellipse cx="265" cy="591" rx="2.95" ry="2.8" fill="url(#pad)" transform="rotate(30 265 591)"/>
+      <ellipse cx="266" cy="582" rx="3.2" ry="3.3" fill="url(#pad)" transform="rotate(-26 266 582)"/>
+      <ellipse cx="273" cy="576" rx="3.3" ry="3.5" fill="url(#pad)" transform="rotate(-18 273 576)"/>
+    </g>
+
+    <path d="M271 519C267 498 257 446 281 453Q302 456 319 465Q334 456 353 454Q364 419 380 426Q391 431 412 462Q433 474 442 489C473 522 447 560 411 575Q372 591 329 587L289 569Q282 563 276 564Q266 545 271 519Z" fill="url(#milk)" stroke="#b87840" stroke-width="2.2"/>
+    <path d="M271 538Q273 519 272 517C268 498 258 447 281 454Q302 457 319 466L333 460Q352 500 287 533Z" fill="url(#amber)"/>
+    <path d="M354 455Q365 420 380 427Q391 432 411 463Q421 470 429 478Q391 480 354 455" fill="url(#amber)"/>
+    <path d="M353 455Q367 453 385 456" fill="none" stroke="#d88939" stroke-width="1.25"/>
+    <path d="M282 502Q277 484 279 466Q289 464 306 475Q295 482 282 502M370 453Q375 436 378 435Q388 443 396 457Z" fill="url(#ear)"/>
+    <path d="M279 563Q295 563 330 584Q412 593 447 539Q432 588 328 587Q293 569 279 563" fill="#ffdfc6" opacity=".52"/>
+
+    <g id="sunny-face">
+      <ellipse cx="323" cy="538" rx="19.575000000000003" ry="12.600000000000001" fill="url(#cheek)" transform="rotate(-15 323 538)" opacity="0.42"/>
+      <ellipse cx="323" cy="538" rx="14.5" ry="8.4" fill="#ffb5b1" transform="rotate(-15 323 538)" opacity="0.68"/>
+      <ellipse cx="322" cy="533.8" rx="9.57" ry="2.3520000000000003" fill="#fff6ed" transform="rotate(-15 322 533.8)" opacity="0.08"/>
+      <ellipse cx="434" cy="509" rx="15.66" ry="12.0" fill="url(#cheek)" transform="rotate(-17 434 509)" opacity="0.42"/>
+      <ellipse cx="434" cy="509" rx="11.6" ry="8" fill="#ffb5b1" transform="rotate(-17 434 509)" opacity="0.68"/>
+      <ellipse cx="433" cy="505.0" rx="7.656" ry="2.24" fill="#fff6ed" transform="rotate(-17 433 505.0)" opacity="0.08"/>
+      <g class="eyes">
+        <path d="M330 523C333 512 345 507 356 515M402 503C405 492 415 490 423 498" fill="none" stroke="#130f10" stroke-width="5.6"/>
+      </g>
+      <g transform="translate(386 513) rotate(-12) scale(1.0282 1.06)">
+        <path d="M-15 8C-14 17-9 36 1 36Q14 36 15 7Q6 9 0 2Q-6 9-15 8Z" fill="url(#lips)" stroke="#d42b26" stroke-width="1.3"/>
+        <path d="M-10 23C-5 14 8 15 10 27Q8 35 1 35Q-6 35-10 23Z" fill="url(#tongue)"/>
+        <path d="M-18 5Q-11 13 0 2Q11 13 18 5M0 2V0" fill="none" stroke="#c42d21" stroke-width="1.8"/>
+      </g>
+      <g transform="translate(385 509) rotate(-12) scale(1.12)">
+        <path d="M-5 0C-6-4 5-4 5-1Q5 1 0 4Q-4 2-5 0Z" fill="#ff8d7e"/>
+        <ellipse cx="-1.4" cy="-1" rx="1.7" ry="0.72" fill="#fff6d8" transform="rotate(-7 -1.4 -1)" opacity="0.44"/>
+      </g>
+    </g>
+
+    <g id="bell-charm" class="sway">
+      <ellipse cx="398" cy="602" rx="17" ry="17" fill="#bc6717" opacity="0.19"/>
+      <ellipse cx="398" cy="598" rx="16.4" ry="16.4" fill="url(#bell)"/>
+      <path d="M383 600L413 594" fill="none" stroke="#d7810a" stroke-width="1.65"/>
+      <ellipse cx="401" cy="601" rx="4.8" ry="3.3" fill="#994811" transform="rotate(-11 401 601)"/>
+      <path d="M401 602L403 610" fill="none" stroke="#964706" stroke-width="3.2"/>
+      <ellipse cx="394" cy="586" rx="3.3" ry="1.8" fill="#fff78b" transform="rotate(-17 394 586)"/>
+    </g>
+
+  </g>
+
+</svg>
