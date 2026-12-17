@@ -139,6 +139,8 @@ class TeacherParentSpecGapsDatabaseTest {
     assertEquals(1, recent.path("practiceAttempts").asInt());
     assertEquals(0, recent.path("practiceAiSupportUses").asInt());
     assertEquals(from, periodResponse.path("from").asText());
+    mvc.perform(get("/api/v1/teacher/students/{id}/learning", studentId).param("from", from).param("to", from)
+        .session(session(teacherId))).andExpect(status().isBadRequest());
 
     JsonNode history = json.readTree(mvc.perform(get("/api/v1/teacher/students/{id}/skills/{code}/history",
         studentId, skillCode).session(session(teacherId))).andExpect(status().isOk())
@@ -246,6 +248,14 @@ class TeacherParentSpecGapsDatabaseTest {
     for (JsonNode item : recommendations) ids.add(item.path("id").asLong());
     long before = db.queryForObject("select count(*) from aitutor.assignments where classroom_id=?",
         Long.class, classId);
+    List<Long> duplicated = new ArrayList<>(ids);
+    duplicated.add(ids.get(0));
+    mvc.perform(post("/api/v1/teacher/classes/{id}/recommendations/review-batch", classId)
+        .session(session(teacherId)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        .content(json.writeValueAsString(Map.of("recommendationIds", duplicated, "decision", "REJECTED"))))
+        .andExpect(status().isBadRequest());
+    assertEquals(0, db.queryForObject("select count(*) from aitutor.recommendations where "
+        + "classroom_id=? and status<>'PENDING'", Integer.class, classId), "A rejected batch changes nothing");
     mvc.perform(post("/api/v1/teacher/classes/{id}/recommendations/review-batch", classId)
         .session(session(teacherId)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
         .content(json.writeValueAsString(Map.of("recommendationIds", ids, "decision", "REJECTED"))))
