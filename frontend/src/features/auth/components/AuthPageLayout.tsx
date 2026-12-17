@@ -1,11 +1,6 @@
 import type { PropsWithChildren, ReactNode } from "react";
-import { Link } from "react-router-dom";
-import {
-  CatemyAvatarSvg,
-  CatemyHeroSceneSvg,
-  CatemyMiniCatSvg,
-} from "../../../components/ui/CatemyMascot";
-import "./authV4.css";
+import { LoginScene } from "../login-scene/LoginScene";
+import "../login-scene/catemyPanel.css";
 
 type AuthPageLayoutProps = PropsWithChildren<{
   eyebrow: string;
@@ -14,69 +9,26 @@ type AuthPageLayoutProps = PropsWithChildren<{
   footer?: ReactNode;
 }>;
 
-export function AuthPageLayout({
-  eyebrow,
-  title,
-  description,
-  footer,
-  children,
-}: AuthPageLayoutProps) {
+/**
+ * Account pages (register, email verification, password reset and change) share the Catemy login
+ * scene with a flexible card. UI only: every form inside keeps its own logic and API calls.
+ */
+export function AuthPageLayout({ eyebrow, title, description, footer, children }: AuthPageLayoutProps) {
   return (
-    <main className="auth-page is-v4">
-      <aside className="auth-showcase" aria-label="Giới thiệu Catemy">
-        <Link className="auth-v4-brand" to="/login">
-          <span className="auth-v4-brand-avatar" aria-hidden="true">
-            <CatemyAvatarSvg />
-          </span>
-          <span className="auth-v4-brand-name">Catemy</span>
-        </Link>
-
-        <div className="auth-showcase-content">
-          <p className="auth-showcase-eyebrow">
-            HỌC MỖI NGÀY · TIẾN BỘ TỪNG BƯỚC
-          </p>
-          <CatemyHeroSceneSvg className="auth-v4-hero-art" />
-          <h1>Trải nghiệm học tập thật vui cùng Catemy.</h1>
-          <div className="auth-showcase-points">
-            <div className="auth-v4-point">
-              <CatemyMiniCatSvg variant="yellow" className="auth-v4-point-cat" />
-              <div>
-                <strong>Học dễ hiểu</strong>
-                <span>Hướng dẫn từng bước</span>
-              </div>
-            </div>
-            <div className="auth-v4-point">
-              <CatemyMiniCatSvg variant="blue" className="auth-v4-point-cat" />
-              <div>
-                <strong>Tiến bộ rõ ràng</strong>
-                <span>Luyện tập cùng AI Tutor</span>
-              </div>
-            </div>
-          </div>
+    <LoginScene variant="panel" label={title}>
+      <div className="cl-panel-wrap">
+        <span className="cl-panel-ear is-left" aria-hidden="true" />
+        <span className="cl-panel-ear is-right" aria-hidden="true" />
+        <div className="cl-panel">
+        <header className="cl-panel-header">
+          <p className="cl-panel-kicker">{eyebrow}</p>
+          <h1 id="auth-page-title">{title}</h1>
+          <p>{description}</p>
+        </header>
+        {children}
+        {footer && <footer className="cl-panel-footer">{footer}</footer>}
         </div>
-
-        <p className="auth-showcase-footer">
-          Catemy · Nền tảng học tập và cá nhân hóa cùng AI Tutor
-        </p>
-      </aside>
-
-      <section className="auth-content" aria-labelledby="auth-page-title">
-        <Link className="auth-v4-brand auth-v4-brand--mobile" to="/login">
-          <span className="auth-v4-brand-avatar" aria-hidden="true">
-            <CatemyAvatarSvg />
-          </span>
-          <span className="auth-v4-brand-name">Catemy</span>
-        </Link>
-        <div className="auth-card">
-          <header className="auth-card-header">
-            <p className="auth-kicker">{eyebrow}</p>
-            <h1 id="auth-page-title">{title}</h1>
-            <p>{description}</p>
-          </header>
-          {children}
-          {footer && <footer className="auth-card-footer">{footer}</footer>}
-        </div>
-      </section>
-    </main>
+      </div>
+    </LoginScene>
   );
 }

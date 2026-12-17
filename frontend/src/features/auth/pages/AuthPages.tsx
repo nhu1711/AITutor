@@ -213,6 +213,7 @@ export function RegisterPage() {
             {...register("username")}
           />
         </label>
+        <p className="auth-hint">Viết liền, không dấu, không khoảng trắng; có thể dùng chữ, số và dấu _ . -</p>
         <label className="auth-field" htmlFor="email">
           <span>Email</span>
           <Input
@@ -491,6 +492,13 @@ export function ChangePasswordPage() {
       }}
       schema={changePasswordSchema}
       title="Đổi mật khẩu"
+      footer={
+        <p>
+          <button type="button" className="auth-back-link" onClick={() => navigate(-1)}>
+            Quay lại trang trước
+          </button>
+        </p>
+      }
     />
   );
 }

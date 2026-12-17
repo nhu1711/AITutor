@@ -10,7 +10,13 @@ import "./valley.css";
  * their greetings are static markup from the design; the form passed as children is the real one.
  * The 3D valley loads lazily and falls back to the SVG landscape when WebGL is unavailable.
  */
-export function LoginScene({ children }: { children: ReactNode }) {
+/**
+ * variant "login": the designed cat-shaped card with the login form placed inside it.
+ * variant "panel": same scene, with a flexible card for longer forms (register, OTP, passwords).
+ */
+export function LoginScene({ children, variant = "login", label = "Đăng nhập Catemy" }: {
+  children: ReactNode; variant?: "login" | "panel"; label?: string;
+}) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pauseRef = useRef<HTMLInputElement>(null);
@@ -35,14 +41,16 @@ export function LoginScene({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="catemy-login" ref={rootRef}>
+    <div className={`catemy-login ${variant === "panel" ? "is-panel" : ""}`} ref={rootRef}>
       <input ref={pauseRef} className="sr" type="checkbox" id="pause" aria-label="Tạm dừng chuyển động" />
       <main className="screen">
         <canvas id="valley" ref={canvasRef} aria-hidden="true" />
         <div className="scene">
           <div className="catemy-login-fragment" dangerouslySetInnerHTML={{ __html: scene }} />
-          <section className="account" aria-label="Đăng nhập Catemy">
-            <div className="catemy-login-fragment" dangerouslySetInnerHTML={{ __html: cardArt }} />
+          <section className="account" aria-label={label}>
+            {variant === "login"
+              ? <div className="catemy-login-fragment" dangerouslySetInnerHTML={{ __html: cardArt }} />
+              : null}
             {children}
           </section>
         </div>
