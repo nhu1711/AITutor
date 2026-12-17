@@ -7,6 +7,7 @@ import com.aitutor.modules.parent.dto.ParentDtos.Child;
 import com.aitutor.modules.parent.dto.ParentDtos.LinkCode;
 import com.aitutor.modules.parent.dto.ParentDtos.Progress;
 import com.aitutor.modules.parent.dto.ParentDtos.Report;
+import com.aitutor.modules.parent.dto.ParentDtos.SkillHistory;
 import com.aitutor.modules.parent.service.ParentLinkService;
 import com.aitutor.modules.auth.security.AuthRateLimiter;
 import jakarta.servlet.http.HttpSession;
@@ -95,6 +96,14 @@ public class ParentController {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
       @RequestParam(required = false) String timeZone, HttpSession session) {
     return service.report(session, studentId, from, to, timeZone);
+  }
+
+  @GetMapping("/children/{studentId}/skills/{skillCode}/history")
+  public SkillHistory skillHistory(@PathVariable long studentId, @PathVariable String skillCode,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+      @RequestParam(required = false) String timeZone, HttpSession session) {
+    return service.skillHistory(session, studentId, skillCode, from, to, timeZone);
   }
 
   public record LinkRequest(@NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String code) {}

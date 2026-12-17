@@ -10,10 +10,10 @@ public final class ParentDtos {
   public record SkillProgress(String skillCode, String skillName, String masteryLevel,
       double masteryScore, int practiceAttempts, int practiceCorrect, int hintUses,
       int completedAssessments, Integer latestAssessmentCorrect, Integer latestAssessmentTotal,
-      String latestAssessmentAt) {}
+      String latestAssessmentAt, int aiSupportUses) {}
   public record Activity(String kind, long activityId, String title, String skillCodes,
       Boolean correct, Integer correctCount, Integer totalCount, int hintCount,
-      String occurredAt, Long elapsedMs) {}
+      String occurredAt, Long elapsedMs, int aiSupportCount) {}
   public record Assignment(long assignmentId, String title, String kind, String status,
       String assignedAt, String availableFrom, String dueAt, int contentCount) {}
   public record AssignmentDetail(long assignmentId, String title, String kind, String status,
@@ -27,5 +27,18 @@ public final class ParentDtos {
       int practiceCorrect, Integer practiceAccuracyPercent, int hintUses,
       int completedAssessments, int assessmentCorrect, int assessmentQuestions,
       Integer assessmentAccuracyPercent, int assignedWork, int completedWork,
-      long studyTimeMs, List<SkillProgress> skills) {}
+      long studyTimeMs, List<SkillProgress> skills, int aiSupportUses) {}
+
+  /** Mastery recorded when one Assessment completed (assessment_result_snapshots). */
+  public record MasteryPoint(long sessionId, String completedAt, String masteryLevel,
+      int correctCount, int questionCount, double normalizedScore) {}
+
+  /**
+   * UC-22 (7a): read-only history of one skill for a period. {@code currentMasteryLevel} is the
+   * level at read time; {@code masteryHistory} only contains levels actually recorded by completed
+   * Assessments in the period and is never reconstructed from the current level.
+   */
+  public record SkillHistory(long studentId, String skillCode, String skillName,
+      String currentMasteryLevel, double currentMasteryScore, String from, String to,
+      List<Activity> practice, List<Activity> assessments, List<MasteryPoint> masteryHistory) {}
 }

@@ -89,6 +89,10 @@ public class ParentRepository {
         + "(select coalesce(sum(a.hint_count),0) from aitutor.attempts a join aitutor.exercise_skills es on es.exercise_id=a.exercise_id "
         + "where a.student_id=u.id and es.skill_id=s.id and a.context='PRACTICE' and a.status='SUBMITTED' "
         + "and a.submitted_at>=? and a.submitted_at<?) hint_uses,"
+        + "(select count(*) from aitutor.hint_usages h join aitutor.attempts a on a.id=h.attempt_id "
+        + "where h.source='AI' and a.student_id=u.id and a.context='PRACTICE' and a.status='SUBMITTED' "
+        + "and exists(select 1 from aitutor.exercise_skills es where es.exercise_id=a.exercise_id and es.skill_id=s.id) "
+        + "and a.submitted_at>=? and a.submitted_at<?) ai_support_uses,"
         + "(select count(*) from aitutor.assessment_sessions x where x.student_id=u.id and x.skill_id=s.id "
         + "and x.status='COMPLETED' and x.completed_at>=? and x.completed_at<?) completed_assessments,"
         + "(select x.correct_count from aitutor.assessment_sessions x where x.student_id=u.id and x.skill_id=s.id "
@@ -103,18 +107,60 @@ public class ParentRepository {
         + "left join aitutor.mastery m on m.student_id=u.id and m.skill_id=s.id where u.id=? order by s.code",
         fromTimestamp, toTimestamp, fromTimestamp, toTimestamp, fromTimestamp, toTimestamp,
         fromTimestamp, toTimestamp, fromTimestamp, toTimestamp, fromTimestamp, toTimestamp,
-        fromTimestamp, toTimestamp, studentId);
+        fromTimestamp, toTimestamp, fromTimestamp, toTimestamp, studentId);
   }
 
   public List<Map<String, Object>> practiceActivities(long studentId, Instant from, Instant to) {
     return db.queryForList("select a.id activity_id,e.title,coalesce(string_agg(distinct s.code,', ' order by s.code),'') skill_codes,"
         + "a.is_correct,a.hint_count,a.started_at,a.submitted_at,"
+        + "(select count(*) from aitutor.hint_usages h where h.attempt_id=a.id and h.source='AI') ai_support_count,"
         + "greatest(0,(extract(epoch from (a.submitted_at-a.started_at))*1000)::bigint) elapsed_ms "
         + "from aitutor.attempts a join aitutor.exercises e on e.id=a.exercise_id "
         + "left join aitutor.exercise_skills es on es.exercise_id=e.id left join aitutor.skills s on s.id=es.skill_id "
         + "where a.student_id=? and a.context='PRACTICE' and a.status='SUBMITTED' "
         + "and a.submitted_at>=? and a.submitted_at<? group by a.id,e.title order by a.submitted_at desc,a.id desc",
         studentId, timestamp(from), timestamp(to));
+  }
+
+  public Map<String, Object> childSkill(long studentId, String skillCode) {
+    var rows = db.queryForList("select s.id skill_id,s.code skill_code,s.name skill_name,"
+        + "coalesce(m.mastery_level,'NOT_STARTED') mastery_level,coalesce(m.mastery_score,0) mastery_score "
+        + "from aitutor.users u join aitutor.skills s on s.review_status='APPROVED' and s.code=? "
+        + "and (s.grade_id=u.grade_id or exists (select 1 from aitutor.classroom_students cs "
+        + "join aitutor.classrooms c on c.id=cs.classroom_id where cs.student_id=u.id and c.grade_id=s.grade_id)) "
+        + "left join aitutor.mastery m on m.student_id=u.id and m.skill_id=s.id where u.id=?", skillCode, studentId);
+    return rows.isEmpty() ? null : rows.get(0);
+  }
+
+  public List<Map<String, Object>> skillPracticeActivities(long studentId, long skillId, Instant from, Instant to) {
+    return db.queryForList("select a.id activity_id,e.title,s.code skill_codes,a.is_correct,a.hint_count,"
+        + "a.started_at,a.submitted_at,"
+        + "(select count(*) from aitutor.hint_usages h where h.attempt_id=a.id and h.source='AI') ai_support_count,"
+        + "greatest(0,(extract(epoch from (a.submitted_at-a.started_at))*1000)::bigint) elapsed_ms "
+        + "from aitutor.attempts a join aitutor.exercises e on e.id=a.exercise_id "
+        + "join aitutor.exercise_skills es on es.exercise_id=e.id and es.skill_id=? "
+        + "join aitutor.skills s on s.id=es.skill_id "
+        + "where a.student_id=? and a.context='PRACTICE' and a.status='SUBMITTED' "
+        + "and a.submitted_at>=? and a.submitted_at<? order by a.submitted_at desc,a.id desc",
+        skillId, studentId, timestamp(from), timestamp(to));
+  }
+
+  public List<Map<String, Object>> skillAssessments(long studentId, long skillId, Instant from, Instant to) {
+    return db.queryForList("select x.id activity_id,a.title,s.code skill_codes,x.correct_count,x.total_count,"
+        + "x.started_at,x.completed_at,"
+        + "greatest(0,(extract(epoch from (x.completed_at-x.started_at))*1000)::bigint) elapsed_ms "
+        + "from aitutor.assessment_sessions x join aitutor.assessments a on a.id=x.assessment_id "
+        + "join aitutor.skills s on s.id=x.skill_id where x.student_id=? and x.skill_id=? and x.status='COMPLETED' "
+        + "and x.completed_at>=? and x.completed_at<? order by x.completed_at desc,x.id desc",
+        studentId, skillId, timestamp(from), timestamp(to));
+  }
+
+  /** Mastery levels recorded at Assessment completion; never inferred from the current level. */
+  public List<Map<String, Object>> masterySnapshots(long studentId, long skillId, Instant from, Instant to) {
+    return db.queryForList("select r.session_id,r.completed_at,r.mastery_level,r.correct_count,"
+        + "r.question_count,r.normalized_score from aitutor.assessment_result_snapshots r "
+        + "where r.student_id=? and r.skill_id=? and r.completed_at>=? and r.completed_at<? "
+        + "order by r.completed_at,r.session_id", studentId, skillId, timestamp(from), timestamp(to));
   }
 
   public List<Map<String, Object>> assessments(long studentId, Instant from, Instant to) {

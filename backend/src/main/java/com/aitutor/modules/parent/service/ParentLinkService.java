@@ -10,6 +10,8 @@ import com.aitutor.modules.parent.dto.ParentDtos.LinkCode;
 import com.aitutor.modules.parent.dto.ParentDtos.Progress;
 import com.aitutor.modules.parent.dto.ParentDtos.Report;
 import com.aitutor.modules.parent.dto.ParentDtos.SkillProgress;
+import com.aitutor.modules.parent.dto.ParentDtos.MasteryPoint;
+import com.aitutor.modules.parent.dto.ParentDtos.SkillHistory;
 import com.aitutor.modules.parent.repository.ParentRepository;
 import jakarta.servlet.http.HttpSession;
 import java.nio.charset.StandardCharsets;
@@ -159,7 +161,38 @@ public class ParentLinkService {
     return new Report(studentId, range.from().toString(), range.to().toString(), practiceAttempts,
         practiceCorrect, percent(practiceCorrect, practiceAttempts), hints, assessments,
         assessmentCorrect, assessmentTotal, percent(assessmentCorrect, assessmentTotal),
-        assigned.size(), completed, studyTimeMs, skills);
+        assigned.size(), completed, studyTimeMs, skills,
+        activities.stream().mapToInt(Activity::aiSupportCount).sum());
+  }
+
+  @Transactional(readOnly = true)
+  public SkillHistory skillHistory(HttpSession session, long studentId, String skillCode,
+      LocalDate from, LocalDate to, String timeZone) {
+    authorizeChild(session, studentId);
+    DateRange range = range(from, to, zone(timeZone));
+    if (skillCode == null || skillCode.isBlank() || skillCode.length() > 40)
+      throw new IllegalArgumentException("Không tìm thấy kỹ năng của học sinh.");
+    var skill = repo.childSkill(studentId, skillCode.trim());
+    if (skill == null) throw new IllegalArgumentException("Không tìm thấy kỹ năng của học sinh.");
+    long skillId = longNumber(skill.get("skill_id"));
+    var practice = repo.skillPracticeActivities(studentId, skillId, range.start(), range.end()).stream()
+        .map(row -> new Activity("PRACTICE", longNumber(row.get("activity_id")), text(row.get("title")),
+            text(row.get("skill_codes")), row.get("is_correct") == null ? null
+                : Boolean.valueOf(row.get("is_correct").toString()), null, null,
+            number(row.get("hint_count")), instant(row.get("submitted_at")), longNumber(row.get("elapsed_ms")),
+            number(row.get("ai_support_count")))).toList();
+    var assessments = repo.skillAssessments(studentId, skillId, range.start(), range.end()).stream()
+        .map(row -> new Activity("ASSESSMENT", longNumber(row.get("activity_id")), text(row.get("title")),
+            text(row.get("skill_codes")), null, nullableNumber(row.get("correct_count")),
+            nullableNumber(row.get("total_count")), 0, instant(row.get("completed_at")),
+            longNumber(row.get("elapsed_ms")), 0)).toList();
+    var history = repo.masterySnapshots(studentId, skillId, range.start(), range.end()).stream()
+        .map(row -> new MasteryPoint(longNumber(row.get("session_id")), instant(row.get("completed_at")),
+            text(row.get("mastery_level")), number(row.get("correct_count")),
+            number(row.get("question_count")), decimal(row.get("normalized_score")))).toList();
+    return new SkillHistory(studentId, text(skill.get("skill_code")), text(skill.get("skill_name")),
+        text(skill.get("mastery_level")), decimal(skill.get("mastery_score")), range.from().toString(),
+        range.to().toString(), practice, assessments, history);
   }
 
   private long authorizeChild(HttpSession session, long studentId) {
@@ -187,7 +220,8 @@ public class ParentLinkService {
         decimal(row.get("mastery_score")), number(row.get("practice_attempts")),
         number(row.get("practice_correct")), number(row.get("hint_uses")),
         number(row.get("completed_assessments")), nullableNumber(row.get("latest_correct")),
-        nullableNumber(row.get("latest_total")), instant(row.get("latest_at")))).toList();
+        nullableNumber(row.get("latest_total")), instant(row.get("latest_at")),
+        number(row.get("ai_support_uses")))).toList();
   }
 
   private List<Activity> activities(long studentId, DateRange range) {
@@ -195,12 +229,13 @@ public class ParentLinkService {
     for (var row : repo.practiceActivities(studentId, range.start(), range.end())) {
       items.add(new Activity("PRACTICE", longNumber(row.get("activity_id")), text(row.get("title")),
           text(row.get("skill_codes")), row.get("is_correct") == null ? null : Boolean.valueOf(row.get("is_correct").toString()),
-          null, null, number(row.get("hint_count")), instant(row.get("submitted_at")), longNumber(row.get("elapsed_ms"))));
+          null, null, number(row.get("hint_count")), instant(row.get("submitted_at")), longNumber(row.get("elapsed_ms")),
+          number(row.get("ai_support_count"))));
     }
     for (var row : repo.assessments(studentId, range.start(), range.end())) {
       items.add(new Activity("ASSESSMENT", longNumber(row.get("activity_id")), text(row.get("title")),
           text(row.get("skill_codes")), null, nullableNumber(row.get("correct_count")),
-          nullableNumber(row.get("total_count")), 0, instant(row.get("completed_at")), longNumber(row.get("elapsed_ms"))));
+          nullableNumber(row.get("total_count")), 0, instant(row.get("completed_at")), longNumber(row.get("elapsed_ms")), 0));
     }
     items.sort(Comparator.comparing(Activity::occurredAt, Comparator.nullsLast(Comparator.reverseOrder())));
     return List.copyOf(items);
