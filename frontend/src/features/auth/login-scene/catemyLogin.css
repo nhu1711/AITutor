@@ -1,0 +1,301 @@
+
+
+.catemy-login *{ box-sizing:border-box }
+.catemy-login{ --ink:#332052; --blue:#065fff; --speed:1; }
+.catemy-login{ margin:0; background:#9ce2ff; color:var(--ink); font-family:Nunito,"Segoe UI",sans-serif; font-weight:750; }
+.catemy-login button,.catemy-login input{ font:inherit; color:inherit; padding:0; border:0; background:none; }
+.catemy-login button,.catemy-login .brand{ cursor:pointer }
+.catemy-login button,.catemy-login a,.catemy-login input{ -webkit-tap-highlight-color:transparent }
+.catemy-login :focus-visible,.catemy-login #pause:focus-visible ~ main .brand{ outline:3px solid #1461dd; outline-offset:4px }
+.catemy-login .sr{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+.catemy-login .screen{ min-height:100svh; overflow:hidden; display:grid; place-items:center }
+.catemy-login .scene{ position:relative; width:min(100vw,177.6833svh); aspect-ratio:1672/941; container-type:inline-size }
+.catemy-login .layer,.catemy-login .brand{ position:absolute; display:block; pointer-events:none; overflow:visible }
+
+.catemy-login .scene{ display:grid; grid-template-columns:635fr 1037fr; grid-template-rows:100%; isolation:isolate }
+.catemy-login #landscape{ left:50%; top:50%; width:100vw; height:100svh; transform:translate(-50%,-50%); overflow:hidden; z-index:-1 }
+.catemy-login .welcome{ min-width:0; display:grid; grid-template-rows:14% 8% 78%; align-items:center; transform:translateX(clamp(-8cqw, calc(25cqw - 25vw), 0px)) }
+.catemy-login .brand{ position:relative; margin-left:11%; width:43%; pointer-events:auto; border-radius:2cqw; cursor:pointer }
+.catemy-login .brand svg{ display:block; width:100%; overflow:visible }
+.catemy-login .motto{
+  margin:0 auto; display:flex; justify-content:center; align-items:center; gap:.62em;
+  position:relative; white-space:nowrap; width:max-content; padding:.63em 1.45em;
+  font-size:1.16cqw; font-weight:950; line-height:1.35; text-transform:uppercase;
+  letter-spacing:.017em; color:#392157; border-radius:99em;
+  background:linear-gradient(#fff38b 0%,#ffe645 28%,#ffd31b 95%);
+  box-shadow:inset 0 .105em .18em #fff7aa,0 .15em #ffaf04,0 .4em .65em #136f9a22;
+  text-shadow:0 1px #fff498;
+}
+.catemy-login .motto i{ width:.31em; height:.31em; border-radius:50%; background:#a35b10 }
+.catemy-login .motto::before,.catemy-login .motto::after{ content:""; position:absolute; width:.45em; height:1.12em; border-radius:1em; background:#ffcf00; left:-1.06em; top:-.39em; transform:rotate(-44deg) }
+.catemy-login .motto::after{ top:.75em; left:-1.6em; transform:rotate(-86deg) }
+.catemy-login #kitten-band{ position:relative; width:100%; align-self:start }
+.catemy-login .account{ position:relative; min-width:0; transform:translateX(clamp(0px, calc(16vw - 16cqw), 6cqw)) scale(.945); transform-origin:45% 50% }
+.catemy-login #card-art{ top:0; left:0; width:100% }
+.catemy-login .login{ position:absolute; left:10.7%; top:28.055%; width:66.63%; text-align:center }
+.catemy-login .lead,.catemy-login .join{ font-size:1.388cqw; letter-spacing:-.052cqw; color:#5e5a87; margin:0; font-weight:740; line-height:1.38 }
+.catemy-login .field{ margin:1.893cqw .33cqw 0 .825cqw; text-align:left }
+.catemy-login .field+.field{ margin-top:1.092cqw }
+.catemy-login .field label{ display:block; margin:0 0 .245cqw .68cqw; letter-spacing:-.045cqw; font-size:1.424cqw; font-weight:1000; line-height:1.25 }
+.catemy-login .entry{ position:relative; display:flex; align-items:center; height:3.87cqw; border:.1196cqw solid #d0d3f6; border-radius:1.56cqw; background:linear-gradient(115deg,#ededfb,#f0f0fc 56%,#ededfa); transition:background .2s,border-color .2s,box-shadow .2s }
+.catemy-login .entry:focus-within{ border-color:#8b84cc; background:white; box-shadow:0 0 0 .25cqw #7464cf22 }
+.catemy-login .entry input{ width:100%; min-width:0; height:100%; border-radius:inherit; outline:none; padding:0 4.4cqw 0 5.96cqw; letter-spacing:-.045cqw; font-weight:820; font-size:1.55cqw; color:#100c1d; caret-color:var(--blue) }
+.catemy-login input::placeholder{ color:#08070e; opacity:1 }
+.catemy-login input:focus::placeholder{ opacity:0 }
+.catemy-login #password::placeholder{ font-family:Arial,sans-serif; font-size:1.47cqw; letter-spacing:-.015cqw }
+.catemy-login .entry svg{ position:absolute; left:1.86cqw; width:2cqw; height:2.1cqw; pointer-events:none; fill:url(#lavender) }
+.catemy-login .entry .hidden-eye{ left:auto; right:1.55cqw; width:2.32cqw; color:#9090be; fill:none }
+.catemy-login #password:not(:placeholder-shown) ~ .hidden-eye{ display:none }
+.catemy-login .link{ font-weight:950; color:var(--blue); letter-spacing:-.042cqw; }
+.catemy-login .link:hover{ text-decoration:underline; text-underline-offset:.16em }
+.catemy-login .forgot{ display:flex; justify-content:flex-end; margin:.815cqw .89cqw 0; font-size:1.30cqw; line-height:1.4 }
+.catemy-login .action{ display:flex; width:100%; align-items:center; justify-content:center; border-radius:8cqw; font-size:2.30cqw; letter-spacing:-.062cqw; font-weight:1000; transition:transform .2s,filter .2s; gap:1.12cqw }
+.catemy-login .primary{ margin-top:1.315cqw; height:5.04cqw; background:linear-gradient(#fff277,#ffdf25 28%,#ffcf04 89%,#ffbd01); border:.13cqw solid #ffe047; border-bottom-color:#ffb004; box-shadow:0 .22cqw #ff9f00,0 .63cqw .72cqw #e67e2040,inset 0 .17cqw .37cqw #fff589; text-shadow:0 .08cqw #fff55a }
+.catemy-login .primary svg{ width:3.3cqw }
+.catemy-login .secondary{ height:4.34cqw; margin-top:1.34cqw; font-size:1.738cqw; background:#fff; border:.135cqw solid #362257; box-shadow:0 .16cqw #362257; gap:.85cqw; width:99.9%; transform:translateX(-.1cqw) }
+.catemy-login .secondary svg{ width:2.12cqw }
+.catemy-login .action:hover{ filter:brightness(1.045); transform:translateY(-.14cqw) }
+.catemy-login .action:active{ transform:translateY(.14cqw) }
+.catemy-login .join{ border-top:.095cqw solid #e8e5ee; margin-top:1.46cqw; padding-top:1.22cqw }
+.catemy-login .join .link{ margin-left:.22em; font-size:1.04em; vertical-align:baseline }
+
+.catemy-login .glide,.catemy-login .sway,.catemy-login .wave,.catemy-login .float,.catemy-login .wag,.catemy-login .dream{ transform-box:fill-box; transform-origin:center; animation:var(--move) calc(var(--time) * var(--speed)) ease-in-out infinite }
+.catemy-login .glide{ --move:cl-glide; --time:22s }
+.catemy-login .sway{ --move:cl-sway; --time:3.6s; transform-origin:50% 96% }
+.catemy-login #bell-charm{ transform-origin:50% 4%; --time:2.3s }
+.catemy-login .wave{ --move:cl-sway; --time:2.5s; transform-origin:50% 95% }
+.catemy-login .float{ --move:cl-float; --time:3.8s }
+.catemy-login #butterfly{ --move:cl-fly; --time:4.2s }
+.catemy-login .wag{ --move:cl-wag; --time:2.7s; transform-origin:95% 75% }
+.catemy-login #honey-tail,.catemy-login #dream-tail{ transform-origin:8% 76% }
+.catemy-login #dream-tail{ --time:5s }
+.catemy-login .dream{ --move:cl-dream; --time:3.5s }
+
+.catemy-login #kitten-band{ aspect-ratio:635/690 }
+.catemy-login #card-art{ position:absolute; aspect-ratio:1038/941; pointer-events:none }
+.catemy-login .band-art,.catemy-login .panel-art{ width:100%; height:100%; inset:0 }
+.catemy-login .brand label{ display:block; cursor:pointer }
+.catemy-login .pet{ position:absolute; display:block; overflow:visible; pointer-events:none;
+  cursor:pointer; touch-action:manipulation; border-radius:40%; -webkit-user-select:none; user-select:none }
+.catemy-login .pet svg{ display:block; width:100%; height:100%; overflow:visible; pointer-events:none;
+  filter:drop-shadow(0 3px 1.8px #78340e21); transition:filter .2s }
+.catemy-login .pet svg > g,.catemy-login .pet-logo rect{ pointer-events:visiblePainted }
+.catemy-login .pet-nap{ width:18.305%; height:18.066%; right:.68%; top:78.64% }
+.catemy-login .pet-logo svg{ filter:none }
+.catemy-login .pet-logo{ pointer-events:auto }
+.catemy-login .pet:focus-visible{ outline:3px dashed #5c4acb }
+.catemy-login .pet:focus-visible svg,.catemy-login .pet:has(+ .selected) svg{ filter:drop-shadow(0 0 4px #fbfcff) }
+@media (hover:hover) {
+ .catemy-login .pet:hover svg{ filter:brightness(1.04) drop-shadow(0 0 3px white) drop-shadow(0 5px 4px #91591438) }
+ .catemy-login .pet-logo:hover{ background:#ffdb3126 }
+}
+.catemy-login .pet:active svg{ filter:brightness(1.14) drop-shadow(0 0 4px #fff392) }
+.catemy-login .pet svg{ transform-origin:50% 75% }
+.catemy-login .pet-nap svg{ aspect-ratio:190/170 }
+.catemy-login .pet:active{ cursor:pointer }
+.catemy-login #sunny-kitten,.catemy-login .landing.sunny{ --slot:0; --lift:-35px; --angle:-3deg; --drift:-4px }
+.catemy-login #coal-kitten,.catemy-login .landing.coal{ --slot:1; --lift:-29px; --angle:3deg; --drift:3px }
+.catemy-login #peek{ --slot:2; --lift:-18px; --angle:4deg; --drift:-4px }
+.catemy-login #honey-kitten,.catemy-login .landing.honey{ --slot:3; --lift:-36px; --angle:3deg; --drift:6px }
+.catemy-login #bow-kitten,.catemy-login .landing.bow{ --slot:4; --lift:-26px; --angle:-5deg; --drift:7px }
+.catemy-login #mist-kitten,.catemy-login .landing.mist{ --slot:5; --lift:-33px; --angle:-3deg; --drift:-5px }
+.catemy-login #sleep-desktop,.catemy-login .landing.sleeping{ --slot:6; --lift:-19px; --angle:-2deg; --drift:-3px }
+
+.catemy-login #bow-kitten,.catemy-login #coal-kitten,.catemy-login #honey-kitten,.catemy-login #mist-kitten,.catemy-login #sunny-kitten,.catemy-login #peek,.catemy-login #sleep-desktop,.catemy-login .landing{
+  transform-box:fill-box; transform-origin:50% 91%;
+  animation:cl-leap calc(12.6s * var(--speed)) linear calc(var(--slot) * 1.8s * var(--speed)) infinite;
+}
+.catemy-login #peek{ transform-origin:50% 93%; animation-name:cl-look-up }
+.catemy-login #sleep-desktop{ animation-name:cl-wake }
+.catemy-login .landing{ animation-name:cl-shadow; transform-origin:center; opacity:.42; filter:blur(3px) }
+.catemy-login .landing.bow{opacity:0;animation:none} .catemy-login .landing.coal{opacity:.23} .catemy-login .landing.sleeping{ opacity:.37 }
+@keyframes cl-leap {
+  0%,12%,100% { transform:none; animation-timing-function:ease-in-out }
+  1.55% { transform:translateY(2px) scale(1.036,.944); animation-timing-function:cubic-bezier(.24,.78,.42,1) }
+  5.55% { transform:translate(var(--drift),var(--lift)) rotate(var(--angle)) scale(.995,1.023); animation-timing-function:cubic-bezier(.55,0,.85,.43) }
+  9.2% { transform:scale(1.04,.943); animation-timing-function:ease-out }
+  10.65% { transform:scale(.992,1.015); animation-timing-function:ease-in-out }
+}
+@keyframes cl-look-up {
+  0%,12%,100% { transform:none; animation-timing-function:ease-in-out }
+  1.6% { transform:translateY(4px) rotate(-2deg); animation-timing-function:ease-out }
+  5.3% { transform:translate(-5px,-16px) rotate(5deg) scale(1.04); animation-timing-function:ease-in-out }
+  7% { transform:translate(-4px,-15px) rotate(2deg) scale(1.03); animation-timing-function:ease-in-out }
+  10.6% { transform:translateY(2px); animation-timing-function:ease-out }
+}
+@keyframes cl-wake {
+  0%,13%,100% { transform:none; animation-timing-function:ease-in-out }
+  2% { transform:scale(1.03,.94); animation-timing-function:ease-in-out }
+  6% { transform:translate(-3px,-16px) rotate(-3deg) scale(1.02,1.02); animation-timing-function:ease-in-out }
+  11% { transform:scale(1.015,.972); animation-timing-function:ease-out }
+}
+@keyframes cl-shadow {
+  0%,12%,100% { transform:none; animation-timing-function:ease-in-out }
+  1.55% { transform:scale(1.055,1); animation-timing-function:ease-out }
+  5.55% { transform:scale(.68,.65); opacity:.16; animation-timing-function:ease-in }
+  9.2% { transform:scale(1.04,1); animation-timing-function:ease-out }
+}
+
+.catemy-login .wish{
+  --box:min(258px,78vw); --gap:12px; --pin:50%;
+  width:var(--box); overflow:visible; border-radius:23px; margin:0; padding:14px 16px 15px;
+  border:2px solid #fff; background:linear-gradient(138deg,#fff,#fffdf4);
+  color:#423867; text-align:left; font-size:clamp(14px,1.04vw,17px); line-height:1.37; font-weight:750;
+  position:fixed; inset:auto; left:calc(50% - var(--box) / 2); bottom:52%;
+  box-shadow:inset 0 -4px 0 #ffedba,0 7px 17px #38295433,0 2px 3px #46332920;
+  transform-origin:var(--pin) 100%; pointer-events:none; text-wrap:pretty;
+}
+.catemy-login .wish:popover-open{ animation:cl-say-hi .34s cubic-bezier(.18,1.35,.42,1) both }
+.catemy-login .wish::backdrop{ background:transparent; pointer-events:none }
+.catemy-login .wish strong{ display:flex; align-items:center; gap:6px; font-weight:1000; color:var(--accent); line-height:1.25; margin:0 0 6px; letter-spacing:-.018em; font-size:1.07em }
+.catemy-login .wish strong svg{ flex:none }
+@keyframes cl-say-hi { from { opacity:0; transform:scale(.83) translateY(5px) } to { opacity:1; transform:none } }
+@supports (left:anchor(center)) {
+  .catemy-login .wish{
+    --half:calc(var(--box) / 2);
+    left:clamp(10px,calc(anchor(center) - var(--half)),calc(100% - var(--box) - 10px));
+    bottom:clamp(12px,calc(anchor(top) + var(--gap)),calc(100% - 167px));
+  }
+  .catemy-login .wish::after{ content:""; position:absolute; left:var(--pin); bottom:-11px; width:18px; height:18px;
+    background:#fffdf6; border-radius:0 0 4px; transform:translateX(-50%) rotate(45deg); box-shadow:3px 3px 0 #ffedba }
+  .catemy-login .wish-mist{ --pin:43% }
+  .catemy-login .wish-nap{ --pin:76%; --gap:-3px }
+  .catemy-login .wish-peek,.catemy-login .wish-logo{ top:calc(anchor(bottom) + 10px); bottom:auto; transform-origin:var(--pin) 0 }
+  .catemy-login .wish-peek::after,.catemy-login .wish-logo::after{ bottom:auto; top:-9px; background:#fff; box-shadow:none }
+  .catemy-login .wish-peek{ --pin:54% }
+  @media (min-width:901px) and (aspect-ratio > 5/4) {
+    .catemy-login .wish-peek{ --box:clamp(222px,17vw,274px); top:clamp(7px,calc(anchor(center) - 75px),calc(100vh - 155px)); left:calc(anchor(left) - var(--box) - 10px); transform-origin:100% 50%; font-size:clamp(14px,1.02vw,16px); padding:10px 14px 13px }
+    .catemy-login .wish-peek::after{ left:100%; top:49%; background:#fffdf9 }
+    .catemy-login .wish-nap{ --box:230px; --pin:72%; }
+    .catemy-login .wish-logo{ --pin:50% }
+  }
+  .catemy-login .wish-logo{ --pin:35% }
+  @media (max-width:900px),(max-aspect-ratio:5/4) {
+    .catemy-login .wish{ --box:min(229px,76vw); font-size:14px; padding:12px 14px 14px; }
+    .catemy-login .wish-mist{ --pin:28% }
+    .catemy-login .wish-logo{ --pin:37% }
+    .catemy-login .wish-peek{ --pin:84% }
+    .catemy-login .wish-nap{ --pin:85% }
+    .catemy-login .wish-honey{ --pin:73% }
+  }
+}
+
+@keyframes cl-glide { 50% { transform:translateX(35px) } }
+@keyframes cl-sway { 30% { transform:rotate(3deg) } 75% { transform:rotate(-3deg) } }
+@keyframes cl-float { 50% { transform:translateY(-9px) rotate(2deg) } }
+@keyframes cl-fly { 28% { transform:translate(-10px,-9px) rotate(12deg) } 68% { transform:translate(7px,-14px) rotate(-9deg) } }
+@keyframes cl-wag { 50% { transform:rotate(8deg) } }
+@keyframes cl-dream { 55% { transform:translate(7px,-13px);opacity:.45 } }
+.catemy-login #pause:checked ~ main *{ animation-play-state:paused!important }
+@media (prefers-reduced-motion:reduce) { .catemy-login *{ animation:none!important; transition:none!important } }
+@media (max-aspect-ratio:5/4), (max-width:900px) {
+  .catemy-login{ background:linear-gradient(#89dcff,#d2f6ff 44%,#9fde5f 70%,#97d436) }
+  .catemy-login .screen{ align-items:start; padding:1rem 0 0 }
+  .catemy-login .scene{ width:min(100%,760px); aspect-ratio:auto; height:min(173vw,1315px); min-height:100svh }
+  .catemy-login .welcome,.catemy-login .account{ display:contents }
+  .catemy-login .scene{ display:block }
+  .catemy-login #landscape{ width:208%; height:auto; transform:none; overflow:visible; left:-12%; top:auto; bottom:0 }
+  .catemy-login .brand{ position:absolute; left:50%; transform:translateX(-50%); top:0; width:26%; margin:0 }
+  .catemy-login .motto{ position:absolute; top:9.2cqw; left:50%; transform:translateX(-50%); font-size:2cqw }
+  .catemy-login #kitten-band{ position:absolute }
+  .catemy-login #card-art{ width:108%; left:2.4%; top:18cqw }
+  .catemy-login .login{ left:14%; width:72%; top:45.1cqw }
+  .catemy-login .lead,.catemy-login .join{ font-size:2.66cqw; letter-spacing:-.09cqw }
+  .catemy-login .field{ margin:3.1cqw 1.5cqw 0 }
+  .catemy-login .field+.field{ margin-top:1.7cqw }
+  .catemy-login .field label{ font-size:2.85cqw; margin:0 0 .42cqw 1.25cqw }
+  .catemy-login .entry{ height:7.25cqw; border-radius:3cqw; border-width:.24cqw }
+  .catemy-login .entry input{ font-size:max(16px,2.9cqw); padding:0 8cqw 0 10cqw }
+  .catemy-login #password::placeholder{ font-size:3cqw }
+  .catemy-login .entry svg{ left:3cqw; width:4cqw; height:4cqw }
+  .catemy-login .entry .hidden-eye{ width:4.2cqw; right:3cqw }
+  .catemy-login .forgot{ margin:1cqw 1.4cqw 0; font-size:2.6cqw }
+  .catemy-login .primary{ height:9cqw; margin-top:2.2cqw; font-size:4.35cqw; gap:1.9cqw }
+  .catemy-login .primary svg{ width:6cqw }
+  .catemy-login .secondary{ height:7.7cqw; margin-top:2.4cqw; font-size:3.3cqw; border-width:.26cqw; gap:1.55cqw }
+  .catemy-login .secondary svg{ width:4cqw }
+  .catemy-login .join{ margin-top:2.3cqw; padding-top:1.75cqw }
+  .catemy-login #flight,.catemy-login #mushroom,.catemy-login #flowers{ display:none }
+  .catemy-login #pet-nap{ width:17%; right:9%; top:85%; height:auto }
+  .catemy-login #kitten-band{ top:116cqw; width:50%; left:25% }
+}
+@media (max-width:560px) {
+  .catemy-login .screen{ padding-top:12px }
+  .catemy-login .scene{ height:calc(122vw + 438px) }
+  .catemy-login .brand{ width:30%; left:50% }
+  .catemy-login .motto{ font-size:2.75cqw; top:10.7cqw }
+  .catemy-login #card-art{ top:21cqw; width:111%; left:1.1% }
+  .catemy-login #frame{ clip-path:inset(0 0 62% 0) }
+  .catemy-login #card-flower,.catemy-login #submit-spark{ display:none }
+  .catemy-login #pet-nap{ top:calc(28cqw + 377px); right:12%; width:18%; height:auto }
+  .catemy-login .scene::after{ content:""; position:absolute; top:58cqw; left:1.95%; width:96.5%; height:calc(-8cqw + 408px); background:radial-gradient(#fffdfc,#fff9f5); border:5px solid #fff; border-bottom-color:#ffe9d7; border-top:0; border-radius:0 0 15% 15% / 0 0 9% 9%; box-sizing:border-box; box-shadow:0 5px 16px #42778035 }
+  .catemy-login #card-art,.catemy-login .brand,.catemy-login .login,.catemy-login #kitten-band{ z-index:1 }
+  .catemy-login .login{ top:50cqw; left:8%; width:84% }
+  .catemy-login .lead{ font-size:clamp(12.5px,3.3cqw,16px); letter-spacing:-.035em; line-height:18px; min-height:36px; display:grid; align-items:center }
+  .catemy-login .field,.catemy-login .field+.field{ margin:10px 0 0 }
+  .catemy-login .field label{ font-size:15px; margin:0 0 4px 6px; line-height:20px }
+  .catemy-login .entry{ height:44px; border-radius:16px; border-width:1.5px }
+  .catemy-login .entry input{ padding:0 44px 0 46px }
+  .catemy-login .entry svg{ width:20px; height:22px; left:13px }
+  .catemy-login .entry .hidden-eye{ width:22px; right:14px }
+  .catemy-login #password::placeholder{ font-size:15px }
+  .catemy-login .forgot{ margin:4px 4px 0; font-size:14px; line-height:28px }
+  .catemy-login .primary{ margin-top:10px; font-size:22px; height:48px; box-shadow:0 3px #ff9f00,0 7px 9px #e67e2038 }
+  .catemy-login .primary svg{ width:31px }
+  .catemy-login .secondary{ margin-top:14px; height:44px; font-size:17px; border-width:1.5px; box-shadow:0 1.5px #362257 }
+  .catemy-login .secondary svg{ width:21px }
+  .catemy-login .join{ margin-top:13px; padding-top:11px; font-size:clamp(13px,3.48cqw,16px); line-height:22px }
+  .catemy-login #kitten-band{ top:calc(50cqw + 426px); width:66%; left:17% }
+  .catemy-login #shrubs{ transform:translateX(150px) }
+  .catemy-login #landscape{ width:230%; bottom:0; left:-24%; top:auto }
+}
+
+.catemy-login .drift{ animation:cl-cloud-scroll 26s ease-in-out infinite }
+.catemy-login .drift:nth-child(2){ animation-duration:17s; animation-delay:-8s }
+.catemy-login .drift:nth-child(3){ animation-duration:32s; animation-delay:-18s }
+.catemy-login .trunk,.catemy-login .petals,.catemy-login .meadow,.catemy-login .foreground{ transform-box:fill-box; transform-origin:50% 100%; animation:cl-breeze 8s ease-in-out infinite }
+.catemy-login .trunk:nth-child(even){ animation-delay:-2.7s; animation-duration:9.8s }
+.catemy-login .petals{ animation:cl-blossom 4.8s ease-in-out infinite; filter:drop-shadow(1px 3px 2px #437e2d38) }
+.catemy-login .petals:nth-child(even){ animation-delay:-2s }
+.catemy-login .foreground{ animation:cl-soft-shift 14s ease-in-out infinite }
+.catemy-login .meadow{ animation:cl-soft-shift 8s ease-in-out infinite reverse }
+.catemy-login .twinkle{ animation:cl-sparkling 5.3s ease-in-out infinite; transform-box:fill-box; transform-origin:center }
+.catemy-login .sun-dust circle{ animation:cl-drift-up 8.8s ease-in-out infinite }
+.catemy-login #mushroom{ filter:drop-shadow(3px 5px 3px #74891b35) }
+@keyframes cl-cloud-scroll { 0%,100% { transform:translate(-12px,0) } 50% { transform:translate(29px,-6px) } }
+@keyframes cl-breeze { 0%,100% {transform:rotate(-.65deg)} 55% {transform:rotate(1.45deg)} }
+@keyframes cl-blossom { 0%,100% { transform:rotate(-5deg) } 50% { transform:rotate(7deg) } }
+@keyframes cl-soft-shift { 0%,100% {transform:translateX(-2px)} 50% {transform:translateX(2px)} }
+@keyframes cl-sparkling {
+  0%,55%,100% { opacity:0; transform:scale(.45) rotate(0) }
+  70% { opacity:.86; transform:scale(1.06) rotate(18deg) }
+  89% { opacity:0; transform:scale(.65) rotate(38deg) }
+}
+@keyframes cl-drift-up {
+  0% { opacity:0; transform:translate(-5px,10px) }
+  34% { opacity:.74; transform:translate(4px,-8px) }
+  66% { opacity:.63; transform:translate(-3px,-26px) }
+  100% { opacity:0; transform:translate(8px,-51px) }
+}
+@media (max-width:560px) { .catemy-login .foreground,.catemy-login .meadow{ display:none } }
+
+
+.catemy-login #landscape .trunk{animation-duration:5.7s}
+.catemy-login #landscape .peach-left{animation-delay:-1.2s;animation-duration:6.3s}
+.catemy-login #landscape .apple-right{animation-delay:-3.4s;animation-duration:5.9s}
+.catemy-login #landscape .gold-mid{animation-delay:-2.8s}
+.catemy-login #landscape .trunk path[stroke="#fffbd6"]{animation:cl-canopy-light 5.2s ease-in-out infinite}
+.catemy-login #landscape .trunk:nth-child(odd) path[stroke="#fffbd6"]{animation-delay:-2s}
+.catemy-login #landscape ellipse[fill="url(#backLight)"]{animation:cl-sun-peek 9.8s ease-in-out infinite}
+@keyframes cl-canopy-light {0%,100%{opacity:.29} 35%{opacity:.68} 70%{opacity:.37} 82%{opacity:.48}}
+@keyframes cl-sun-peek {0%,100%{opacity:.32} 42%{opacity:.85} 64%{opacity:.48} 81%{opacity:.64}}
+
+
+/* React integration: raw design fragments keep their place in the original grid. */
+.catemy-login .catemy-login-fragment{ display:contents }
+.catemy-login .login-alert{ margin:.2em 0 .4em; padding:.55em .9em; border-radius:.9em; background:#fef2f2; color:#b91c1c; font-size:.82em; font-weight:800 }
+.catemy-login .action:disabled{ opacity:.7; cursor:progress }
+.catemy-login a.link{ text-decoration:none }
+/* The app's global .login (AuthLayout) adds a margin; the design positions the form itself. */
+.catemy-login form.login{ margin:0 }
