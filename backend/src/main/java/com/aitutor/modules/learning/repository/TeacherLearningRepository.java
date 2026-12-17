@@ -1,5 +1,7 @@
 package com.aitutor.modules.learning.repository;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.annotation.Profile;
@@ -40,41 +42,70 @@ public class TeacherLearningRepository {
   }
 
   public Map<String, Object> practiceMetrics(long studentId, long skillId) {
+    return practiceMetrics(studentId, skillId, null, null);
+  }
+
+  /** Practice metrics for an optional period; {@code to} is exclusive. */
+  public Map<String, Object> practiceMetrics(long studentId, long skillId, Instant from, Instant to) {
     return db.queryForMap("select count(*) attempts, "
         + "count(*) filter (where a.is_correct=true) correct, "
-        + "coalesce(sum(a.hint_count),0) hints from aitutor.attempts a "
+        + "coalesce(sum(a.hint_count),0) hints, "
+        + "coalesce(sum((select count(*) from aitutor.hint_usages h where h.attempt_id=a.id "
+        + "and h.source='AI')),0) ai_support from aitutor.attempts a "
         + "join aitutor.exercise_skills es on es.exercise_id=a.exercise_id "
-        + "where a.student_id=? and es.skill_id=? and a.context='PRACTICE' and a.status='SUBMITTED'",
-        studentId, skillId);
+        + "where a.student_id=? and es.skill_id=? and a.context='PRACTICE' and a.status='SUBMITTED' "
+        + "and (?::timestamptz is null or a.submitted_at>=?) and (?::timestamptz is null or a.submitted_at<?)",
+        studentId, skillId, ts(from), ts(from), ts(to), ts(to));
   }
 
   public List<Map<String, Object>> sessions(long studentId, long skillId) {
+    return sessions(studentId, skillId, null, null);
+  }
+
+  public List<Map<String, Object>> sessions(long studentId, long skillId, Instant from, Instant to) {
     return db.queryForList("select id,attempt_number,correct_count,total_count,started_at,completed_at "
         + "from aitutor.assessment_sessions where student_id=? and skill_id=? and status='COMPLETED' "
-        + "order by completed_at desc,id desc", studentId, skillId);
+        + "and (?::timestamptz is null or completed_at>=?) and (?::timestamptz is null or completed_at<?) "
+        + "order by completed_at desc,id desc", studentId, skillId, ts(from), ts(from), ts(to), ts(to));
   }
 
   public List<Map<String, Object>> practiceAttempts(long studentId, long skillId) {
+    return practiceAttempts(studentId, skillId, null, null);
+  }
+
+  public List<Map<String, Object>> practiceAttempts(long studentId, long skillId, Instant from, Instant to) {
     return db.queryForList("select a.id,e.code exercise_code,v.version_number,a.context,a.attempt_number,"
-        + "a.is_correct,a.hint_count,a.started_at,a.submitted_at "
+        + "a.is_correct,a.hint_count,a.started_at,a.submitted_at,"
+        + "(select count(*) from aitutor.hint_usages h where h.attempt_id=a.id and h.source='AI') ai_support_count "
         + "from aitutor.attempts a join aitutor.exercises e on e.id=a.exercise_id "
         + "join aitutor.exercise_versions v on v.id=a.exercise_version_id "
         + "join aitutor.exercise_skills es on es.exercise_id=a.exercise_id "
         + "where a.student_id=? and es.skill_id=? and a.context='PRACTICE' and a.status='SUBMITTED' "
-        + "order by a.submitted_at desc,a.id desc", studentId, skillId);
+        + "and (?::timestamptz is null or a.submitted_at>=?) and (?::timestamptz is null or a.submitted_at<?) "
+        + "order by a.submitted_at desc,a.id desc", studentId, skillId, ts(from), ts(from), ts(to), ts(to));
   }
 
   public List<Map<String, Object>> assessmentAttempts(long studentId, long skillId) {
+    return assessmentAttempts(studentId, skillId, null, null);
+  }
+
+  public List<Map<String, Object>> assessmentAttempts(long studentId, long skillId, Instant from, Instant to) {
     return db.queryForList("select a.id,e.code exercise_code,v.version_number,a.context,a.attempt_number,"
         + "a.is_correct,a.hint_count,a.started_at,a.submitted_at,a.assessment_session_id "
         + "from aitutor.attempts a join aitutor.assessment_sessions x on x.id=a.assessment_session_id "
         + "join aitutor.exercises e on e.id=a.exercise_id "
         + "join aitutor.exercise_versions v on v.id=a.exercise_version_id "
         + "where x.student_id=? and x.skill_id=? and x.status='COMPLETED' and a.status='SUBMITTED' "
-        + "order by x.completed_at desc,a.id", studentId, skillId);
+        + "and (?::timestamptz is null or x.completed_at>=?) and (?::timestamptz is null or x.completed_at<?) "
+        + "order by x.completed_at desc,a.id", studentId, skillId, ts(from), ts(from), ts(to), ts(to));
   }
 
   public List<Map<String, Object>> errors(long studentId, long skillId) {
+    return errors(studentId, skillId, null, null);
+  }
+
+  /** Error evidence from valid Attempts submitted within an optional period (BR-08). */
+  public List<Map<String, Object>> errors(long studentId, long skillId, Instant from, Instant to) {
     return db.queryForList("select et.code,et.name,count(*) occurrences,max(ee.detected_at) last_observed_at "
         + "from aitutor.error_evidences ee join aitutor.error_types et on et.id=ee.error_type_id "
         + "join aitutor.attempts a on a.id=ee.attempt_id "
@@ -82,6 +113,10 @@ public class TeacherLearningRepository {
         + "where a.student_id=? and ((a.context='PRACTICE' and exists "
         + "(select 1 from aitutor.exercise_skills es where es.exercise_id=a.exercise_id and es.skill_id=?)) "
         + "or (a.context='ASSESSMENT' and x.skill_id=? and x.status='COMPLETED')) "
-        + "group by et.code,et.name order by occurrences desc,et.code", studentId, skillId, skillId);
+        + "and (?::timestamptz is null or a.submitted_at>=?) and (?::timestamptz is null or a.submitted_at<?) "
+        + "group by et.code,et.name order by occurrences desc,et.code", studentId, skillId, skillId,
+        ts(from), ts(from), ts(to), ts(to));
   }
+
+  private static Timestamp ts(Instant value) { return value == null ? null : Timestamp.from(value); }
 }
