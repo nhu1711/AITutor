@@ -1,0 +1,54 @@
+/* Shared Teacher/Parent UI. Scoped with the tp- prefix so Student/Admin styles are untouched. */
+:root {
+  --tp-brand: var(--brand, #168a9c);
+  --tp-brand-soft: #e5f7fa;
+  --tp-ink: #172033;
+  --tp-muted: #667085;
+  --tp-line: #e3ebf2;
+  --tp-surface: #ffffff;
+  --tp-radius: 14px;
+  --tp-success: #047857;
+  --tp-success-soft: #ecfdf5;
+  --tp-warning: #b45309;
+  --tp-warning-soft: #fffbeb;
+  --tp-danger: #b91c1c;
+  --tp-danger-soft: #fef2f2;
+}
+.tp-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.tp-mastery { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px;
+  font-size: 0.82rem; font-weight: 700; white-space: nowrap; background: #f2f4f7; color: var(--tp-muted); }
+.tp-mastery.is-mastered { background: var(--tp-success-soft); color: var(--tp-success); }
+.tp-mastery.is-nearly { background: var(--tp-brand-soft); color: #0e6b79; }
+.tp-mastery.is-developing { background: var(--tp-warning-soft); color: var(--tp-warning); }
+
+.tp-stat { display: grid; gap: 4px; padding: 16px 18px; background: var(--tp-surface); border: 1px solid var(--tp-line);
+  border-radius: var(--tp-radius); min-width: 0; }
+.tp-stat.is-brand { border-color: #b9e6ee; background: linear-gradient(180deg, #f3fcfd, #fff); }
+.tp-stat.is-warning { border-color: #fde68a; }
+.tp-stat-label { color: var(--tp-muted); font-size: 0.85rem; font-weight: 600; }
+.tp-stat-value { font-size: 1.6rem; font-weight: 800; color: var(--tp-ink); line-height: 1.2; }
+.tp-stat-value small { font-size: 0.95rem; margin-left: 2px; color: var(--tp-muted); }
+.tp-stat-value.is-empty { font-size: 1.1rem; color: var(--tp-muted); }
+.tp-stat-hint { font-size: 0.8rem; color: var(--tp-muted); }
+
+.tp-date-range { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; border: 0; padding: 0; margin: 0; }
+.tp-date-range legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
+.tp-date-range label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--tp-muted); }
+.tp-date-range input { padding: 8px 10px; border: 1px solid var(--tp-line); border-radius: 10px; color: var(--tp-ink); }
+.tp-field-error { flex-basis: 100%; margin: 0; color: var(--tp-danger); font-size: 0.85rem; }
+
+.tp-link-btn { background: none; border: 0; padding: 8px 4px; color: var(--tp-brand); font-weight: 700; cursor: pointer; }
+.tp-btn { border-radius: 10px; padding: 9px 16px; font-weight: 700; border: 1px solid transparent; cursor: pointer; }
+.tp-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.tp-btn.is-primary { background: var(--tp-brand); color: #fff; }
+.tp-btn.is-danger { background: var(--tp-danger); color: #fff; }
+.tp-btn.is-ghost { background: #fff; border-color: var(--tp-line); color: var(--tp-ink); }
+
+.tp-dialog-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px;
+  background: rgba(16, 24, 40, 0.45); }
+.tp-dialog { width: min(100%, 460px); background: #fff; border-radius: 16px; padding: 22px 22px 18px;
+  box-shadow: 0 20px 50px rgba(16, 24, 40, 0.2); }
+.tp-dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.tp-dialog-body { color: var(--tp-muted); }
+.tp-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
