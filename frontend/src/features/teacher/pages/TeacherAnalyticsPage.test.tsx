@@ -33,7 +33,7 @@ describe("TeacherAnalyticsPage", () => {
     }]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
-    expect(await screen.findByText("Đã luyện ít nhất 2 lượt, chưa làm bài đánh giá")).toBeInTheDocument();
+    expect(await screen.findByText("Đã luyện 2 lượt, chưa làm bài đánh giá")).toBeInTheDocument();
     expect(screen.queryByText("Chưa bắt đầu")).not.toBeInTheDocument();
   });
 
