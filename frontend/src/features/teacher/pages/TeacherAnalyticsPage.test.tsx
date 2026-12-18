@@ -131,10 +131,12 @@ describe("TeacherAnalyticsPage", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
-    const studentDisclosure = await screen.findByText(/An · 1 lần quan sát từ 1 lượt làm riêng biệt/);
-    expect(await screen.findByText("Đếm đối tượng · Chọn thiếu đối tượng")).toBeInTheDocument();
+    fireEvent.click(await screen.findByText("Chọn thiếu đối tượng"));
+    expect(screen.getByText("Đếm đối tượng", { selector: ".tc-error-group-heading small" })).toBeInTheDocument();
+    const studentDisclosure = await screen.findByText("An", { selector: ".tc-error-student-name" });
     expect(screen.queryByText(/NUM-01/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Ngưỡng kỹ thuật tạm thời: cùng loại lỗi/)).toBeInTheDocument();
+    expect(screen.getByText("Ngưỡng nhóm: 2 lượt làm riêng biệt.")).toBeInTheDocument();
+    expect(screen.getByTitle(/Một lỗi đơn lẻ chưa đủ bằng chứng/)).toBeInTheDocument();
     fireEvent.click(studentDisclosure);
     await waitFor(() => expect(evidenceOccurrencesMock).toHaveBeenCalledWith(
       5, "NUM-01", "OBJECT_SELECTION_INCOMPLETE", 42,
@@ -162,13 +164,15 @@ describe("TeacherAnalyticsPage", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
-    expect(await screen.findByText("Đếm đồ vật · Lỗi đếm")).toBeInTheDocument();
-    expect(screen.getByText("Đọc số · Lỗi đọc")).toBeInTheDocument();
+    expect(await screen.findByText("Lỗi đếm")).toBeInTheDocument();
+    expect(screen.getByText("Đếm đồ vật", { selector: ".tc-error-group-heading small" })).toBeInTheDocument();
+    expect(screen.getByText("Lỗi đọc")).toBeInTheDocument();
+    expect(screen.getByText("Đọc số", { selector: ".tc-error-group-heading small" })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox", { name: "Lọc nhóm lỗi theo kỹ năng" }), {
       target: { value: "NUM-02" },
     });
-    expect(screen.queryByText("Đếm đồ vật · Lỗi đếm")).not.toBeInTheDocument();
-    expect(screen.getByText("Đọc số · Lỗi đọc")).toBeInTheDocument();
+    expect(screen.queryByText("Lỗi đếm")).not.toBeInTheDocument();
+    expect(screen.getByText("Lỗi đọc")).toBeInTheDocument();
   });
 
   it("separates stable patterns from single-attempt potential difficulties", async () => {

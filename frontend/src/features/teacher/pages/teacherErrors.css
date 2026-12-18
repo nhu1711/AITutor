@@ -176,3 +176,251 @@
   }
   .teacher-campus .tc-errors-hero p { width: 100%; max-width: 100%; font-size: 12px; line-height: 1.35; }
 }
+
+.teacher-campus .tc-errors-evidence .tc-error-threshold {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-threshold-info {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid #ded9ef;
+  border-radius: 50%;
+  color: var(--purple);
+  cursor: help;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-groups {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-group {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--lift);
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-group-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(100px, 18%);
+  align-items: center;
+  gap: 14px;
+  min-height: 80px;
+  padding: 15px 18px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-group-summary::-webkit-details-marker { display: none; }
+.teacher-campus .tc-errors-evidence .tc-error-group-summary:hover { background: #fcfbff; }
+
+.teacher-campus .tc-errors-evidence .tc-error-group-heading {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-group-heading strong {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-group-heading small {
+  margin: 0;
+  color: var(--muted);
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-group-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-group-stats span {
+  padding: 6px 9px;
+  border-radius: 999px;
+  background: #f2edff;
+  color: #5b438f;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-group-stats span + span {
+  background: #e9f7f3;
+  color: #28765e;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-severity {
+  display: block;
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eeeaf7;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-severity > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #a895ef, #ffbd4b);
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-group-content {
+  padding: 16px 18px 18px;
+  border-top: 1px solid var(--border);
+  background: #fdfcff;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 260px);
+  align-items: end;
+  gap: 12px;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-left: 39px;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-search svg {
+  position: absolute;
+  left: 13px;
+  color: var(--muted);
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-search input,
+.teacher-campus .tc-errors-evidence .tc-error-student-sort select {
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid #dddaf1;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-search input {
+  width: 100%;
+  padding: 0 10px 0 0;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-sort {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-sort select { width: 100%; padding: 0 10px; color: var(--ink); }
+
+.teacher-campus .tc-errors-evidence .tc-error-student-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-list > li { min-width: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+
+.teacher-campus .tc-errors-evidence .tc-error-student-chip {
+  overflow: hidden;
+  border: 1px solid #e4e0ef;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-chip > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 45px;
+  padding: 6px 9px;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-chip > summary::-webkit-details-marker { display: none; }
+.teacher-campus .tc-errors-evidence .tc-error-student-chip > summary:hover { background: #faf9ff; }
+
+.teacher-campus .tc-errors-evidence .tc-error-avatar {
+  display: inline-grid;
+  flex: 0 0 29px;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border-radius: 50%;
+  background: #eee9ff;
+  color: var(--purple);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-count {
+  flex: none;
+  margin-left: auto;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: #fff3d8;
+  color: #936012;
+  font-size: 10px;
+  font-weight: 850;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-student-chip[open] > summary { border-bottom: 1px solid var(--border); }
+.teacher-campus .tc-errors-evidence .tc-error-student-chip > p { padding: 0 10px; color: var(--muted); font-size: 12px; }
+
+.teacher-campus .tc-errors-evidence .tc-error-show-more {
+  min-height: 38px;
+  margin-top: 12px;
+  padding: 0 13px;
+  border: 1px solid #ddd6f2;
+  border-radius: 10px;
+  background: #f6f2ff;
+  color: var(--purple);
+  font-weight: 800;
+}
+
+.teacher-campus .tc-errors-evidence .tc-error-no-students { margin: 12px 0 0; color: var(--muted); }
+
+@media (max-width: 700px) {
+  .teacher-campus .tc-errors-evidence .tc-error-group-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    padding: 14px;
+  }
+  .teacher-campus .tc-errors-evidence .tc-error-group-stats { gap: 6px; }
+  .teacher-campus .tc-errors-evidence .tc-error-severity { margin-top: 2px; }
+  .teacher-campus .tc-errors-evidence .tc-error-group-content { padding: 12px; }
+  .teacher-campus .tc-errors-evidence .tc-error-student-controls { grid-template-columns: minmax(0, 1fr); }
+}

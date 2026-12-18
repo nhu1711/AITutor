@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Info, Search } from "lucide-react";
 import { useAuth } from "../../../app/auth";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
@@ -304,13 +305,13 @@ function EvidenceOccurrenceDetails({
 
   return (
     <details
-      className="teacher-evidence-student"
+      className="teacher-evidence-student tc-error-student-chip"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>
-        {student.fullName} · {student.occurrences} lần quan sát từ {student.attemptCount} lượt làm
-        riêng biệt
-        {student.attemptCount < 2 ? " — quan sát đơn lẻ" : " — đạt ngưỡng nhóm lặp lại"}
+      <summary title={`${student.occurrences} lần quan sát trong ${student.attemptCount} lượt làm riêng biệt`}>
+        <span className="tc-error-avatar" aria-hidden="true">{studentInitials(student.fullName)}</span>
+        <span className="tc-error-student-name">{student.fullName}</span>
+        <span className="tc-error-student-count">{student.occurrences} lần</span>
       </summary>
       {open &&
         (occurrences.isLoading ? (
@@ -344,6 +345,93 @@ function EvidenceOccurrenceDetails({
             ))}
           </ol>
         ))}
+    </details>
+  );
+}
+
+function studentInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts.length > 1 ? parts[parts.length - 2][0] : "") + (parts.at(-1)?.[0] ?? "?")).toLocaleUpperCase();
+}
+
+function EvidenceGroupCard({
+  classroomId,
+  group,
+  skillName,
+  maxOccurrences,
+}: {
+  classroomId: number;
+  group: TeacherEvidenceGroup;
+  skillName: string;
+  maxOccurrences: number;
+}) {
+  const [studentSearch, setStudentSearch] = useState("");
+  const [sortOrder, setSortOrder] = useState<"MOST" | "LEAST">("MOST");
+  const [showAllStudents, setShowAllStudents] = useState(false);
+  const matchingStudents = useMemo(() => {
+    const query = studentSearch.trim().toLocaleLowerCase();
+    return group.students
+      .filter((student) => !query || student.fullName.toLocaleLowerCase().includes(query))
+      .sort((a, b) => {
+        const countOrder = sortOrder === "MOST" ? b.occurrences - a.occurrences : a.occurrences - b.occurrences;
+        return countOrder || a.fullName.localeCompare(b.fullName, "vi");
+      });
+  }, [group.students, sortOrder, studentSearch]);
+  const shownStudents = showAllStudents ? matchingStudents : matchingStudents.slice(0, 8);
+  const severity = Math.max(5, Math.round((group.occurrences / Math.max(1, maxOccurrences)) * 100));
+
+  return (
+    <details className="tc-error-group">
+      <summary className="tc-error-group-summary">
+        <span className="tc-error-group-heading">
+          <strong>{group.errorName}</strong>
+          <small>{skillName}</small>
+        </span>
+        <span className="tc-error-group-stats">
+          <span>{group.occurrences} lần</span>
+          <span>{group.affectedStudents} học sinh</span>
+        </span>
+        <span className="tc-error-severity" role="meter" aria-valuemin={0} aria-valuemax={maxOccurrences} aria-valuenow={group.occurrences} aria-label={`Mức độ tương đối: ${group.occurrences} lần ghi nhận`}>
+          <span style={{ width: `${severity}%` }} />
+        </span>
+      </summary>
+      <div className="tc-error-group-content">
+        <div className="tc-error-student-controls">
+          <label className="tc-error-student-search">
+            <Search aria-hidden="true" size={16} />
+            <input
+              type="search"
+              aria-label={`Tìm học sinh trong nhóm ${group.errorName}`}
+              placeholder="Tìm học sinh"
+              value={studentSearch}
+              onChange={(event) => setStudentSearch(event.target.value)}
+            />
+          </label>
+          <label className="tc-error-student-sort">
+            <span>Sắp xếp</span>
+            <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as "MOST" | "LEAST")}>
+              <option value="MOST">Số lần nhiều nhất</option>
+              <option value="LEAST">Số lần ít nhất</option>
+            </select>
+          </label>
+        </div>
+        {shownStudents.length ? (
+          <ul className="teacher-evidence-students tc-error-student-list">
+            {shownStudents.map((student) => (
+              <li key={student.studentId}>
+                <EvidenceOccurrenceDetails classroomId={classroomId} group={group} student={student} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="tc-error-no-students">Không tìm thấy học sinh trong nhóm này.</p>
+        )}
+        {matchingStudents.length > 8 && (
+          <button type="button" className="tc-error-show-more" onClick={() => setShowAllStudents((value) => !value)}>
+            {showAllStudents ? "Thu gọn" : `Xem thêm ${matchingStudents.length - 8} học sinh`}
+          </button>
+        )}
+      </div>
     </details>
   );
 }
@@ -587,6 +675,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
   const visibleEvidenceGroups = (groups.data ?? []).filter(
     (group) => !selectedErrorSkill || group.skillCode === selectedErrorSkill,
   );
+  const maxErrorOccurrences = Math.max(1, ...visibleEvidenceGroups.map((group) => group.occurrences));
 
   return (
     <Frame>
@@ -805,9 +894,11 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
 
                 {show("errors") && <section className={`card teacher-panel${inCampus && section === "errors" ? " tc-errors-evidence" : ""}`}>
                   <h2>{inCampus && section === "errors" && <Sticker name="compare" />}Nhóm lỗi thường gặp</h2>
-                  <p>
-                    Ngưỡng kỹ thuật tạm thời: cùng loại lỗi xuất hiện trong ít nhất 2 lượt làm khác
-                    nhau. Một lỗi đơn lẻ không chứng minh khó khăn lặp lại.
+                  <p className="tc-error-threshold">
+                    Ngưỡng nhóm: 2 lượt làm riêng biệt.
+                    <span className="tc-error-threshold-info" tabIndex={0} title="Một lỗi đơn lẻ chưa đủ bằng chứng về khó khăn lặp lại; nhóm được tạo khi cùng loại lỗi xuất hiện trong ít nhất 2 lượt làm khác nhau.">
+                      <Info aria-hidden="true" size={15} />
+                    </span>
                   </p>
                   {content.error && (
                     <p role="alert">Không tải được tên đầy đủ của kỹ năng: {errorMessage(content.error)}</p>
@@ -837,31 +928,17 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                     </label>
                     {!visibleEvidenceGroups.length ? (
                       <p>Không có nhóm lỗi ghi nhận cho kỹ năng này.</p>
-                    ) : <ul className="teacher-list">
+                    ) : <div className="tc-error-groups">
                       {visibleEvidenceGroups.map((group) => (
-                        <li key={`${group.skillCode}-${group.errorCode}`}>
-                          <div>
-                            <strong>
-                              {skillNames.get(group.skillCode) ?? "Kỹ năng"} · {group.errorName}
-                            </strong>
-                            <small>
-                              {group.occurrences} lần quan sát · {group.affectedStudents} học sinh
-                            </small>
-                            <ul className="teacher-evidence-students">
-                              {group.students.map((student) => (
-                                <li key={student.studentId}>
-                                  <EvidenceOccurrenceDetails
-                                    classroomId={classroomId}
-                                    group={group}
-                                    student={student}
-                                  />
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        </li>
+                        <EvidenceGroupCard
+                          key={`${group.skillCode}-${group.errorCode}`}
+                          classroomId={classroomId}
+                          group={group}
+                          skillName={skillNames.get(group.skillCode) ?? "Kỹ năng"}
+                          maxOccurrences={maxErrorOccurrences}
+                        />
                       ))}
-                    </ul>
+                    </div>
                     }
                     </>
                   )}
