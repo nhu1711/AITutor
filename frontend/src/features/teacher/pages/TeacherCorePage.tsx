@@ -18,11 +18,16 @@ import { Link } from "react-router-dom";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { CampusHeading } from "../campus/CampusHeading";
+import { campusScene } from "../campus/campusScene.js";
+import { Sticker } from "../campus/Sticker";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
 import type { TeacherContent, TeacherCurriculumLesson } from "../../../types/teacher";
 import "./teacherCore.css";
+import "./teacherClasses.css";
+
+const CLASS_SCENE = campusScene();
 
 type WorkspaceTab = "students" | "curriculum" | "assign" | "assigned";
 /** Which part of this page a campus route shows. Without it the page keeps its original tabbed layout. */
@@ -178,12 +183,21 @@ function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCr
   composing: boolean; onToggleCompose: () => void;
 }) {
   const heading = CORE_HEADINGS[section];
+  if (section === "classes") {
+    return <section className="hero tc-classes-hero" aria-labelledby="tc-classes-title">
+      <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
+      <div className="tc-classes-hero-copy">
+        <span className="tc-classes-eyebrow">KHÔNG GIAN GIÁO VIÊN</span>
+        <h2 id="tc-classes-title">Lớp của tôi</h2>
+        <p>{heading.text}</p>
+        {!pendingApproval && <button type="button" className="btn yellow" onClick={onToggleCreate}>
+          <Plus aria-hidden="true" size={19} />{showCreateClass ? "Đóng tạo lớp" : "Tạo lớp"}
+        </button>}
+      </div>
+    </section>;
+  }
   const action = pendingApproval ? null
-    : section === "classes" ? (
-      <button type="button" className="btn primary" onClick={onToggleCreate}>
-        <Plus aria-hidden="true" size={19} />{showCreateClass ? "Đóng tạo lớp" : "Tạo lớp"}
-      </button>
-    ) : section === "assignments" ? (
+    : section === "assignments" ? (
       <button type="button" className={`btn ${composing ? "" : "primary"}`} onClick={onToggleCompose}>
         {composing ? <ClipboardList aria-hidden="true" size={19} /> : <Plus aria-hidden="true" size={19} />}
         {composing ? "Xem bài đã giao" : "Giao bài"}
@@ -659,7 +673,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
   return (
     <Frame>
-      <div className="teacher-core">
+      <div className={`teacher-core${inCampus && section === "classes" ? " tc-classes" : ""}`}>
         {inCampus && section && (
           <CorePageHeading section={section} pendingApproval={pendingApproval}
             showCreateClass={showCreateClass} onToggleCreate={() => setShowCreateClass((open) => !open)}
@@ -711,8 +725,8 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
               </section>
             )}
             {shouldShowCreateForm && (!inCampus || section === "classes") && (
-              <section className="card teacher-panel">
-                <h2>Tạo lớp học mới</h2>
+              <section className={`card teacher-panel${inCampus && section === "classes" ? " tc-classes-form" : ""}`}>
+                <h2>{inCampus && section === "classes" && <Sticker name="plus" />}Tạo lớp học mới</h2>
                 <form onSubmit={createClass} className="teacher-inline">
                   <label>
                     Tên lớp
@@ -756,8 +770,11 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
             )}
 
             {Boolean(data.classes.data?.length) && (!inCampus || section === "classes") && (
-              <section className="card teacher-panel">
-                <h2>Chọn lớp đang làm việc</h2>
+              <section className={`card teacher-panel${inCampus && section === "classes" ? " tc-classes-list" : ""}`}>
+                <div className="tc-classes-section-heading">
+                  <h2>{inCampus && section === "classes" && <Sticker name="school" />}Chọn lớp đang làm việc</h2>
+                  {inCampus && section === "classes" && <span className="tc-classes-count">{data.classes.data?.length} lớp học</span>}
+                </div>
                 <div className="teacher-class-grid">
                   {data.classes.data?.map((item) => (
                     <button
@@ -771,6 +788,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                         setAssessmentSkillCode("");
                       }}
                     >
+                      {inCampus && section === "classes" && <span className="tc-class-icon"><Sticker name="school" /></span>}
                       <strong>{item.name}</strong>
                       <span>
                         {item.studentCount} học sinh · {item.schoolYear ?? "Chưa đặt năm học"}
@@ -827,8 +845,8 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
                 {activeTab === "students" && (
                   <div className="teacher-tab-stack">
-                    {(!inCampus || section === "classes") && <section className="card teacher-panel">
-                      <h2>Thông tin lớp · {selectedClass.classCode}</h2>
+                    {(!inCampus || section === "classes") && <section className={`card teacher-panel${inCampus && section === "classes" ? " tc-classes-details" : ""}`}>
+                      <h2>{inCampus && section === "classes" && <Sticker name="tasks" />}Thông tin lớp · {selectedClass.classCode}</h2>
                       <form
                         className="teacher-inline"
                         onSubmit={(event) => {
