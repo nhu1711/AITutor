@@ -2,13 +2,17 @@ import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
+  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
+  FileText,
   Plus,
   Search,
+  Shapes,
+  Ruler,
   Sparkles,
   Users,
   X,
@@ -35,6 +39,29 @@ const CLASS_SCENE = campusScene();
 function studentInitials(name: string) {
   const parts = name.trim().split(/\s+/);
   return ((parts.length > 1 ? parts[parts.length - 2][0] : "") + (parts[parts.length - 1]?.[0] ?? "?")).toUpperCase();
+}
+
+function curriculumTopicTheme(subjectName: string, topicName: string) {
+  const topic = `${subjectName} ${topicName}`.toLocaleLowerCase();
+  if (/hinh|hình|shape|khối|khong gian/.test(topic)) return "shapes";
+  if (/do luong|đo lường|measure|dai|dài|thoi gian|thời gian/.test(topic)) return "measure";
+  if (/so|số|dem|đếm|count|phep|phép|toan|toán|number/.test(topic)) return "numbers";
+  return "general";
+}
+
+function curriculumTopicIcon(subjectName: string, topicName: string) {
+  const theme = curriculumTopicTheme(subjectName, topicName);
+  if (theme === "shapes") return <Shapes aria-hidden="true" size={20} />;
+  if (theme === "measure") return <Ruler aria-hidden="true" size={20} />;
+  if (theme === "numbers") return <Calculator aria-hidden="true" size={20} />;
+  return <BookOpen aria-hidden="true" size={20} />;
+}
+
+function contentKindIcon(kind: TeacherContent["kind"]) {
+  if (kind === "LESSON") return <BookOpen aria-hidden="true" size={15} />;
+  if (kind === "MATERIAL") return <FileText aria-hidden="true" size={15} />;
+  if (kind === "EXERCISE") return <ClipboardList aria-hidden="true" size={15} />;
+  return <ClipboardCheck aria-hidden="true" size={15} />;
 }
 
 type WorkspaceTab = "students" | "curriculum" | "assign" | "assigned";
@@ -1046,12 +1073,20 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                                   <div className="teacher-lesson-grid">
                                     {group.lessons.map((lesson) => {
                                       const stats = lessonCountsByCode.get(lesson.code);
+                                      const theme = curriculumTopicTheme(group.subjectName, group.topicName);
                                       return (
-                                        <article key={lesson.id} className="teacher-lesson-card">
-                                          <strong>{lesson.title}</strong>
+                                        <article key={lesson.id} className={`teacher-lesson-card teacher-lesson-card--${theme}`}>
+                                          <div className="teacher-lesson-card-head">
+                                            <span className="teacher-lesson-icon">{curriculumTopicIcon(group.subjectName, group.topicName)}</span>
+                                            <strong>{lesson.title}</strong>
+                                          </div>
                                           <div className="teacher-lesson-meta">
-                                            <span>{stats?.materials ?? 0} học liệu</span>
-                                            <span>{stats?.exercises ?? 0} bài tập</span>
+                                            <span className="teacher-lesson-chip teacher-lesson-chip--materials">
+                                              <FileText aria-hidden="true" size={14} />{stats?.materials ?? 0} học liệu
+                                            </span>
+                                            <span className="teacher-lesson-chip teacher-lesson-chip--exercises">
+                                              <ClipboardList aria-hidden="true" size={14} />{stats?.exercises ?? 0} bài tập
+                                            </span>
                                           </div>
                                         </article>
                                       );
@@ -1124,6 +1159,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                                 {items.map((item) => (
                                   <li key={`${item.kind}-${item.id}`}>
                                     <div>
+                                      <span className={`teacher-content-kind-icon teacher-content-kind-icon--${item.kind.toLowerCase()}`}>
+                                        {contentKindIcon(item.kind)}
+                                      </span>
                                       <span className={`teacher-kind-badge teacher-kind-badge--${item.kind.toLowerCase()}`}>
                                         {CONTENT_KIND_LABELS[item.kind]}
                                       </span>

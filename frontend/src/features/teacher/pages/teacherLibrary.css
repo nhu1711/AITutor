@@ -231,3 +231,158 @@
   }
   .teacher-campus .tc-library-hero p { width: 100%; max-width: 100%; font-size: 12px; line-height: 1.35; }
 }
+
+.teacher-campus .tc-library .teacher-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(100%, 420px);
+  min-width: 0;
+  padding: 0 13px 0 41px;
+  box-sizing: border-box;
+}
+
+.teacher-campus .tc-library .teacher-search-box > svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  flex: none;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.teacher-campus .tc-library .teacher-search-box input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+
+.teacher-campus .tc-library-curriculum .teacher-lesson-grid {
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+.teacher-campus .tc-library .teacher-lesson-card {
+  min-width: 0;
+  min-height: 126px;
+  align-content: space-between;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+
+.teacher-campus .tc-library .teacher-lesson-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 25px #30215b1a;
+}
+
+.teacher-campus .tc-library .teacher-lesson-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.teacher-campus .tc-library .teacher-lesson-card-head strong {
+  min-width: 0;
+  padding-top: 4px;
+  line-height: 1.4;
+}
+
+.teacher-campus .tc-library .teacher-lesson-icon {
+  display: grid;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 13px;
+}
+
+.teacher-campus .tc-library .teacher-lesson-card--numbers { border-color: #f2d89c; }
+.teacher-campus .tc-library .teacher-lesson-card--numbers .teacher-lesson-icon { background: #fff3d7; color: #ad6b00; }
+.teacher-campus .tc-library .teacher-lesson-card--shapes { border-color: #bfe7e7; }
+.teacher-campus .tc-library .teacher-lesson-card--shapes .teacher-lesson-icon { background: #e1f7f5; color: #137b78; }
+.teacher-campus .tc-library .teacher-lesson-card--measure { border-color: #cce5bf; }
+.teacher-campus .tc-library .teacher-lesson-card--measure .teacher-lesson-icon { background: #eef8e7; color: #4a7c2d; }
+.teacher-campus .tc-library .teacher-lesson-card--general .teacher-lesson-icon { background: #f1edff; color: var(--purple); }
+
+.teacher-campus .tc-library .teacher-lesson-meta {
+  align-items: center;
+  gap: 7px;
+}
+
+.teacher-campus .tc-library .teacher-lesson-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.teacher-campus .tc-library .teacher-lesson-chip--materials { border-color: #e3dafa; background: #f4efff; color: #6042a5; }
+.teacher-campus .tc-library .teacher-lesson-chip--exercises { border-color: #f3dfb2; background: #fff7e5; color: #936012; }
+
+.teacher-campus .tc-library .teacher-content-groups,
+.teacher-campus .tc-library .teacher-content-group,
+.teacher-campus .tc-library .teacher-content-items {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.teacher-campus .tc-library .teacher-content-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  transition: background-color .15s ease;
+}
+
+.teacher-campus .tc-library .teacher-content-items li:hover { background: #faf9ff; }
+
+.teacher-campus .tc-library .teacher-content-items li > div:first-child {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.teacher-campus .tc-library .teacher-content-items li > div:first-child > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.teacher-campus .tc-library .teacher-content-kind-icon {
+  display: inline-grid;
+  flex: 0 0 31px;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.teacher-campus .tc-library .teacher-content-kind-icon--lesson { background: #edf4ff; color: #356ac3; }
+.teacher-campus .tc-library .teacher-content-kind-icon--material { background: #fff3d9; color: #a96c0d; }
+.teacher-campus .tc-library .teacher-content-kind-icon--exercise { background: #e9f8fb; color: #13798c; }
+.teacher-campus .tc-library .teacher-content-kind-icon--assessment { background: #f2edff; color: #6946ab; }
+
+.teacher-campus .tc-library .teacher-content-items li > details,
+.teacher-campus .tc-library .teacher-content-items li > .teacher-item-tags { min-width: 0; }
+
+.teacher-campus .tc-library .teacher-content-items li > details { grid-column: 1 / -1; }
+
+@media (max-width: 700px) {
+  .teacher-campus .tc-library-curriculum .teacher-lesson-grid { grid-template-columns: 1fr; }
+  .teacher-campus .tc-library .teacher-content-items li { grid-template-columns: minmax(0, 1fr); }
+  .teacher-campus .tc-library .teacher-content-items li > .teacher-item-tags { padding-left: 43px; }
+  .teacher-campus .tc-library .teacher-search-box { width: 100%; }
+}
