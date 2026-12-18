@@ -18,6 +18,25 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 beforeEach(() => { vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([]); });
 
 describe("TeacherAnalyticsPage", () => {
+  it("labels practice evidence without an assessment in recommendations", async () => {
+    vi.mocked(teacherApi.classes).mockResolvedValue([{ id: 5, name: "Lớp 1", classCode: "L1",
+      gradeId: 1, schoolYear: null, studentCount: 1 }]);
+    vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 5, students: [] });
+    vi.mocked(teacherApi.content).mockResolvedValue([]);
+    vi.mocked(teacherApi.evidenceGroups).mockResolvedValue([]);
+    vi.mocked(teacherApi.recommendations).mockResolvedValue([{
+      id: 7, studentId: 42, studentName: "Bé An", skillCode: "NUM-01",
+      skillName: "Đếm đối tượng", type: "REVIEW", reason: "Error Evidence lặp lại; Mastery NOT_STARTED",
+      evidenceAttemptCount: 2, masteryLevel: "NOT_STARTED", evidenceObservedAt: null,
+      suggestedExerciseId: 11, suggestedExerciseTitle: "Đếm quả táo",
+      exerciseChoices: [{ id: 11, title: "Đếm quả táo" }], status: "PENDING", assignmentId: null,
+    }]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText("Đã luyện ít nhất 2 lượt, chưa làm bài đánh giá")).toBeInTheDocument();
+    expect(screen.queryByText("Chưa bắt đầu")).not.toBeInTheDocument();
+  });
+
   it("explains practice before an assessment in the student profile", async () => {
     vi.mocked(teacherApi.classes).mockResolvedValue([{ id: 5, name: "Lớp 1", classCode: "L1",
       gradeId: 1, schoolYear: null, studentCount: 1 }]);

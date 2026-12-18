@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../app/auth";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
-import { CampusHeading } from "../campus/CampusHeading";
 import { campusScene } from "../campus/campusScene.js";
 import { Sticker } from "../campus/Sticker";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
@@ -21,6 +20,7 @@ import type {
 import "./teacherAnalytics.css";
 import "./teacherReports.css";
 import "./teacherErrors.css";
+import "./teacherRecommendations.css";
 
 const ANALYTICS_SCENE = campusScene();
 
@@ -91,7 +91,8 @@ function formatReason(item: TeacherRecommendation) {
     .replaceAll(item.skillCode, item.skillName)
     .replaceAll("Error Evidence", "Lỗi ghi nhận")
     .replaceAll("Mastery", "Mức thành thạo")
-    .replaceAll("NOT_STARTED", "Chưa bắt đầu")
+    .replaceAll("NOT_STARTED", item.masteryLevel === "NOT_STARTED" && item.evidenceAttemptCount > 0
+      ? "Chưa làm bài đánh giá" : "Chưa bắt đầu")
     .replaceAll("NEARLY_MASTERED", "Gần thành thạo")
     .replaceAll("DEVELOPING", "Đang phát triển")
     .replaceAll("MASTERED", "Thành thạo");
@@ -361,6 +362,7 @@ function RecommendationCard({
 }) {
   const [exerciseId, setExerciseId] = useState(item.suggestedExerciseId);
   const [title, setTitle] = useState(`Ôn tập ${item.skillName}`);
+  const practicedWithoutAssessment = item.masteryLevel === "NOT_STARTED" && item.evidenceAttemptCount > 0;
 
   return (
     <article className="teacher-recommendation">
@@ -377,7 +379,9 @@ function RecommendationCard({
           <span
             className={`teacher-mastery-pill teacher-mastery-pill--${item.masteryLevel.toLowerCase()}`}
           >
-            {formatMastery(item.masteryLevel)}
+            {practicedWithoutAssessment
+              ? `Đã luyện ít nhất ${item.evidenceAttemptCount} lượt, chưa làm bài đánh giá`
+              : formatMastery(item.masteryLevel)}
           </span>
         </div>
       </div>
@@ -586,7 +590,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
 
   return (
     <Frame>
-      <div className={`teacher-analytics${inCampus && section === "reports" ? " tc-reports" : ""}${inCampus && section === "errors" ? " tc-errors" : ""}`}>
+      <div className={`teacher-analytics${inCampus && section === "reports" ? " tc-reports" : ""}${inCampus && section === "errors" ? " tc-errors" : ""}${inCampus && section === "recommendations" ? " tc-recommendations" : ""}`}>
         {inCampus && section === "reports" && <section className="hero tc-reports-hero" aria-labelledby="tc-reports-title">
           <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
           <div className="tc-reports-hero-copy">
@@ -603,13 +607,17 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
             <p>{ANALYTICS_HEADINGS.errors.text}</p>
           </div>
         </section>}
-        {inCampus && section && section !== "reports" && section !== "errors" && (
-          <CampusHeading {...ANALYTICS_HEADINGS[section]} action={section === "recommendations" && !pendingApproval ? (
-            <button className="btn primary" type="button" disabled={busy} onClick={() => refresh.mutate()}>
+        {inCampus && section === "recommendations" && <section className="hero tc-recommendations-hero" aria-labelledby="tc-recommendations-title">
+          <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
+          <div className="tc-recommendations-hero-copy">
+            <span className="tc-recommendations-eyebrow">HỖ TRỢ ĐÚNG LÚC</span>
+            <h2 id="tc-recommendations-title">Đề xuất ôn tập</h2>
+            <p>{ANALYTICS_HEADINGS.recommendations.text}</p>
+            {!pendingApproval && <button className="btn yellow" type="button" disabled={busy} onClick={() => refresh.mutate()}>
               Cập nhật từ dữ liệu thật
-            </button>
-          ) : undefined} />
-        )}
+            </button>}
+          </div>
+        </section>}
         {!inCampus && <header>
           <h1>Tiến độ và cá nhân hóa</h1>
           <p>
@@ -900,7 +908,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                   )}
                 </section>}
 
-                {show("recommendations") && <section className="card teacher-panel">
+                {show("recommendations") && <section className={`card teacher-panel${inCampus && section === "recommendations" ? " tc-recommendations-panel" : ""}`}>
                   {!inCampus && <div className="teacher-analytics-heading">
                     <h2>Đề xuất ôn tập có giải thích</h2>
                     <button
