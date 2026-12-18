@@ -20,3 +20,13 @@ Before editing, inspect the affected feature and read `.agent/rules/architecture
 ## Commands
 
 Frontend: `npm install`, `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` (from `frontend`). Backend: `mvn test`, `mvn package` (from `backend`, Java 17 required).
+
+## Catemy Teacher/Parent work (Kha)
+
+Before touching anything under `features/teacher`, `features/parent`, `features/teacher-parent` or `backend/.../modules/teacher`, read `docs/teacher-parent/HANDOFF.md` (ownership, branch workflow, hard limits) and `docs/teacher-parent/TEACHER_FLOW_GUIDE.md` (how Teacher, Student and Parent data connect). Key rules:
+
+- Shared demo branch is `feat/supabase-database`; never `main`. Do not push, merge or deploy unless Kha asks.
+- Student, Admin, Auth, AI Tutor and grading belong to Như: read only.
+- No mock data, no API/DB/RBAC/business-rule changes without Kha's explicit approval.
+- `TeacherOverviewPage` is the approved visual reference for the Teacher campus pages.
+- Write replies to Kha in Vietnamese.
