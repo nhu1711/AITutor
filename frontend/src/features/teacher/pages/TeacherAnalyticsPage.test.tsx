@@ -18,6 +18,32 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 beforeEach(() => { vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([]); });
 
 describe("TeacherAnalyticsPage", () => {
+  it("explains practice before an assessment in the student profile", async () => {
+    vi.mocked(teacherApi.classes).mockResolvedValue([{ id: 5, name: "Lớp 1", classCode: "L1",
+      gradeId: 1, schoolYear: null, studentCount: 1 }]);
+    vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 5, students: [{
+      studentId: 42, username: "be_an", fullName: "Bé An", masteredSkills: 0,
+      developingSkills: 0, assessedSkills: 0, assignedWork: 0, completedWork: 0,
+      assessmentAccuracyPercent: null, practiceAttempts: 3, practiceCorrect: 2,
+      practiceAccuracyPercent: 67, practiceHintUses: 0, practiceAiSupportUses: 0,
+    }] });
+    vi.mocked(teacherApi.content).mockResolvedValue([]);
+    vi.mocked(teacherApi.evidenceGroups).mockResolvedValue([]);
+    vi.mocked(teacherApi.recommendations).mockResolvedValue([]);
+    vi.mocked(teacherApi.studentLearning).mockResolvedValue({ studentId: 42, skills: [{
+      skillCode: "NUM-01", skillName: "Đếm đối tượng", masteryLevel: "NOT_STARTED",
+      practiceAttempts: 3, practiceCorrect: 2, practiceHintUses: 0, practiceAiSupportUses: 0,
+      completedAssessments: 0, latestAssessmentCorrect: null, latestAssessmentTotal: null,
+      latestAssessedAt: null, evidenceStatus: "PRACTICE_ONLY", suggestedAction: "CONTINUE_PRACTICE",
+      explanation: "Chưa bắt đầu đánh giá.",
+    }] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
+    fireEvent.click(await screen.findByText("Bé An"));
+    expect(await screen.findByText("Đã luyện 3 lượt, chưa làm bài đánh giá")).toBeInTheDocument();
+    expect(screen.queryByText("Chưa bắt đầu")).not.toBeInTheDocument();
+  });
+
   it("handles a teacher with no classes without requesting class data", async () => {
     vi.mocked(teacherApi.classes).mockResolvedValue([]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -210,7 +236,7 @@ describe("TeacherAnalyticsPage", () => {
 
     fireEvent.click(studentSummary);
     expect(await screen.findByText("Đọc số từ 0 đến 10")).toBeInTheDocument();
-    expect(screen.getByText("Đang phát triển")).toBeInTheDocument();
+    expect(screen.getByText("Đang phát triển", { selector: ".teacher-mastery-pill" })).toBeInTheDocument();
     expect(screen.getByText(/Luyện tập: 3\/4 đúng · 1 gợi ý/)).toBeInTheDocument();
     expect(screen.getByText(/Đánh giá: 1 lượt · gần nhất 7\/11/)).toBeInTheDocument();
     // Still must NOT call skillHistory until teacher clicks history details

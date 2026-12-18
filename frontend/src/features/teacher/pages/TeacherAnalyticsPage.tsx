@@ -4,6 +4,8 @@ import { useAuth } from "../../../app/auth";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { CampusHeading } from "../campus/CampusHeading";
+import { campusScene } from "../campus/campusScene.js";
+import { Sticker } from "../campus/Sticker";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
@@ -17,6 +19,9 @@ import type {
   TeacherStudentProgress,
 } from "../../../types/teacher";
 import "./teacherAnalytics.css";
+import "./teacherReports.css";
+
+const ANALYTICS_SCENE = campusScene();
 
 const CONTEXT_LABELS: Record<string, string> = {
   PRACTICE: "Luyện tập",
@@ -205,6 +210,7 @@ function SkillSnapshotCard({
 }) {
   const hasLatestAssessment =
     skill.latestAssessmentCorrect !== null && skill.latestAssessmentTotal !== null;
+  const practicedWithoutAssessment = skill.masteryLevel === "NOT_STARTED" && skill.practiceAttempts > 0 && skill.completedAssessments === 0;
 
   return (
     <div className="teacher-profile-skill">
@@ -213,7 +219,9 @@ function SkillSnapshotCard({
         <span
           className={`teacher-mastery-pill teacher-mastery-pill--${skill.masteryLevel.toLowerCase()}`}
         >
-          {formatMastery(skill.masteryLevel)}
+          {practicedWithoutAssessment
+            ? `Đã luyện ${skill.practiceAttempts} lượt, chưa làm bài đánh giá`
+            : formatMastery(skill.masteryLevel)}
         </span>
       </div>
       <div className="teacher-profile-skill-metrics">
@@ -228,7 +236,9 @@ function SkillSnapshotCard({
             : ""}
         </span>
       </div>
-      <small>{formatExplanation(skill.explanation)}</small>
+      <small>{practicedWithoutAssessment
+        ? `Đã luyện ${skill.practiceAttempts} lượt; mức thành thạo sẽ cập nhật sau bài đánh giá.`
+        : formatExplanation(skill.explanation)}</small>
       <SkillHistoryDetails studentId={studentId} skillCode={skill.skillCode} />
     </div>
   );
@@ -575,8 +585,16 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
 
   return (
     <Frame>
-      <div className="teacher-analytics">
-        {inCampus && section && (
+      <div className={`teacher-analytics${inCampus && section === "reports" ? " tc-reports" : ""}`}>
+        {inCampus && section === "reports" && <section className="hero tc-reports-hero" aria-labelledby="tc-reports-title">
+          <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
+          <div className="tc-reports-hero-copy">
+            <span className="tc-reports-eyebrow">BÁO CÁO LỚP HỌC</span>
+            <h2 id="tc-reports-title">Tiến độ của lớp</h2>
+            <p>{ANALYTICS_HEADINGS.reports.text}</p>
+          </div>
+        </section>}
+        {inCampus && section && section !== "reports" && (
           <CampusHeading {...ANALYTICS_HEADINGS[section]} action={section === "recommendations" && !pendingApproval ? (
             <button className="btn primary" type="button" disabled={busy} onClick={() => refresh.mutate()}>
               Cập nhật từ dữ liệu thật
@@ -640,7 +658,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
 
             {classroomId !== null && (
               <>
-                {show("reports") && <section className="card teacher-panel">
+                {show("reports") && <section className={`card teacher-panel${inCampus && section === "reports" ? " tc-reports-panel" : ""}`}>
                   {!inCampus && <h2>Tiến độ lớp</h2>}
                   <div className="teacher-filter-row" aria-label="Bộ lọc tiến độ lớp">
                     <label>
@@ -709,16 +727,19 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                     <>
                       <div className="teacher-analytics-kpis" aria-label="Tóm tắt tiến độ lớp">
                         <div className="teacher-analytics-kpi">
+                          {inCampus && section === "reports" && <Sticker name="kids" />}
                           <strong>{summary.totalStudents}</strong>
                           <span>Học sinh</span>
                         </div>
                         <div className="teacher-analytics-kpi">
+                          {inCampus && section === "reports" && <Sticker name="tasks" />}
                           <strong>
                             {summary.totalCompleted}/{summary.totalAssigned}
                           </strong>
                           <span>Bài giao đã hoàn thành</span>
                         </div>
                         <div className="teacher-analytics-kpi">
+                          {inCampus && section === "reports" && <Sticker name="grade" />}
                           <strong>
                             {summary.averageAccuracy === null
                               ? "Chưa có"
