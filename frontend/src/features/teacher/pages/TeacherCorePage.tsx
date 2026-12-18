@@ -27,6 +27,7 @@ import type { TeacherContent, TeacherCurriculumLesson } from "../../../types/tea
 import "./teacherCore.css";
 import "./teacherClasses.css";
 import "./teacherStudents.css";
+import "./teacherLibrary.css";
 
 const CLASS_SCENE = campusScene();
 
@@ -208,6 +209,16 @@ function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCr
       <div className="tc-students-hero-copy">
         <span className="tc-students-eyebrow">DANH SÁCH LỚP</span>
         <h2 id="tc-students-title">Học sinh của tôi</h2>
+        <p>{heading.text}</p>
+      </div>
+    </section>;
+  }
+  if (section === "library") {
+    return <section className="hero tc-library-hero" aria-labelledby="tc-library-title">
+      <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
+      <div className="tc-library-hero-copy">
+        <span className="tc-library-eyebrow">CHƯƠNG TRÌNH HỌC</span>
+        <h2 id="tc-library-title">Kho học liệu</h2>
         <p>{heading.text}</p>
       </div>
     </section>;
@@ -689,7 +700,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
   return (
     <Frame>
-      <div className={`teacher-core${inCampus && section === "classes" ? " tc-classes" : ""}${inCampus && section === "students" ? " tc-students" : ""}`}>
+      <div className={`teacher-core${inCampus && section === "classes" ? " tc-classes" : ""}${inCampus && section === "students" ? " tc-students" : ""}${inCampus && section === "library" ? " tc-library" : ""}`}>
         {inCampus && section && (
           <CorePageHeading section={section} pendingApproval={pendingApproval}
             showCreateClass={showCreateClass} onToggleCreate={() => setShowCreateClass((open) => !open)}
@@ -966,10 +977,10 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
                 {activeTab === "curriculum" && (
                   <div className="teacher-tab-stack">
-                    <section className="card teacher-panel">
+                    <section className={`card teacher-panel${inCampus && section === "library" ? " tc-library-curriculum" : ""}`}>
                       <div className="teacher-panel-header">
                         <div>
-                          <h2>Chương trình theo chủ đề</h2>
+                          <h2>{inCampus && section === "library" && <Sticker name="school" />}Chương trình theo chủ đề</h2>
                           <p className="teacher-muted">
                             Nhấn vào từng chủ đề để mở rộng hoặc thu gọn danh sách bài học.
                           </p>
@@ -978,6 +989,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                           <Search aria-hidden="true" size={16} />
                           <input
                             type="search"
+                            aria-label="Tìm chủ đề, bài học, mã kỹ năng"
                             placeholder="Tìm chủ đề, bài học, mã kỹ năng…"
                             value={curriculumSearch}
                             onChange={(event) => setCurriculumSearch(event.target.value)}
@@ -1045,9 +1057,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                       )}
                     </section>
 
-                    <section className="card teacher-panel">
+                    <section className={`card teacher-panel${inCampus && section === "library" ? " tc-library-content" : ""}`}>
                       <div className="teacher-panel-header">
-                        <h2>Kho học liệu & nội dung đã duyệt ({allContent.length})</h2>
+                        <h2>{inCampus && section === "library" && <Sticker name="box" />}Kho học liệu & nội dung đã duyệt ({allContent.length})</h2>
                       </div>
 
                       <div className="teacher-filter-row">
