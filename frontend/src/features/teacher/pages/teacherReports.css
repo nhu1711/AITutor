@@ -153,3 +153,57 @@
   .teacher-campus .tc-reports .teacher-filter-row label { flex: 1 1 100%; }
   .teacher-campus .tc-reports .teacher-profile-skills { min-width: min(480px, 65vw); }
 }
+
+/* Keep hero copy in the left column and reserve the artwork on the right. */
+.teacher-campus .tc-reports-hero {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.teacher-campus .tc-reports-hero .campus {
+  right: 0;
+  left: auto;
+  width: 56%;
+  opacity: 1;
+}
+
+.teacher-campus .tc-reports-hero-copy {
+  width: 44%;
+  max-width: 560px;
+  margin: 0 auto 0 0;
+  text-align: left;
+}
+
+.teacher-campus .tc-reports-hero h2 {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  text-wrap: nowrap;
+  font-size: clamp(24px, 2.75vw, 36px);
+}
+
+@media (max-width: 700px) {
+  .teacher-campus .tc-reports-hero .campus { width: 43%; opacity: .35; }
+  .teacher-campus .tc-reports-hero-copy { width: 57%; }
+  .teacher-campus .tc-reports-hero h2 { font-size: clamp(21px, 5.6vw, 25px); }
+}
+
+@media (max-width: 700px) {
+  .teacher-campus .tc-reports-hero .campus { width: 38%; }
+  .teacher-campus .tc-reports-hero-copy { flex: 0 0 62%; width: 62%; min-width: 0; }
+  .teacher-campus .tc-reports-hero-copy > span {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 4px 7px;
+    font-size: 9px;
+    letter-spacing: .04em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .teacher-campus .tc-reports-hero h2 {
+    width: 100%;
+    max-width: 100%;
+    font-size: clamp(16px, 4.5vw, 18px);
+  }
+  .teacher-campus .tc-reports-hero p { width: 100%; max-width: 100%; font-size: 12px; line-height: 1.35; }
+}
