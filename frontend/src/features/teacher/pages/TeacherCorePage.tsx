@@ -26,8 +26,14 @@ import { useTeacherData } from "../hooks/useTeacher";
 import type { TeacherContent, TeacherCurriculumLesson } from "../../../types/teacher";
 import "./teacherCore.css";
 import "./teacherClasses.css";
+import "./teacherStudents.css";
 
 const CLASS_SCENE = campusScene();
+
+function studentInitials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts.length > 1 ? parts[parts.length - 2][0] : "") + (parts[parts.length - 1]?.[0] ?? "?")).toUpperCase();
+}
 
 type WorkspaceTab = "students" | "curriculum" | "assign" | "assigned";
 /** Which part of this page a campus route shows. Without it the page keeps its original tabbed layout. */
@@ -193,6 +199,16 @@ function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCr
         {!pendingApproval && <button type="button" className="btn yellow" onClick={onToggleCreate}>
           <Plus aria-hidden="true" size={19} />{showCreateClass ? "Đóng tạo lớp" : "Tạo lớp"}
         </button>}
+      </div>
+    </section>;
+  }
+  if (section === "students") {
+    return <section className="hero tc-students-hero" aria-labelledby="tc-students-title">
+      <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
+      <div className="tc-students-hero-copy">
+        <span className="tc-students-eyebrow">DANH SÁCH LỚP</span>
+        <h2 id="tc-students-title">Học sinh của tôi</h2>
+        <p>{heading.text}</p>
       </div>
     </section>;
   }
@@ -673,7 +689,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
   return (
     <Frame>
-      <div className={`teacher-core${inCampus && section === "classes" ? " tc-classes" : ""}`}>
+      <div className={`teacher-core${inCampus && section === "classes" ? " tc-classes" : ""}${inCampus && section === "students" ? " tc-students" : ""}`}>
         {inCampus && section && (
           <CorePageHeading section={section} pendingApproval={pendingApproval}
             showCreateClass={showCreateClass} onToggleCreate={() => setShowCreateClass((open) => !open)}
@@ -885,13 +901,15 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                       </form>
                     </section>}
 
-                    {(!inCampus || section === "students") && <section className="card teacher-panel">
+                    {(!inCampus || section === "students") && <section className={`card teacher-panel${inCampus && section === "students" ? " tc-students-panel" : ""}`}>
                       <div className="teacher-panel-header">
-                        <h2>
-                          {selectedClass.name} · Danh sách học sinh ({allStudents.length})
-                        </h2>
+                        <div>
+                          <h2>{inCampus && section === "students" && <Sticker name="kids" />}{inCampus && section === "students" ? "Danh sách học sinh" : `${selectedClass.name} · Danh sách học sinh (${allStudents.length})`}</h2>
+                          {inCampus && section === "students" && <p className="teacher-muted">{selectedClass.name} · Mã lớp {selectedClass.classCode}</p>}
+                        </div>
+                        {inCampus && section === "students" && <span className="tc-students-count">{allStudents.length} học sinh</span>}
                       </div>
-                      <form className="teacher-inline" onSubmit={enroll}>
+                      <form className={`teacher-inline${inCampus && section === "students" ? " tc-students-enroll" : ""}`} onSubmit={enroll}>
                         <label>
                           Thêm học sinh bằng tên đăng nhập (username)
                           <input
@@ -917,12 +935,12 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                       ) : !allStudents.length ? (
                         <p className="teacher-empty">Lớp chưa có học sinh nào.</p>
                       ) : (
-                        <ul className="teacher-list">
+                        <ul className="teacher-list tc-students-list">
                           {allStudents.map((student) => (
                             <li key={student.id}>
-                              <span>
-                                <strong>{student.fullName}</strong>{" "}
-                                <small>@{student.username}</small>
+                              <span className="tc-students-person">
+                                {inCampus && section === "students" && <span className="tc-students-avatar" aria-hidden="true">{studentInitials(student.fullName)}</span>}
+                                <span className="tc-students-person-copy"><strong>{student.fullName}</strong><small>@{student.username}</small></span>
                               </span>
                               <button
                                 type="button"
