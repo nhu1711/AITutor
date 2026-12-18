@@ -28,6 +28,7 @@ import "./teacherCore.css";
 import "./teacherClasses.css";
 import "./teacherStudents.css";
 import "./teacherLibrary.css";
+import "./teacherAssignments.css";
 
 const CLASS_SCENE = campusScene();
 
@@ -223,15 +224,22 @@ function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCr
       </div>
     </section>;
   }
-  const action = pendingApproval ? null
-    : section === "assignments" ? (
-      <button type="button" className={`btn ${composing ? "" : "primary"}`} onClick={onToggleCompose}>
-        {composing ? <ClipboardList aria-hidden="true" size={19} /> : <Plus aria-hidden="true" size={19} />}
-        {composing ? "Xem bài đã giao" : "Giao bài"}
-      </button>
-    ) : null;
+  if (section === "assignments") {
+    return <section className="hero tc-assignments-hero" aria-labelledby="tc-assignments-title">
+      <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
+      <div className="tc-assignments-hero-copy">
+        <span className="tc-assignments-eyebrow">GIAO VÀ THEO DÕI BÀI</span>
+        <h2 id="tc-assignments-title">{composing ? "Giao bài mới" : heading.title}</h2>
+        <p>{heading.text}</p>
+        {!pendingApproval && <button type="button" className="btn yellow" onClick={onToggleCompose}>
+          {composing ? <ClipboardList aria-hidden="true" size={19} /> : <Plus aria-hidden="true" size={19} />}
+          {composing ? "Xem bài đã giao" : "Giao bài"}
+        </button>}
+      </div>
+    </section>;
+  }
   return <CampusHeading title={composing && section === "assignments" ? "Giao bài mới" : heading.title}
-    sticker={heading.sticker} text={heading.text} action={action} />;
+    sticker={heading.sticker} text={heading.text} />;
 }
 
 export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
@@ -700,7 +708,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
   return (
     <Frame>
-      <div className={`teacher-core${inCampus && section === "classes" ? " tc-classes" : ""}${inCampus && section === "students" ? " tc-students" : ""}${inCampus && section === "library" ? " tc-library" : ""}`}>
+      <div className={`teacher-core${inCampus && section === "classes" ? " tc-classes" : ""}${inCampus && section === "students" ? " tc-students" : ""}${inCampus && section === "library" ? " tc-library" : ""}${inCampus && section === "assignments" ? " tc-assignments" : ""}`}>
         {inCampus && section && (
           <CorePageHeading section={section} pendingApproval={pendingApproval}
             showCreateClass={showCreateClass} onToggleCreate={() => setShowCreateClass((open) => !open)}
@@ -1159,7 +1167,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                 )}
 
                 {activeTab === "assign" && (
-                  <section className="card teacher-panel">
+                  <section className={`card teacher-panel${inCampus && section === "assignments" ? " tc-assignments-compose" : ""}`}>
                     <h2>{editingAssignmentId === null ? "Tạo và giao bài" : "Chỉnh sửa bài luyện tập"} cho {selectedClass.name}</h2>
 
                     {editingAssignmentId !== null && (
@@ -1606,7 +1614,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                 )}
 
                 {activeTab === "assigned" && (
-                  <section className="card teacher-panel">
+                  <section className={`card teacher-panel${inCampus && section === "assignments" ? " tc-assignments-list" : ""}`}>
                     <div className="teacher-panel-header">
                       <h2>Bài đã giao ({allAssignments.length})</h2>
                       <div className="teacher-filter-pills" role="group" aria-label="Lọc bài đã giao">
