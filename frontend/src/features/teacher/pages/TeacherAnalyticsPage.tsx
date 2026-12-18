@@ -20,6 +20,7 @@ import type {
 } from "../../../types/teacher";
 import "./teacherAnalytics.css";
 import "./teacherReports.css";
+import "./teacherErrors.css";
 
 const ANALYTICS_SCENE = campusScene();
 
@@ -585,7 +586,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
 
   return (
     <Frame>
-      <div className={`teacher-analytics${inCampus && section === "reports" ? " tc-reports" : ""}`}>
+      <div className={`teacher-analytics${inCampus && section === "reports" ? " tc-reports" : ""}${inCampus && section === "errors" ? " tc-errors" : ""}`}>
         {inCampus && section === "reports" && <section className="hero tc-reports-hero" aria-labelledby="tc-reports-title">
           <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
           <div className="tc-reports-hero-copy">
@@ -594,7 +595,15 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
             <p>{ANALYTICS_HEADINGS.reports.text}</p>
           </div>
         </section>}
-        {inCampus && section && section !== "reports" && (
+        {inCampus && section === "errors" && <section className="hero tc-errors-hero" aria-labelledby="tc-errors-title">
+          <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
+          <div className="tc-errors-hero-copy">
+            <span className="tc-errors-eyebrow">BẰNG CHỨNG HỌC TẬP</span>
+            <h2 id="tc-errors-title">Phân tích lỗi</h2>
+            <p>{ANALYTICS_HEADINGS.errors.text}</p>
+          </div>
+        </section>}
+        {inCampus && section && section !== "reports" && section !== "errors" && (
           <CampusHeading {...ANALYTICS_HEADINGS[section]} action={section === "recommendations" && !pendingApproval ? (
             <button className="btn primary" type="button" disabled={busy} onClick={() => refresh.mutate()}>
               Cập nhật từ dữ liệu thật
@@ -786,8 +795,8 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                   )}
                 </section>}
 
-                {show("errors") && <section className="card teacher-panel">
-                  <h2>Nhóm lỗi thường gặp</h2>
+                {show("errors") && <section className={`card teacher-panel${inCampus && section === "errors" ? " tc-errors-evidence" : ""}`}>
+                  <h2>{inCampus && section === "errors" && <Sticker name="compare" />}Nhóm lỗi thường gặp</h2>
                   <p>
                     Ngưỡng kỹ thuật tạm thời: cùng loại lỗi xuất hiện trong ít nhất 2 lượt làm khác
                     nhau. Một lỗi đơn lẻ không chứng minh khó khăn lặp lại.
@@ -850,8 +859,8 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                   )}
                 </section>}
 
-                {show("errors") && <section className="card teacher-panel">
-                  <h2>Nhóm học sinh theo bằng chứng khó khăn</h2>
+                {show("errors") && <section className={`card teacher-panel${inCampus && section === "errors" ? " tc-errors-difficulty" : ""}`}>
+                  <h2>{inCampus && section === "errors" && <Sticker name="support" />}Nhóm học sinh theo bằng chứng khó khăn</h2>
                   <p>
                     Nhóm ổn định cần cùng loại lỗi trong ít nhất hai lượt làm hợp lệ riêng biệt của một học sinh.
                     Nhóm kỹ năng liên quan hiện được xác định tạm thời bằng các Skill cùng xuất hiện trong một bài học đã xuất bản;
