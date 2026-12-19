@@ -190,3 +190,7 @@
 @keyframes ph-fade { from { opacity: 0; transform: translateY(6px); } }
 @media (max-height: 675px) { .parent-home aside .ph-cat { display: none; } }
 @media (prefers-reduced-motion: reduce) { .parent-home .ph-cat-up img, .parent-home .ph-bubble { animation: none; } }
+@media (max-width: 560px) {
+  .parent-home .ph-skill { grid-template-columns: 44px 1fr; }
+  .parent-home .ph-skill > .ph-pill { grid-column: 2; }
+}

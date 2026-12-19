@@ -45,7 +45,7 @@ export function ParentOverviewPage() {
   const data = useChildData();
   const { child, progress, report, assignments, preset, from, to } = data;
   const name = child ? firstName(child.fullName) : "";
-  const activities = progress.data?.activities ?? [];
+  const activities = useMemo(() => progress.data?.activities ?? [], [progress.data]);
   const bars = useMemo(() => (from && to ? activityBars(activities, from, to) : []), [activities, from, to]);
   const days = activeDays(activities);
   const outcome = practiceBreakdown(activities);

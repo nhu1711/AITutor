@@ -20,9 +20,6 @@ export function homeScene() {
       y = 215 - ((i * 71) % 23) + Math.sin(x / 75) * 7;
     return place(i % 4 ? "daisy" : "pink", x, y, 0.37 + ((i * 31) % 11) / 16);
   }).join("");
-  const windows = [-60, -41, 30, 49]
-    .map((x) => place("windowPane", x, -36))
-    .join("");
   return `<div class="campus" aria-hidden="true">
   <svg viewBox="0 0 800 230" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
     <defs>
