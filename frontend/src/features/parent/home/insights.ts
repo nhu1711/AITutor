@@ -75,7 +75,7 @@ export function dueInfo(item: Pick<ParentAssignment, "dueAt" | "status">) {
   const dueDay = new Date(due); dueDay.setHours(0, 0, 0, 0);
   const days = Math.round((dueDay.getTime() - start.getTime()) / 86_400_000);
   const done = item.status === "COMPLETED";
-  const text = done ? `Hạn ${due.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}`
+  const text = done ? `Hạn ${dayMonth(localDateInput(due))}`
     : days < 0 ? "Đã quá hạn" : days === 0 ? "Hạn hôm nay" : days === 1 ? "Hạn ngày mai" : `Còn ${days} ngày`;
   return { month: `Th${due.getMonth() + 1}`, day: String(due.getDate()), text, late: !done && days <= 0 };
 }

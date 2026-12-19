@@ -129,7 +129,7 @@
 .parent-home .ph-acard[aria-expanded="true"] { border: 2px solid #ff8a4c; }
 .parent-home .ph-acard h4 { margin: 0; font-size: 15px; }
 .parent-home .ph-acard .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
-.parent-home .ph-acard .meta .late { color: #c2412f; }
+.parent-home .ph-acard .meta .is-late { color: #c2412f; }
 .parent-home .ph-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .parent-home .ph-facts dt { color: var(--muted); font-weight: 700; font-size: 13px; }
 .parent-home .ph-facts dd { margin: 2px 0 0; font-weight: 800; }
@@ -168,3 +168,6 @@
 @media (prefers-reduced-motion: reduce) {
   .parent-home .ph-bars b, .parent-home .ph-donut circle.seg, .parent-home .companions .kit.hop img { animation: none; }
 }
+.parent-home .ph-acard, .parent-home .ph-scard { display: grid; justify-content: stretch; justify-items: start; color: var(--ink); }
+.parent-home .ph-acard .meta, .parent-home .ph-scard .top { width: 100%; }
+.parent-home .ph-acard:hover:not(:disabled), .parent-home .ph-scard:hover:not(:disabled) { color: var(--ink); }
