@@ -1,34 +1,28 @@
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
-  Calculator,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   ClipboardCheck,
   ClipboardList,
-  FileText,
   Plus,
-  Search,
-  Shapes,
-  Ruler,
   Sparkles,
   Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../../../app/auth";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { CampusHeading } from "../campus/CampusHeading";
 import { campusScene } from "../campus/campusScene.js";
 import { Sticker } from "../campus/Sticker";
 import { CatBuddy } from "../campus/CatBuddy";
+import { LibraryExplorer } from "./LibraryExplorer";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
-import type { TeacherContent, TeacherCurriculumLesson } from "../../../types/teacher";
+import type { TeacherContent } from "../../../types/teacher";
 import "./teacherCore.css";
 import "./teacherClasses.css";
 import "./teacherStudents.css";
@@ -42,29 +36,6 @@ function studentInitials(name: string) {
   return ((parts.length > 1 ? parts[parts.length - 2][0] : "") + (parts[parts.length - 1]?.[0] ?? "?")).toUpperCase();
 }
 
-function curriculumTopicTheme(subjectName: string, topicName: string) {
-  const topic = `${subjectName} ${topicName}`.toLocaleLowerCase();
-  if (/hinh|hình|shape|khối|khong gian/.test(topic)) return "shapes";
-  if (/do luong|đo lường|measure|dai|dài|thoi gian|thời gian/.test(topic)) return "measure";
-  if (/so|số|dem|đếm|count|phep|phép|toan|toán|number/.test(topic)) return "numbers";
-  return "general";
-}
-
-function curriculumTopicIcon(subjectName: string, topicName: string) {
-  const theme = curriculumTopicTheme(subjectName, topicName);
-  if (theme === "shapes") return <Shapes aria-hidden="true" size={20} />;
-  if (theme === "measure") return <Ruler aria-hidden="true" size={20} />;
-  if (theme === "numbers") return <Calculator aria-hidden="true" size={20} />;
-  return <BookOpen aria-hidden="true" size={20} />;
-}
-
-function contentKindIcon(kind: TeacherContent["kind"]) {
-  if (kind === "LESSON") return <BookOpen aria-hidden="true" size={15} />;
-  if (kind === "MATERIAL") return <FileText aria-hidden="true" size={15} />;
-  if (kind === "EXERCISE") return <ClipboardList aria-hidden="true" size={15} />;
-  return <ClipboardCheck aria-hidden="true" size={15} />;
-}
-
 type WorkspaceTab = "students" | "curriculum" | "assign" | "assigned";
 /** Which part of this page a campus route shows. Without it the page keeps its original tabbed layout. */
 export type CoreSection = "classes" | "students" | "library" | "assignments";
@@ -72,7 +43,6 @@ const SECTION_TAB: Record<CoreSection, WorkspaceTab> = {
   classes: "students", students: "students", library: "curriculum", assignments: "assigned",
 };
 type AssignMode = "PRACTICE" | "EXISTING_ASSESSMENT" | "NEW_ASSESSMENT";
-type ContentFilter = "ALL" | "LESSON" | "MATERIAL" | "EXERCISE" | "ASSESSMENT";
 
 const EXERCISE_TYPE_LABELS: Record<string, string> = {
   MULTIPLE_CHOICE: "Trắc nghiệm",
@@ -86,13 +56,6 @@ const EXERCISE_TYPE_LABELS: Record<string, string> = {
   OPS_ACTIVITY: "Phép tính",
   SPEAK_NUMBER: "Đọc số",
   WRITE_NUMBER: "Viết số",
-};
-
-const CONTENT_KIND_LABELS: Record<TeacherContent["kind"], string> = {
-  LESSON: "Bài học",
-  MATERIAL: "Học liệu",
-  EXERCISE: "Bài tập",
-  ASSESSMENT: "Đánh giá",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -276,6 +239,8 @@ function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCr
 
 export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const campus = useTeacherCampus();
+  const location = useLocation();
+  const appliedPrefill = useRef(false);
   const inCampus = Boolean(campus && section);
   const { profile } = useAuth();
   const pendingApproval =
@@ -295,12 +260,6 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const [username, setUsername] = useState("");
   const [editName, setEditName] = useState("");
   const [editYear, setEditYear] = useState("");
-
-  // UC-11 filter state
-  const [curriculumSearch, setCurriculumSearch] = useState("");
-  const [contentKindFilter, setContentKindFilter] = useState<ContentFilter>("ALL");
-  const [contentTopicFilter, setContentTopicFilter] = useState("ALL");
-  const [collapsedTopics, setCollapsedTopics] = useState<Set<string>>(() => new Set());
 
   // UC-12 & UC-13 composer state
   const [assignMode, setAssignMode] = useState<AssignMode>("PRACTICE");
@@ -351,82 +310,16 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     setAssessmentSkillCode("");
   }, [selectedClass?.id, selectedClass?.name, selectedClass?.schoolYear]);
 
-  // Derived curriculum hierarchy for UC-11
-  const curriculumTopics = useMemo(() => {
-    const keyword = curriculumSearch.trim().toLowerCase();
-    const groups = new Map<
-      string,
-      { subjectName: string; topicName: string; lessons: TeacherCurriculumLesson[] }
-    >();
-    for (const lesson of allCurriculum) {
-      if (
-        keyword &&
-        !`${lesson.title} ${lesson.code} ${lesson.topicName} ${lesson.subjectName}`
-          .toLowerCase()
-          .includes(keyword)
-      ) {
-        continue;
-      }
-      const key = `${lesson.subjectName}::${lesson.topicName}`;
-      const existing = groups.get(key);
-      if (existing) existing.lessons.push(lesson);
-      else {
-        groups.set(key, {
-          subjectName: lesson.subjectName,
-          topicName: lesson.topicName,
-          lessons: [lesson],
-        });
-      }
-    }
-    return [...groups.values()];
-  }, [allCurriculum, curriculumSearch]);
-
-  const lessonCountsByCode = useMemo(() => {
-    const map = new Map<string, { materials: number; exercises: number; skillCode?: string }>();
-    for (const item of allContent) {
-      if (!item.lessonCode) continue;
-      const entry = map.get(item.lessonCode) ?? { materials: 0, exercises: 0 };
-      if (item.kind === "MATERIAL") entry.materials += 1;
-      if (item.kind === "EXERCISE") entry.exercises += 1;
-      if (item.skillCode && !entry.skillCode) entry.skillCode = item.skillCode;
-      map.set(item.lessonCode, entry);
-    }
-    return map;
-  }, [allContent]);
-
-  const contentTopics = useMemo(() => {
-    const topics = new Set<string>();
-    for (const item of allContent) {
-      if (item.topicName) topics.add(item.topicName);
-    }
-    return [...topics];
-  }, [allContent]);
-
-  const filteredContentGroups = useMemo(() => {
-    const keyword = curriculumSearch.trim().toLowerCase();
-    const groups = new Map<string, TeacherContent[]>();
-    for (const item of allContent) {
-      if (contentKindFilter !== "ALL" && item.kind !== contentKindFilter) continue;
-      if (contentTopicFilter !== "ALL" && (item.topicName ?? "Khác") !== contentTopicFilter) continue;
-      if (
-        keyword &&
-        !`${item.title} ${item.code} ${item.skillCode ?? ""} ${item.lessonTitle ?? ""} ${item.topicName ?? ""}`
-          .toLowerCase()
-          .includes(keyword)
-      ) {
-        continue;
-      }
-      const groupName = item.topicName
-        ? `${item.topicName}${item.lessonTitle ? ` · ${item.lessonTitle}` : ""}`
-        : item.skillCode
-          ? item.skillName ?? "Kỹ năng khác"
-          : CONTENT_KIND_LABELS[item.kind];
-      const list = groups.get(groupName) ?? [];
-      list.push(item);
-      groups.set(groupName, list);
-    }
-    return [...groups.entries()];
-  }, [allContent, contentKindFilter, contentTopicFilter, curriculumSearch]);
+  useEffect(() => {
+    if (section !== "assignments" || appliedPrefill.current || !data.content.data || !selectedClass) return;
+    const state = location.state as { contentIds?: unknown; classId?: unknown } | null;
+    if (!state || !Array.isArray(state.contentIds) || state.classId !== classId) return;
+    appliedPrefill.current = true;
+    const valid = new Set(allContent.filter((item) => item.kind === "EXERCISE").map((item) => item.id));
+    setContentIds(state.contentIds.filter((id): id is number => typeof id === "number" && valid.has(id)));
+    setAssignMode("PRACTICE");
+    setActiveTab("assign");
+  }, [section, location.state, classId, allContent, data.content.data, selectedClass]);
 
   // Derived exercises & assessments for UC-12 & UC-13
   const exercises = useMemo(
@@ -557,15 +450,6 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
   function toggleId(ids: number[], value: number, update: (next: number[]) => void) {
     update(ids.includes(value) ? ids.filter((id) => id !== value) : [...ids, value]);
-  }
-
-  function toggleTopicCollapse(key: string) {
-    setCollapsedTopics((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
   }
 
   function switchAssignMode(next: AssignMode) {
@@ -1015,199 +899,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                   </div>
                 )}
 
-                {activeTab === "curriculum" && (
-                  <div className="teacher-tab-stack">
-                    <section className={`card teacher-panel${inCampus && section === "library" ? " tc-library-curriculum" : ""}`}>
-                      <div className="teacher-panel-header">
-                        <div>
-                          <h2>{inCampus && section === "library" && <Sticker name="school" />}Chương trình theo chủ đề</h2>
-                          <p className="teacher-muted">
-                            Nhấn vào từng chủ đề để mở rộng hoặc thu gọn danh sách bài học.
-                          </p>
-                        </div>
-                        <label className="teacher-search-box">
-                          <Search aria-hidden="true" size={16} />
-                          <input
-                            type="search"
-                            aria-label="Tìm chủ đề, bài học, mã kỹ năng"
-                            placeholder="Tìm chủ đề, bài học, mã kỹ năng…"
-                            value={curriculumSearch}
-                            onChange={(event) => setCurriculumSearch(event.target.value)}
-                          />
-                        </label>
-                      </div>
-
-                      {data.curriculum.error && (
-                        <p role="alert">{message(data.curriculum.error)}</p>
-                      )}
-                      {data.curriculum.isLoading ? (
-                        <p>Đang tải chương trình…</p>
-                      ) : !curriculumTopics.length ? (
-                        <p className="teacher-empty">
-                          Không tìm thấy bài học phù hợp cho khối lớp này.
-                        </p>
-                      ) : (
-                        <div className="teacher-accordion-list">
-                          {curriculumTopics.map((group) => {
-                            const key = `${group.subjectName}::${group.topicName}`;
-                            const isOpen = !collapsedTopics.has(key);
-                            return (
-                              <section className="teacher-accordion" key={key}>
-                                <button
-                                  type="button"
-                                  className="teacher-accordion-trigger"
-                                  aria-expanded={isOpen}
-                                  onClick={() => toggleTopicCollapse(key)}
-                                >
-                                  <span className="teacher-accordion-title">
-                                    {isOpen ? (
-                                      <ChevronDown aria-hidden="true" size={18} />
-                                    ) : (
-                                      <ChevronRight aria-hidden="true" size={18} />
-                                    )}
-                                    <span>
-                                      <strong>{group.topicName}</strong>
-                                      <small>{group.subjectName}</small>
-                                    </span>
-                                  </span>
-                                  <span className="teacher-count-pill">
-                                    {group.lessons.length} bài học
-                                  </span>
-                                </button>
-                                {isOpen && (
-                                  <div className="teacher-lesson-grid">
-                                    {group.lessons.map((lesson) => {
-                                      const stats = lessonCountsByCode.get(lesson.code);
-                                      const theme = curriculumTopicTheme(group.subjectName, group.topicName);
-                                      return (
-                                        <article key={lesson.id} className={`teacher-lesson-card teacher-lesson-card--${theme}`}>
-                                          <div className="teacher-lesson-card-head">
-                                            <span className="teacher-lesson-icon">{curriculumTopicIcon(group.subjectName, group.topicName)}</span>
-                                            <strong>{lesson.title}</strong>
-                                          </div>
-                                          <div className="teacher-lesson-meta">
-                                            <span className="teacher-lesson-chip teacher-lesson-chip--materials">
-                                              <FileText aria-hidden="true" size={14} />{stats?.materials ?? 0} học liệu
-                                            </span>
-                                            <span className="teacher-lesson-chip teacher-lesson-chip--exercises">
-                                              <ClipboardList aria-hidden="true" size={14} />{stats?.exercises ?? 0} bài tập
-                                            </span>
-                                          </div>
-                                        </article>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                              </section>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </section>
-
-                    <section className={`card teacher-panel${inCampus && section === "library" ? " tc-library-content" : ""}`}>
-                      <div className="teacher-panel-header">
-                        <h2>{inCampus && section === "library" && <Sticker name="box" />}Kho học liệu & nội dung đã duyệt ({allContent.length})</h2>
-                      </div>
-
-                      <div className="teacher-filter-row">
-                        <div className="teacher-filter-pills" role="group" aria-label="Lọc theo loại nội dung">
-                          {(
-                            [
-                              ["ALL", "Tất cả"],
-                              ["LESSON", "Bài học"],
-                              ["MATERIAL", "Học liệu"],
-                              ["EXERCISE", "Bài tập"],
-                              ["ASSESSMENT", "Đánh giá"],
-                            ] as Array<[ContentFilter, string]>
-                          ).map(([key, label]) => (
-                            <button
-                              key={key}
-                              type="button"
-                              className={contentKindFilter === key ? "is-active" : ""}
-                              aria-pressed={contentKindFilter === key}
-                              onClick={() => setContentKindFilter(key)}
-                            >
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                        <select
-                          className="teacher-compact-select"
-                          aria-label="Lọc theo chủ đề"
-                          value={contentTopicFilter}
-                          onChange={(event) => setContentTopicFilter(event.target.value)}
-                        >
-                          <option value="ALL">Tất cả chủ đề</option>
-                          {contentTopics.map((topic) => (
-                            <option key={topic} value={topic}>
-                              {topic}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {data.content.error && <p role="alert">{message(data.content.error)}</p>}
-                      {data.content.isLoading ? (
-                        <p>Đang tải học liệu…</p>
-                      ) : !filteredContentGroups.length ? (
-                        <p className="teacher-empty">Không có nội dung phù hợp với bộ lọc.</p>
-                      ) : (
-                        <div className="teacher-content-groups">
-                          {filteredContentGroups.map(([groupTitle, items]) => (
-                            <details key={groupTitle} className="teacher-content-group" open={filteredContentGroups.length <= 4}>
-                              <summary>
-                                <strong>{groupTitle}</strong>
-                                <span className="teacher-count-pill">{items.length} mục</span>
-                              </summary>
-                              <ul className="teacher-content-items">
-                                {items.map((item) => (
-                                  <li key={`${item.kind}-${item.id}`}>
-                                    <div>
-                                      <span className={`teacher-content-kind-icon teacher-content-kind-icon--${item.kind.toLowerCase()}`}>
-                                        {contentKindIcon(item.kind)}
-                                      </span>
-                                      <span className={`teacher-kind-badge teacher-kind-badge--${item.kind.toLowerCase()}`}>
-                                        {CONTENT_KIND_LABELS[item.kind]}
-                                      </span>
-                                      <strong>{item.title}</strong>
-                                    </div>
-                                    <div className="teacher-item-tags">
-                                      {item.skillName && (
-                                        <span className="teacher-code-pill">{item.skillName}</span>
-                                      )}
-                                      {item.exerciseType && (
-                                        <span className="teacher-type-pill">
-                                          {formatExerciseType(item.exerciseType)}
-                                        </span>
-                                      )}
-                                      {item.kind === "ASSESSMENT" && formatActiveSet(item) && (
-                                        <span className="teacher-type-pill">
-                                          {formatActiveSet(item)}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {item.kind === "MATERIAL" && classId !== null &&
-                                      <MaterialPreviewDetails classId={classId} materialId={item.id} />}
-                                    {(item.kind === "EXERCISE" || item.kind === "ASSESSMENT") &&
-                                      <details>
-                                        <summary>Xem chi tiết</summary>
-                                        <p>{item.title} · {item.skillName || "Chưa phân loại kỹ năng"}</p>
-                                        <p>{item.lessonTitle || "Chưa gắn bài học"}
-                                          {item.exerciseType ? ` · ${formatExerciseType(item.exerciseType)}` : ""}
-                                          {item.kind === "ASSESSMENT" && formatActiveSet(item)
-                                            ? ` · ${formatActiveSet(item)}` : ""}</p>
-                                      </details>}
-                                  </li>
-                                ))}
-                              </ul>
-                            </details>
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  </div>
-                )}
+                {activeTab === "curriculum" && <LibraryExplorer curriculum={allCurriculum} content={allContent} classId={classId ?? 0} loading={data.curriculum.isLoading || data.content.isLoading} error={data.curriculum.error ? message(data.curriculum.error) : data.content.error ? message(data.content.error) : undefined} renderPreview={(id) => <MaterialPreviewDetails classId={classId ?? 0} materialId={id} />} />}
 
                 {activeTab === "assign" && (
                   <section className={`card teacher-panel${inCampus && section === "assignments" ? " tc-assignments-compose" : ""}`}>

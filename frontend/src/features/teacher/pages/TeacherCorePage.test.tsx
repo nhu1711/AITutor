@@ -235,6 +235,7 @@ describe("TeacherCorePage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
     expect(teacherApi.materialPreview).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole("button", { name: /Xem nội dung/ })[0]);
     fireEvent.click(screen.getByText("Xem trước học liệu"));
     await waitFor(() => expect(teacherApi.materialPreview).toHaveBeenCalledWith(10, 77));
     expect(await screen.findByText("Không thể tải hình ảnh học liệu.")).toBeInTheDocument();
@@ -258,6 +259,7 @@ describe("TeacherCorePage", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /Xem nội dung/ })[0]);
     fireEvent.click(screen.getByText("Xem trước học liệu"));
 
     const audio = await screen.findByLabelText("Âm thanh học liệu");
@@ -294,9 +296,10 @@ describe("TeacherCorePage", () => {
           storageUrl: "https://apps.mathlearningcenter.org/number-line/", altText: null, transcript: null },
       ],
     });
-    const { container } = renderPage();
+    renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /Xem nội dung/ })[0]);
     fireEvent.click(screen.getByText("Xem trước học liệu"));
 
     expect(await screen.findByText("Đếm lần lượt các đối tượng.")).toBeInTheDocument();
@@ -306,7 +309,7 @@ describe("TeacherCorePage", () => {
     expect(video).toHaveAttribute("controls");
     expect(video).toHaveAttribute(
       "src", "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4");
-    expect(container.querySelectorAll("audio")).toHaveLength(2);
+    expect(document.querySelectorAll("audio")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Mở nội dung tương tác" })).toHaveAttribute(
       "href", "https://apps.mathlearningcenter.org/number-line/");
     expect(screen.getByRole("link", { name: "Mở nội dung tương tác" })).toHaveAttribute("rel", "noopener noreferrer");
