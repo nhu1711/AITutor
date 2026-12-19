@@ -110,7 +110,7 @@ describe("TeacherAnalyticsPage", () => {
     expect(screen.getByText(/Mastery là mức hiện tại của Skill đang chọn/)).toBeInTheDocument();
   });
 
-  it("opens the stored Attempt details for one Error Evidence student", async () => {
+  it("shows a student's error count without exposing technical codes", async () => {
     vi.mocked(teacherApi.classes).mockResolvedValue([{ id: 5, name: "Lớp 1", classCode: "L1",
       gradeId: 1, schoolYear: null, studentCount: 1 }]);
     vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 5, students: [] });
@@ -131,19 +131,13 @@ describe("TeacherAnalyticsPage", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
-    fireEvent.click(await screen.findByText("Chọn thiếu đối tượng"));
-    expect(screen.getByText("Đếm đối tượng", { selector: ".tc-error-group-heading small" })).toBeInTheDocument();
-    const studentDisclosure = await screen.findByText("An", { selector: ".tc-error-student-name" });
+    expect((await screen.findAllByText("Chọn thiếu đối tượng")).length).toBeGreaterThan(0);
+    const studentDisclosure = screen.getByText(/An · 1/);
     expect(screen.queryByText(/NUM-01/)).not.toBeInTheDocument();
-    expect(screen.getByText("Ngưỡng nhóm: 2 lượt làm riêng biệt.")).toBeInTheDocument();
-    expect(screen.getByTitle(/Một lỗi đơn lẻ chưa đủ bằng chứng/)).toBeInTheDocument();
+    expect(screen.getByTitle(/Lặp lại = cùng một lỗi/)).toBeInTheDocument();
     fireEvent.click(studentDisclosure);
-    await waitFor(() => expect(evidenceOccurrencesMock).toHaveBeenCalledWith(
-      5, "NUM-01", "OBJECT_SELECTION_INCOMPLETE", 42,
-    ));
-    expect(await screen.findByText("Lượt làm #123 · Cùng đếm quả táo · phiên bản 2")).toBeInTheDocument();
-    expect(screen.getByText(/Luyện tập · lượt 1/)).toBeInTheDocument();
-    expect(screen.getByText(/Ghi nhận số lượng được chọn chưa đủ\./)).toBeInTheDocument();
+    expect(screen.getByText(/✏️ 1 lượt · gần nhất/)).toBeInTheDocument();
+    expect(evidenceOccurrencesMock).not.toHaveBeenCalled();
   });
 
   it("filters Error Evidence groups by the selected Skill", async () => {
@@ -164,15 +158,15 @@ describe("TeacherAnalyticsPage", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
-    expect(await screen.findByText("Lỗi đếm")).toBeInTheDocument();
-    expect(screen.getByText("Đếm đồ vật", { selector: ".tc-error-group-heading small" })).toBeInTheDocument();
-    expect(screen.getByText("Lỗi đọc")).toBeInTheDocument();
-    expect(screen.getByText("Đọc số", { selector: ".tc-error-group-heading small" })).toBeInTheDocument();
+    expect((await screen.findAllByText("Lỗi đếm")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Đếm đồ vật").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Lỗi đọc").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Đọc số").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByRole("combobox", { name: "Lọc nhóm lỗi theo kỹ năng" }), {
       target: { value: "NUM-02" },
     });
-    expect(screen.queryByText("Lỗi đếm")).not.toBeInTheDocument();
-    expect(screen.getByText("Lỗi đọc")).toBeInTheDocument();
+    expect(screen.queryAllByText("Lỗi đếm")).toHaveLength(0);
+    expect(screen.getAllByText("Lỗi đọc").length).toBeGreaterThan(0);
   });
 
   it("separates stable patterns from single-attempt potential difficulties", async () => {
@@ -180,7 +174,7 @@ describe("TeacherAnalyticsPage", () => {
       gradeId: 1, schoolYear: null, studentCount: 2 }]);
     vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 5, students: [] });
     vi.mocked(teacherApi.content).mockResolvedValue([]);
-    vi.mocked(teacherApi.evidenceGroups).mockResolvedValue([]);
+    vi.mocked(teacherApi.evidenceGroups).mockResolvedValue([{ skillCode: "NUM-01", errorCode: "ERR-1", errorName: "Bỏ sót đối tượng", occurrences: 3, affectedStudents: 2, students: [{ studentId: 42, fullName: "An", occurrences: 2, attemptCount: 2, lastObservedAt: "2026-12-03T10:00:00Z" }, { studentId: 43, fullName: "Bình", occurrences: 1, attemptCount: 1, lastObservedAt: "2026-12-03T10:00:00Z" }] }]);
     vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([
       { lessonId: 20, lessonCode: "LESSON-1", lessonTitle: "Cùng đếm", errorCode: "ERR-1",
         errorName: "Bỏ sót đối tượng", patternStatus: "STABLE_PATTERN", skillCodes: ["NUM-01", "NUM-02"],
@@ -195,11 +189,8 @@ describe("TeacherAnalyticsPage", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
-    expect(await screen.findByText("Nhóm học sinh theo bằng chứng khó khăn")).toBeInTheDocument();
-    expect(await screen.findByText(/Error Pattern ổn định \(ít nhất 2 lượt làm\)/)).toBeInTheDocument();
-    expect(await screen.findByText(/Khó khăn tiềm năng \(chưa đủ bằng chứng\)/)).toBeInTheDocument();
-    expect(screen.getByText(/không phải chẩn đoán/)).toBeInTheDocument();
-    expect(screen.getByText(/Nhóm kỹ năng liên quan hiện được xác định tạm thời/)).toBeInTheDocument();
+    expect(await screen.findByText("Lỗi cần chú ý")).toBeInTheDocument();
+    expect(await screen.findByText("Lặp lại", { selector: ".tc-error-card-title span" })).toBeInTheDocument();
     expect(teacherApi.difficultyGroups).toHaveBeenCalledWith(5);
   });
 

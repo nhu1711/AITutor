@@ -1,0 +1,35 @@
+.teacher-campus .tc-error-explorer{gap:18px}
+.teacher-campus .tc-error-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.teacher-campus .tc-error-metrics>div{display:grid;align-content:center;gap:3px;min-height:105px;padding:14px;border:1px solid var(--border);border-radius:15px;background:#faf8ff}
+.teacher-campus .tc-error-metrics>div:nth-child(2){background:#fff7e9}
+.teacher-campus .tc-error-metrics>div:nth-child(3){background:#eff9f4}
+.teacher-campus .tc-error-metrics span{font-size:19px}.teacher-campus .tc-error-metrics strong{font-size:21px;color:var(--ink);line-height:1.15}.teacher-campus .tc-error-metrics small{color:var(--muted);font-weight:800}
+.teacher-campus .tc-error-top{display:grid;gap:10px;padding:16px;border:1px solid var(--border);border-radius:15px;background:#fff}
+.teacher-campus .tc-error-top h2{font-size:17px}
+.teacher-campus .tc-error-heading{display:flex;align-items:center;gap:9px}
+.teacher-campus .tc-error-help{display:grid;place-items:center;width:23px;height:23px;border:1px solid var(--border);border-radius:50%;color:var(--purple);cursor:help}
+.teacher-campus .tc-error-toolbar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.teacher-campus .tc-error-toolbar select,.teacher-campus .tc-error-student-controls select{min-height:40px;max-width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--ink)}
+.teacher-campus .tc-error-switch{display:flex;gap:4px;padding:3px;border-radius:11px;background:#f0edfa}
+.teacher-campus .tc-error-switch button{padding:7px 11px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-weight:800;cursor:pointer}
+.teacher-campus .tc-error-switch button[aria-pressed="true"]{background:var(--purple);color:white}
+.teacher-campus .tc-error-cards{display:grid;gap:11px}
+.teacher-campus .tc-error-card{display:grid;gap:10px;padding:16px;border:1px solid var(--border);border-radius:15px;background:#fff;box-shadow:var(--lift)}
+.teacher-campus .tc-error-card-title,.teacher-campus .tc-error-card-meta,.teacher-campus .tc-error-chips{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.teacher-campus .tc-error-card-title strong{font-size:17px;color:var(--ink)}
+.teacher-campus .tc-error-card-title>span{padding:4px 8px;border-radius:99px;background:#eeeef3;color:#66647c;font-size:11px;font-weight:900}
+.teacher-campus .tc-error-card-title>span.is-stable{background:#fff0da;color:#9a571c}
+.teacher-campus .tc-error-card-meta span{padding:4px 8px;border-radius:8px;background:#f3f0fb;color:#554976;font-size:12px;font-weight:800}
+.teacher-campus .tc-error-chips details{position:relative}
+.teacher-campus .tc-error-chips summary,.teacher-campus .tc-error-chips button{display:flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #e3def0;border-radius:99px;background:#faf9ff;color:var(--ink);font-size:12px;font-weight:800;cursor:pointer;list-style:none}
+.teacher-campus .tc-error-chips summary::-webkit-details-marker{display:none}
+.teacher-campus .tc-error-chips i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#dcd1ff;color:#523790;font-size:9px;font-style:normal}
+.teacher-campus .tc-error-chips details>span{position:absolute;z-index:5;top:100%;left:0;width:max-content;max-width:230px;padding:8px;border:1px solid var(--border);border-radius:9px;background:#fff;box-shadow:var(--lift);font-size:12px}
+.teacher-campus .tc-error-create{justify-self:start;color:var(--purple);font-size:12px;font-weight:900}
+.teacher-campus .tc-error-student-view{display:grid;gap:10px}.teacher-campus .tc-error-student-controls{display:flex;gap:8px;flex-wrap:wrap}
+.teacher-campus .tc-error-student-controls label{position:relative;display:flex;align-items:center}.teacher-campus .tc-error-student-controls label svg{position:absolute;left:10px;color:var(--purple)}
+.teacher-campus .tc-error-student-controls input{min-height:40px;padding:6px 10px 6px 34px;border:1px solid var(--border);border-radius:10px}
+.teacher-campus .tc-error-table-scroll{overflow-x:auto}.teacher-campus .tc-error-student-view table{width:100%;min-width:500px;border-collapse:collapse;text-align:left;font-size:13px}
+.teacher-campus .tc-error-student-view th,.teacher-campus .tc-error-student-view td{padding:10px;border-bottom:1px solid var(--border)}
+.teacher-campus .tc-error-student-view thead{background:#f8f6ff}
+@media(max-width:640px){.teacher-campus .tc-error-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.teacher-campus .tc-error-metrics>div:last-child{grid-column:1/-1}.teacher-campus .tc-error-toolbar select{width:100%}}

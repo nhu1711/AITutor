@@ -77,17 +77,6 @@ function formatActiveSet(item: TeacherContent) {
 const message = (error: unknown) =>
   error instanceof Error ? error.message : "Thao tác chưa thành công.";
 
-function formatDateTime(value: string | null) {
-  if (!value) return "Không giới hạn";
-  return new Date(value).toLocaleString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function localDateTimeInput(value: string | null) {
   if (!value) return "";
   const date = new Date(value);

@@ -1,19 +1,17 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Info, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useAuth } from "../../../app/auth";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { campusScene } from "../campus/campusScene.js";
 import { Sticker } from "../campus/Sticker";
 import { CatBuddy } from "../campus/CatBuddy";
+import { ErrorExplorer } from "./ErrorExplorer";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
 import type {
-  TeacherEvidenceGroup,
-  TeacherEvidenceOccurrence,
-  TeacherDifficultyGroup,
   TeacherLearningSnapshot,
   TeacherProgressFilters,
   TeacherRecommendation,
@@ -25,11 +23,6 @@ import "./teacherErrors.css";
 import "./teacherRecommendations.css";
 
 const ANALYTICS_SCENE = campusScene();
-
-const CONTEXT_LABELS: Record<string, string> = {
-  PRACTICE: "Luyện tập",
-  ASSESSMENT: "Đánh giá",
-};
 
 const RECOMMENDATION_STATUS_LABELS: Record<string, string> = {
   PENDING: "Chờ duyệt",
@@ -46,9 +39,6 @@ const RECOMMENDATION_FILTER_LABELS: Record<RecommendationFilter, string> = {
   DELIVERED: "Đã giao",
   REJECTED: "Từ chối",
 };
-
-const difficultyStatusLabel = (status: TeacherDifficultyGroup["patternStatus"]) =>
-  status === "STABLE_PATTERN" ? "Error Pattern ổn định (ít nhất 2 lượt làm)" : "Khó khăn tiềm năng (chưa đủ bằng chứng)";
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Không thể tải dữ liệu.";
@@ -284,166 +274,9 @@ function StudentRowDetails({ student }: { student: TeacherStudentProgress }) {
   );
 }
 
-function EvidenceOccurrenceDetails({
-  classroomId,
-  group,
-  student,
-}: {
-  classroomId: number;
-  group: TeacherEvidenceGroup;
-  student: TeacherEvidenceGroup["students"][number];
-}) {
-  const [open, setOpen] = useState(false);
-  const occurrences = useQuery({
-    queryKey: [
-      "teacher",
-      "evidence-occurrences",
-      classroomId,
-      group.skillCode,
-      group.errorCode,
-      student.studentId,
-    ],
-    queryFn: () =>
-      teacherApi.evidenceOccurrences(
-        classroomId,
-        group.skillCode,
-        group.errorCode,
-        student.studentId,
-      ),
-    enabled: open,
-  });
-
-  return (
-    <details
-      className="teacher-evidence-student tc-error-student-chip"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary title={`${student.occurrences} lần quan sát trong ${student.attemptCount} lượt làm riêng biệt`}>
-        <span className="tc-error-avatar" aria-hidden="true">{studentInitials(student.fullName)}</span>
-        <span className="tc-error-student-name">{student.fullName}</span>
-        <span className="tc-error-student-count">{student.occurrences} lần</span>
-      </summary>
-      {open &&
-        (occurrences.isLoading ? (
-          <p role="status">Đang tải các lần làm…</p>
-        ) : occurrences.error ? (
-          <p role="alert">{errorMessage(occurrences.error)}</p>
-        ) : !occurrences.data?.length ? (
-          <p>Không có bản ghi lỗi phù hợp trong lớp này.</p>
-        ) : (
-          <ol className="teacher-evidence-occurrences">
-            {occurrences.data.map((item: TeacherEvidenceOccurrence) => (
-              <li key={item.evidenceId}>
-                <strong>
-                  Lượt làm #{item.attemptId} · {item.exerciseTitle} · phiên bản{" "}
-                  {item.exerciseVersion}
-                </strong>
-                <span>
-                  {CONTEXT_LABELS[item.context] ?? item.context} · lượt {item.attemptNumber} ·{" "}
-                  {when(item.observedAt)}
-                </span>
-                <small>
-                  {item.description || "Không có mô tả phân loại."}
-                  {item.confidence === null
-                    ? ""
-                    : ` · độ tin cậy ghi nhận ${Math.round(item.confidence * 100)}%`}
-                </small>
-                <small>
-                  Bắt đầu {when(item.startedAt)} · nộp {when(item.submittedAt)}
-                </small>
-              </li>
-            ))}
-          </ol>
-        ))}
-    </details>
-  );
-}
-
 function studentInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts.length > 1 ? parts[parts.length - 2][0] : "") + (parts.at(-1)?.[0] ?? "?")).toLocaleUpperCase();
-}
-
-function EvidenceGroupCard({
-  classroomId,
-  group,
-  skillName,
-  maxOccurrences,
-}: {
-  classroomId: number;
-  group: TeacherEvidenceGroup;
-  skillName: string;
-  maxOccurrences: number;
-}) {
-  const [studentSearch, setStudentSearch] = useState("");
-  const [sortOrder, setSortOrder] = useState<"MOST" | "LEAST">("MOST");
-  const [showAllStudents, setShowAllStudents] = useState(false);
-  const matchingStudents = useMemo(() => {
-    const query = studentSearch.trim().toLocaleLowerCase();
-    return group.students
-      .filter((student) => !query || student.fullName.toLocaleLowerCase().includes(query))
-      .sort((a, b) => {
-        const countOrder = sortOrder === "MOST" ? b.occurrences - a.occurrences : a.occurrences - b.occurrences;
-        return countOrder || a.fullName.localeCompare(b.fullName, "vi");
-      });
-  }, [group.students, sortOrder, studentSearch]);
-  const shownStudents = showAllStudents ? matchingStudents : matchingStudents.slice(0, 8);
-  const severity = Math.max(5, Math.round((group.occurrences / Math.max(1, maxOccurrences)) * 100));
-
-  return (
-    <details className="tc-error-group">
-      <summary className="tc-error-group-summary">
-        <span className="tc-error-group-heading">
-          <strong>{group.errorName}</strong>
-          <small>{skillName}</small>
-        </span>
-        <span className="tc-error-group-stats">
-          <span>{group.occurrences} lần</span>
-          <span>{group.affectedStudents} học sinh</span>
-        </span>
-        <span className="tc-error-severity" role="meter" aria-valuemin={0} aria-valuemax={maxOccurrences} aria-valuenow={group.occurrences} aria-label={`Mức độ tương đối: ${group.occurrences} lần ghi nhận`}>
-          <span style={{ width: `${severity}%` }} />
-        </span>
-      </summary>
-      <div className="tc-error-group-content">
-        <div className="tc-error-student-controls">
-          <label className="tc-error-student-search">
-            <Search aria-hidden="true" size={16} />
-            <input
-              type="search"
-              aria-label={`Tìm học sinh trong nhóm ${group.errorName}`}
-              placeholder="Tìm học sinh"
-              value={studentSearch}
-              onChange={(event) => setStudentSearch(event.target.value)}
-            />
-          </label>
-          <label className="tc-error-student-sort">
-            <span>Sắp xếp</span>
-            <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as "MOST" | "LEAST")}>
-              <option value="MOST">Số lần nhiều nhất</option>
-              <option value="LEAST">Số lần ít nhất</option>
-            </select>
-          </label>
-        </div>
-        {shownStudents.length ? (
-          <ul className="teacher-evidence-students tc-error-student-list">
-            {shownStudents.map((student) => (
-              <li key={student.studentId}>
-                <EvidenceOccurrenceDetails classroomId={classroomId} group={group} student={student} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="tc-error-no-students">Không tìm thấy học sinh trong nhóm này.</p>
-        )}
-        {matchingStudents.length > 8 && (
-          <button type="button" className="tc-error-show-more" onClick={() => setShowAllStudents((value) => !value)}>
-            {showAllStudents ? "Thu gọn" : `Xem thêm ${matchingStudents.length - 8} học sinh`}
-          </button>
-        )}
-      </div>
-    </details>
-  );
 }
 
 function recommendationSummary(item: TeacherRecommendation) {
@@ -571,7 +404,6 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
   const classroomId = inCampus && campus ? campus.classId : localClassroomId;
   const setClassroomId = inCampus && campus ? campus.setClassId : setLocalClassroomId;
   const [notice, setNotice] = useState("");
-  const [selectedErrorSkill, setSelectedErrorSkill] = useState("");
   const [recommendationFilter, setRecommendationFilter] = useState<RecommendationFilter>("ALL");
   const [recommendationSearch, setRecommendationSearch] = useState("");
   const [selectedRecommendationIds, setSelectedRecommendationIds] = useState<Set<number>>(() => new Set());
@@ -731,10 +563,6 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
 
   const busy = refresh.isPending || review.isPending || batchReview.isPending;
   const Frame = inCampus ? Fragment : TeacherLayout;
-  const visibleEvidenceGroups = (groups.data ?? []).filter(
-    (group) => !selectedErrorSkill || group.skillCode === selectedErrorSkill,
-  );
-  const maxErrorOccurrences = Math.max(1, ...visibleEvidenceGroups.map((group) => group.occurrences));
   const recommendationStatusCounts = useMemo(() => {
     const all = recommendations.data ?? [];
     return {
@@ -785,7 +613,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
         </section>}
         {inCampus && section === "errors" && <section className="hero tc-errors-hero" aria-labelledby="tc-errors-title">
           <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
-          <CatBuddy lines={groups.data?.length ? [`Lỗi hay gặp nhất là '${groups.data[0].errorName}'.`] : ["Mình cùng xem lỗi cần chú ý nhé!"]} />
+          <CatBuddy lines={groups.data?.length ? [(() => { const top = groups.data.reduce((best, item) => item.affectedStudents > best.affectedStudents ? item : best); return `Lỗi hay gặp nhất là '${top.errorName}', có ${top.affectedStudents} bạn mắc.`; })()] : ["Mình cùng xem lỗi cần chú ý nhé!"]} />
           <div className="tc-errors-hero-copy">
             <span className="tc-errors-eyebrow">BẰNG CHỨNG HỌC TẬP</span>
             <h2 id="tc-errors-title">Phân tích lỗi</h2>
@@ -989,98 +817,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                   )}
                 </section>}
 
-                {show("errors") && <section className={`card teacher-panel${inCampus && section === "errors" ? " tc-errors-evidence" : ""}`}>
-                  <h2>{inCampus && section === "errors" && <Sticker name="compare" />}Nhóm lỗi thường gặp</h2>
-                  <p className="tc-error-threshold">
-                    Ngưỡng nhóm: 2 lượt làm riêng biệt.
-                    <span className="tc-error-threshold-info" tabIndex={0} title="Một lỗi đơn lẻ chưa đủ bằng chứng về khó khăn lặp lại; nhóm được tạo khi cùng loại lỗi xuất hiện trong ít nhất 2 lượt làm khác nhau.">
-                      <Info aria-hidden="true" size={15} />
-                    </span>
-                  </p>
-                  {content.error && (
-                    <p role="alert">Không tải được tên đầy đủ của kỹ năng: {errorMessage(content.error)}</p>
-                  )}
-                  {groups.isLoading ? (
-                    <p>Đang tải…</p>
-                  ) : groups.error ? (
-                    <p role="alert">{errorMessage(groups.error)}</p>
-                  ) : !groups.data?.length ? (
-                    <p>Chưa có lỗi ghi nhận để nhóm học sinh.</p>
-                  ) : (
-                    <>
-                    <label>
-                      Lọc theo kỹ năng
-                      <select
-                        aria-label="Lọc nhóm lỗi theo kỹ năng"
-                        value={selectedErrorSkill}
-                        onChange={(event) => setSelectedErrorSkill(event.target.value)}
-                      >
-                        <option value="">Tất cả kỹ năng</option>
-                        {[...new Set(groups.data.map((group) => group.skillCode))].map((code) => (
-                          <option key={code} value={code}>
-                            {skillNames.get(code) ?? code}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {!visibleEvidenceGroups.length ? (
-                      <p>Không có nhóm lỗi ghi nhận cho kỹ năng này.</p>
-                    ) : <div className="tc-error-groups">
-                      {visibleEvidenceGroups.map((group) => (
-                        <EvidenceGroupCard
-                          key={`${group.skillCode}-${group.errorCode}`}
-                          classroomId={classroomId}
-                          group={group}
-                          skillName={skillNames.get(group.skillCode) ?? "Kỹ năng"}
-                          maxOccurrences={maxErrorOccurrences}
-                        />
-                      ))}
-                    </div>
-                    }
-                    </>
-                  )}
-                </section>}
-
-                {show("errors") && <section className={`card teacher-panel${inCampus && section === "errors" ? " tc-errors-difficulty" : ""}`}>
-                  <h2>{inCampus && section === "errors" && <Sticker name="support" />}Nhóm học sinh theo bằng chứng khó khăn</h2>
-                  <p>
-                    Nhóm ổn định cần cùng loại lỗi trong ít nhất hai lượt làm hợp lệ riêng biệt của một học sinh.
-                    Nhóm kỹ năng liên quan hiện được xác định tạm thời bằng các Skill cùng xuất hiện trong một bài học đã xuất bản;
-                    đây là giả định triển khai cần nhóm xác nhận, không phải chẩn đoán và không tự giao bài.
-                  </p>
-                  {difficultyGroups.isLoading ? (
-                    <p>Đang tải…</p>
-                  ) : difficultyGroups.error ? (
-                    <p role="alert">{errorMessage(difficultyGroups.error)}</p>
-                  ) : !difficultyGroups.data?.length ? (
-                    <p>Chưa có đủ bằng chứng để tạo nhóm.</p>
-                  ) : (
-                    <ul className="teacher-list">
-                      {difficultyGroups.data.map((group) => (
-                        <li key={`${group.lessonId}-${group.errorCode}-${group.patternStatus}`}>
-                          <div>
-                            <strong>{group.lessonTitle} · {group.errorName}</strong>
-                            <small>
-                              {difficultyStatusLabel(group.patternStatus)} · {group.occurrences} lần ghi nhận ·
-                              Skill: {group.skillCodes.map((code) => skillNames.get(code) ?? code).join(", ")}
-                            </small>
-                            <ul className="teacher-evidence-students">
-                              {group.students.map((student) => (
-                                <li key={student.studentId}>
-                                  <strong>{student.fullName}</strong>
-                                  <small>
-                                    {student.attemptCount} lượt làm riêng biệt · {student.occurrences} lần ghi nhận ·
-                                    quan sát gần nhất {when(student.lastObservedAt)}
-                                  </small>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>}
+                {show("errors") && <ErrorExplorer groups={groups.data ?? []} difficulty={difficultyGroups.data ?? []} skills={skillNames} loading={groups.isLoading || difficultyGroups.isLoading} error={groups.error ? errorMessage(groups.error) : difficultyGroups.error ? errorMessage(difficultyGroups.error) : undefined} />}
 
                 {show("recommendations") && <section className={`card teacher-panel${inCampus && section === "recommendations" ? " tc-recommendations-panel" : ""}`}>
                   {!inCampus && <div className="teacher-analytics-heading">
@@ -1185,7 +922,8 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                                       selected={selectedRecommendationIds.has(item.id)}
                                       onSelect={(id, checked) => setSelectedRecommendationIds((current) => {
                                         const next = new Set(current);
-                                        checked ? next.add(id) : next.delete(id);
+                                        if (checked) next.add(id);
+                                        else next.delete(id);
                                         return next;
                                       })}
                                       onReview={(id, body) => review.mutate({ id, body })}
