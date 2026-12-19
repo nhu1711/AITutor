@@ -24,6 +24,7 @@ import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { CampusHeading } from "../campus/CampusHeading";
 import { campusScene } from "../campus/campusScene.js";
 import { Sticker } from "../campus/Sticker";
+import { CatBuddy } from "../campus/CatBuddy";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
@@ -221,6 +222,7 @@ function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCr
   if (section === "classes") {
     return <section className="hero tc-classes-hero" aria-labelledby="tc-classes-title">
       <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
+      <CatBuddy lines={["Bấm 'Thêm học sinh' rồi gõ tên đăng nhập của bé là xong."]} />
       <div className="tc-classes-hero-copy">
         <span className="tc-classes-eyebrow">KHÔNG GIAN GIÁO VIÊN</span>
         <h2 id="tc-classes-title">Lớp của tôi</h2>
@@ -234,6 +236,7 @@ function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCr
   if (section === "students") {
     return <section className="hero tc-students-hero" aria-labelledby="tc-students-title">
       <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
+      <CatBuddy lines={["Mình cùng xem bạn nào cần giúp hôm nay nhé!"]} />
       <div className="tc-students-hero-copy">
         <span className="tc-students-eyebrow">DANH SÁCH LỚP</span>
         <h2 id="tc-students-title">Học sinh của tôi</h2>
@@ -244,6 +247,7 @@ function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCr
   if (section === "library") {
     return <section className="hero tc-library-hero" aria-labelledby="tc-library-title">
       <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
+      <CatBuddy lines={["Bấm một chủ đề, rồi chọn bài học để xem nội dung nhé!"]} />
       <div className="tc-library-hero-copy">
         <span className="tc-library-eyebrow">CHƯƠNG TRÌNH HỌC</span>
         <h2 id="tc-library-title">Kho học liệu</h2>
@@ -254,6 +258,7 @@ function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCr
   if (section === "assignments") {
     return <section className="hero tc-assignments-hero" aria-labelledby="tc-assignments-title">
       <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
+      <CatBuddy lines={["Muốn giao nhanh? Vào Kho học liệu, chọn bài rồi bấm 'Giao bài này'."]} />
       <div className="tc-assignments-hero-copy">
         <span className="tc-assignments-eyebrow">GIAO VÀ THEO DÕI BÀI</span>
         <h2 id="tc-assignments-title">{composing ? "Giao bài mới" : heading.title}</h2>

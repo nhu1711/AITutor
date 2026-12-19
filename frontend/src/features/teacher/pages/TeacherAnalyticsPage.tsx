@@ -6,6 +6,7 @@ import { TeacherLayout } from "../../../components/layout/Layouts";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { campusScene } from "../campus/campusScene.js";
 import { Sticker } from "../campus/Sticker";
+import { CatBuddy } from "../campus/CatBuddy";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
@@ -775,6 +776,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
       <div className={`teacher-analytics${inCampus && section === "reports" ? " tc-reports" : ""}${inCampus && section === "errors" ? " tc-errors" : ""}${inCampus && section === "recommendations" ? " tc-recommendations" : ""}`}>
         {inCampus && section === "reports" && <section className="hero tc-reports-hero" aria-labelledby="tc-reports-title">
           <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
+          <CatBuddy lines={["Ô màu đỏ là kỹ năng cả lớp còn yếu, xem trước nhé!"]} />
           <div className="tc-reports-hero-copy">
             <span className="tc-reports-eyebrow">BÁO CÁO LỚP HỌC</span>
             <h2 id="tc-reports-title">Tiến độ của lớp</h2>
@@ -783,6 +785,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
         </section>}
         {inCampus && section === "errors" && <section className="hero tc-errors-hero" aria-labelledby="tc-errors-title">
           <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
+          <CatBuddy lines={groups.data?.length ? [`Lỗi hay gặp nhất là '${groups.data[0].errorName}'.`] : ["Mình cùng xem lỗi cần chú ý nhé!"]} />
           <div className="tc-errors-hero-copy">
             <span className="tc-errors-eyebrow">BẰNG CHỨNG HỌC TẬP</span>
             <h2 id="tc-errors-title">Phân tích lỗi</h2>
@@ -791,6 +794,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
         </section>}
         {inCampus && section === "recommendations" && <section className="hero tc-recommendations-hero" aria-labelledby="tc-recommendations-title">
           <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
+          <CatBuddy lines={[`Có ${recommendationStatusCounts.PENDING} đề xuất đang chờ cô/thầy duyệt.`]} />
           <div className="tc-recommendations-hero-copy">
             <span className="tc-recommendations-eyebrow">HỖ TRỢ ĐÚNG LÚC</span>
             <h2 id="tc-recommendations-title">Đề xuất ôn tập</h2>

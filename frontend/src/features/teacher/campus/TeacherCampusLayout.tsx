@@ -8,6 +8,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { useAuth } from "../../../app/auth";
 import { authApi } from "../../auth/api/authApi";
 import { TeacherClassProvider, useTeacherCampus } from "./TeacherClassContext";
+import { CatBuddy } from "./CatBuddy";
 import "./assets/style.scoped.css";
 import "./assets/ui.scoped.css";
 import "./assets/motion.scoped.css";
@@ -137,7 +138,7 @@ function Shell() {
           {SUPPORT.map(link)}
         </nav>
         <div className="spacer" />
-        <div className="napbox" aria-hidden="true"><span className="nap" /><b className="zzz">ᴢ z Z</b></div>
+        <CatBuddy variant="sidebar" lines={[]} page={pathname} />
         <div className="settings">
           <NavLink to="/change-password" className="nav"><KeyRound aria-hidden="true" size={20} />Đổi mật khẩu</NavLink>
         </div>

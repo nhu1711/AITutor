@@ -7,6 +7,7 @@ import type { TeacherAssignment } from "../../../types/teacher";
 import { campusScene } from "./campusScene.js";
 import { Sticker } from "./Sticker";
 import { useTeacherCampus } from "./TeacherClassContext";
+import { CatBuddy } from "./CatBuddy";
 
 const SCENE = campusScene();
 const errorText = (error: unknown) => (error instanceof Error ? error.message : "Không tải được dữ liệu.");
@@ -129,6 +130,7 @@ export function TeacherOverviewPage() {
     <>
       <section className="hero">
         <div dangerouslySetInnerHTML={{ __html: SCENE }} style={{ display: "contents" }} />
+        <CatBuddy lines={[`Hôm nay có ${open.length} bài đang chờ học sinh làm nè!`]} />
         <div className="lessonCopy">
           <div className="meta flex">
             <span>{selected ? `Mã lớp ${selected.classCode}` : "Chào mừng đến Catemy"}</span>
