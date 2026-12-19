@@ -1,4 +1,13 @@
-export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : "Không thể tải dữ liệu.");
+const SERVER_MESSAGES: Record<string, string> = {
+  "Parent account unavailable":
+    "Phiên đăng nhập hiện tại không phải tài khoản phụ huynh. Có thể bạn vừa đăng nhập tài khoản khác ở một tab khác. Hãy đăng xuất rồi đăng nhập lại bằng tài khoản phụ huynh.",
+  "Linked child unavailable": "Không tìm thấy học sinh đã liên kết hoặc liên kết đã bị hủy.",
+};
+
+export const errorMessage = (error: unknown) => {
+  if (!(error instanceof Error)) return "Không thể tải dữ liệu.";
+  return SERVER_MESSAGES[error.message] ?? error.message;
+};
 
 export const dateTimeLabel = (value: string | null | undefined) =>
   value ? new Date(value).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "Chưa có";

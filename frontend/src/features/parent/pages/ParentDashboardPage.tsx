@@ -176,7 +176,7 @@ export function ParentDashboardPage() {
   }, onError: (reason) => { setConfirmUnlink(false); setNotice(errorMessage(reason)); } });
 
   function submitLink(event: FormEvent) { event.preventDefault(); link.mutate(code.trim()); }
-  const noChildren = children.data?.length === 0;
+  const noChildren = !children.error && children.data?.length === 0;
   const linkOpen = showLink || noChildren;
 
   return (
