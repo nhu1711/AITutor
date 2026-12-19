@@ -327,7 +327,7 @@ describe("TeacherCorePage", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Bài đã giao/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Sửa bài" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Sửa bài" }))[0]);
     expect(await screen.findByRole("heading", { name: "Chỉnh sửa bài luyện tập cho Lớp 1A" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Tiêu đề bài giao"), { target: { value: "Bài NUM-01 đã sửa" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
@@ -350,7 +350,7 @@ describe("TeacherCorePage", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Bài đã giao/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ngừng giao" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Ngừng giao" }))[0]);
 
     await waitFor(() => expect(teacherApi.closeAssignment).toHaveBeenCalledWith(91));
     expect(await screen.findByText("Đã ngừng giao bài. Lịch sử làm bài được giữ nguyên.")).toBeInTheDocument();

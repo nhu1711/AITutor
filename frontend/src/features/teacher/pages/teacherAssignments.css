@@ -59,6 +59,23 @@
 .teacher-campus .tc-assignments .teacher-filter-pills button { min-height: 39px; }
 
 .teacher-campus .tc-assignments .teacher-assigned-list { gap: 13px; }
+.teacher-campus .tc-assignment-group{display:grid;gap:12px}
+.teacher-campus .tc-assignment-group h3{margin:6px 0 0;font-size:17px;color:var(--ink)}
+.teacher-campus .tc-ended-toggle{justify-self:start;padding:8px 0;border:0;background:transparent;color:var(--purple);font-size:17px;font-weight:900;cursor:pointer}
+.teacher-campus .tc-assignment-skill{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:99px;background:#f0ebff;color:#5d42a9;font-size:11px;font-weight:800}
+.teacher-campus .tc-assignment-overdue{padding:3px 7px;border-radius:7px;background:#ffe4e2;color:#a43434;font-weight:900}
+.teacher-campus .teacher-assigned-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teacher-campus .tc-assignment-status{display:grid;gap:10px}
+.teacher-campus .tc-assignment-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--muted);font-weight:800}
+.teacher-campus .tc-assignment-meta>span:last-child{display:flex;align-items:center;gap:8px}
+.teacher-campus .tc-assignment-expand{justify-self:start;padding:5px 0;border:0;background:transparent;color:var(--purple);font-weight:900;cursor:pointer}
+.teacher-campus .tc-assignment-table-wrap{overflow-x:auto;border-top:1px solid var(--border);padding-top:12px}
+.teacher-campus .tc-assignment-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.teacher-campus .tc-assignment-controls input,.teacher-campus .tc-assignment-controls select{min-height:38px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:white;color:var(--ink)}
+.teacher-campus .tc-assignment-table{width:100%;border-collapse:collapse;min-width:460px;font-size:13px;text-align:left}
+.teacher-campus .tc-assignment-table th,.teacher-campus .tc-assignment-table td{padding:9px;border-bottom:1px solid var(--border)}
+.teacher-campus .tc-assignment-table thead{background:#f8f6ff}
+.teacher-campus .tc-assignment-menu{display:none}
 
 .teacher-campus .tc-assignments .teacher-assigned-card {
   gap: 12px;
@@ -179,6 +196,7 @@
   .teacher-campus .tc-assignments .teacher-assessment-cards { grid-template-columns: 1fr; }
   .teacher-campus .tc-assignments .teacher-submit-bar .button { width: 100%; }
 }
+@media(max-width:640px){.teacher-campus .tc-assignments .teacher-assigned-actions{display:none}.teacher-campus .tc-assignment-menu{display:block;position:relative}.teacher-campus .tc-assignment-menu summary{width:35px;height:35px;display:grid;place-items:center;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:22px}.teacher-campus .tc-assignment-menu[open] button{display:block;width:100%;padding:9px;border:0;background:#f6f2ff;color:var(--purple);text-align:left;font-weight:800}}
 
 /* Keep hero copy in the left column and reserve the artwork on the right. */
 .teacher-campus .tc-assignments-hero {

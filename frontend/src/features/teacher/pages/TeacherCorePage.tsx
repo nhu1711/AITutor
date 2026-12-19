@@ -18,6 +18,7 @@ import { CampusHeading } from "../campus/CampusHeading";
 import { campusScene } from "../campus/campusScene.js";
 import { Sticker } from "../campus/Sticker";
 import { CatBuddy } from "../campus/CatBuddy";
+import { AvatarStack, Paginator, StackedBar, stripSkillCode } from "../campus/TeacherVisuals";
 import { LibraryExplorer } from "./LibraryExplorer";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
@@ -99,7 +100,11 @@ function formatExerciseType(type?: string | null) {
   return EXERCISE_TYPE_LABELS[type] ?? type;
 }
 
-function AssignmentStatus({ id }: { id: number }) {
+function AssignmentStatus({ id, dueAt }: { id: number; dueAt: string | null }) {
+  const [expanded, setExpanded] = useState(false);
+  const [search, setSearch] = useState("");
+  const [order, setOrder] = useState<"status" | "score">("status");
+  const [shown, setShown] = useState(10);
   const status = useQuery({
     queryKey: ["teacher", "assignment", id, "status"],
     queryFn: () => teacherApi.assignmentStatus(id),
@@ -107,20 +112,28 @@ function AssignmentStatus({ id }: { id: number }) {
   if (status.isLoading) return <small className="teacher-muted">Đang tải tiến độ…</small>;
   if (status.error) return <small role="alert">{message(status.error)}</small>;
   if (!status.data?.length) return <small className="teacher-muted">Chưa có học sinh nhận bài.</small>;
+  const rows = status.data;
+  const done = rows.filter((row) => row.status === "COMPLETED").length;
+  const working = rows.filter((row) => row.status === "IN_PROGRESS").length;
+  const assigned = rows.length - done - working;
+  const attempted = rows.filter((row) => row.attemptCount > 0);
+  const attempts = attempted.reduce((sum, row) => sum + row.attemptCount, 0);
+  const correct = attempted.reduce((sum, row) => sum + row.correctCount, 0);
+  const average = attempts ? Math.round(correct / attempts * 100) : null;
+  const nearDue = dueAt !== null && new Date(dueAt).getTime() - Date.now() <= 2 * 86_400_000;
+  const attention = rows.filter((row) => (row.attemptCount && row.correctCount / row.attemptCount < .5) || (nearDue && row.status === "ASSIGNED"));
+  const visible = rows.filter((row) => row.fullName.toLocaleLowerCase("vi-VN").includes(search.toLocaleLowerCase("vi-VN")))
+    .sort((a, b) => order === "score" ? (a.attemptCount ? a.correctCount / a.attemptCount : -1) - (b.attemptCount ? b.correctCount / b.attemptCount : -1)
+      : ["ASSIGNED", "IN_PROGRESS", "COMPLETED"].indexOf(a.status) - ["ASSIGNED", "IN_PROGRESS", "COMPLETED"].indexOf(b.status));
   return (
-    <div className="teacher-status-chips">
-      {status.data.map((student) => (
-        <span
-          key={student.studentId}
-          className={`teacher-status-chip teacher-status-chip--${student.status.toLowerCase()}`}
-        >
-          <strong>{student.fullName}</strong>
-          <span>
-            {STATUS_LABELS[student.status] ?? student.status} · {student.correctCount}/
-            {student.attemptCount} đúng
-          </span>
-        </span>
-      ))}
+    <div className="tc-assignment-status">
+      <strong>{done}/{rows.length} đã xong</strong>
+      <StackedBar label="Tiến độ bài đã giao" rows={[{ label: "Đã xong", value: done, color: "#46b889" }, { label: "Đang làm", value: working, color: "#f3b83f" }, { label: "Chưa làm", value: assigned, color: "#c4c3d0" }]} />
+      <div className="tc-assignment-meta"><span>{average === null ? "Chưa có lượt làm" : `Đúng trung bình ${average}%`}</span>{attention.length > 0 && <span>Cần chú ý <AvatarStack names={attention.map((row) => row.fullName)} /></span>}</div>
+      <button className="tc-assignment-expand" type="button" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>Xem {rows.length} học sinh {expanded ? "▴" : "▾"}</button>
+      {expanded && <div className="tc-assignment-table-wrap"><div className="tc-assignment-controls"><input type="search" aria-label="Tìm học sinh trong bài đã giao" placeholder="Tìm học sinh…" value={search} onChange={(event) => { setSearch(event.target.value); setShown(10); }}/><select aria-label="Sắp xếp học sinh" value={order} onChange={(event) => setOrder(event.target.value as "status" | "score")}><option value="status">Theo trạng thái</option><option value="score">Theo tỉ lệ đúng</option></select></div>
+        <table className="tc-assignment-table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Đúng</th><th>Lần làm</th></tr></thead><tbody>{visible.slice(0, shown).map((student) => <tr key={student.studentId}><th scope="row">{student.fullName}</th><td>{STATUS_LABELS[student.status]}</td><td>{student.attemptCount ? `${Math.round(student.correctCount / student.attemptCount * 100)}%` : "—"}</td><td>{student.attemptCount}</td></tr>)}</tbody></table>
+        <Paginator shown={shown} total={visible.length} onMore={() => setShown((count) => count + 10)} /></div>}
     </div>
   );
 }
@@ -277,6 +290,8 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
   // Assigned list filter
   const [assignedKindFilter, setAssignedKindFilter] = useState<"ALL" | "PRACTICE" | "ASSESSMENT">("ALL");
+  const [assignedShown, setAssignedShown] = useState(8);
+  const [endedOpen, setEndedOpen] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -431,6 +446,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
       ),
     [allAssignments, assignedKindFilter],
   );
+  const isEnded = (item: (typeof allAssignments)[number]) => item.status === "CLOSED" || (item.dueAt !== null && new Date(item.dueAt).getTime() < Date.now());
+  const openAssignments = filteredAssignments.filter((item) => !isEnded(item));
+  const endedAssignments = filteredAssignments.filter(isEnded);
 
   async function action(work: () => Promise<unknown>, successText = "Đã lưu thành công.") {
     setNotice("");
@@ -621,6 +639,23 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const canSubmitAssignment = !busy && missingHints.length === 0;
   const shouldShowCreateForm =
     showCreateClass || (!data.classes.isLoading && !data.classes.data?.length);
+
+  function renderAssignmentCard(item: (typeof allAssignments)[number]) {
+    const skillName = allContent.find((content) => item.contentIds.includes(content.id))?.skillName;
+    const due = item.dueAt ? new Date(item.dueAt) : null;
+    const pastDue = due && due.getTime() < Date.now();
+    const dueText = due ? `Hạn ${due.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}` : "Không đặt hạn";
+    const actions = item.kind === "PRACTICE" && item.status === "PUBLISHED";
+    return <article key={item.id} className="teacher-assigned-card">
+      <div className="teacher-assigned-head"><div><span className={`teacher-kind-badge teacher-kind-badge--${item.kind === "PRACTICE" ? "exercise" : "assessment"}`}>{item.kind === "PRACTICE" ? "Luyện tập" : "Đánh giá"}</span><strong>{stripSkillCode(item.title)}</strong>{skillName && <span className="tc-assignment-skill">{stripSkillCode(skillName)}</span>}</div>
+        <small className="teacher-muted" title={item.dueAt ?? undefined}>👥 {item.studentIds.length} · {dueText} {pastDue && <span className="tc-assignment-overdue">Quá hạn</span>}</small>
+      </div>
+      {item.description?.trim() && <p className="teacher-assigned-desc">{item.description}</p>}
+      <AssignmentStatus id={item.id} dueAt={item.dueAt} />
+      {actions && <><div className="teacher-assigned-actions"><button className="button button--secondary" type="button" onClick={() => beginPracticeEdit(item)}>Sửa bài</button><button className="button button--secondary" type="button" onClick={() => void closePractice(item)}>Ngừng giao</button></div><details className="tc-assignment-menu"><summary aria-label="Hành động bài đã giao">⋯</summary><button type="button" onClick={() => beginPracticeEdit(item)}>Sửa bài</button><button type="button" onClick={() => void closePractice(item)}>Ngừng giao</button></details></>}
+      {item.status === "CLOSED" && <small className="teacher-muted">Đã ngừng giao</small>}
+    </article>;
+  }
 
   return (
     <Frame>
@@ -1382,41 +1417,8 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                       <p className="teacher-empty">Chưa có bài đã giao nào trong mục này.</p>
                     ) : (
                       <div className="teacher-assigned-list">
-                        {filteredAssignments.map((item) => (
-                          <article key={item.id} className="teacher-assigned-card">
-                            <div className="teacher-assigned-head">
-                              <div>
-                                <span
-                                  className={`teacher-kind-badge teacher-kind-badge--${item.kind === "PRACTICE" ? "exercise" : "assessment"}`}
-                                >
-                                  {item.kind === "PRACTICE" ? "Luyện tập" : "Đánh giá"}
-                                </span>
-                                <strong>{item.title}</strong>
-                              </div>
-                              <small className="teacher-muted">
-                                {item.studentIds.length} học sinh · Hạn:{" "}
-                                {formatDateTime(item.dueAt)}
-                              </small>
-                            </div>
-                            {item.description && (
-                              <p className="teacher-assigned-desc">{item.description}</p>
-                            )}
-                            <AssignmentStatus id={item.id} />
-                            {item.kind === "PRACTICE" && item.status === "PUBLISHED" && (
-                              <div className="teacher-assigned-actions">
-                                <button className="button button--secondary" type="button"
-                                  onClick={() => beginPracticeEdit(item)}>
-                                  Sửa bài
-                                </button>
-                                <button className="button button--secondary" type="button"
-                                  onClick={() => void closePractice(item)}>
-                                  Ngừng giao
-                                </button>
-                              </div>
-                            )}
-                            {item.status === "CLOSED" && <small className="teacher-muted">Đã ngừng giao</small>}
-                          </article>
-                        ))}
+                        <div className="tc-assignment-group"><h3>Đang mở ({openAssignments.length})</h3>{openAssignments.slice(0, assignedShown).map(renderAssignmentCard)}<Paginator shown={assignedShown} total={openAssignments.length} step={8} onMore={() => setAssignedShown((count) => count + 8)} /></div>
+                        {endedAssignments.length > 0 && <div className="tc-assignment-group"><button type="button" className="tc-ended-toggle" aria-expanded={endedOpen} onClick={() => setEndedOpen((open) => !open)}>Đã kết thúc ({endedAssignments.length}) {endedOpen ? "▴" : "▾"}</button>{endedOpen && <>{endedAssignments.slice(0, assignedShown).map(renderAssignmentCard)}<Paginator shown={assignedShown} total={endedAssignments.length} step={8} onMore={() => setAssignedShown((count) => count + 8)} /></>}</div>}
                       </div>
                     )}
                   </section>
