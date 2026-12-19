@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BookOpen, ClipboardCheck, ClipboardList, FileText, Search } from "lucide-react";
+import { Award, BookOpen, ClipboardCheck, ClipboardList, FileText, PencilLine, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { TeacherContent, TeacherCurriculumLesson } from "../../../types/teacher";
 import { Drawer, stripSkillCode } from "../campus/TeacherVisuals";
@@ -21,9 +21,9 @@ const typeName: Record<string, string> = {
 
 function illustration(title: string) {
   const value = title.toLocaleLowerCase("vi-VN");
-  if (/chục|đơn vị/.test(value)) return <svg viewBox="0 0 120 88" aria-hidden="true"><g stroke="#af714d" strokeWidth="5" strokeLinecap="round">{Array.from({ length: 10 }, (_, i) => <path key={i} d={`M${22 + i * 4} 13l10 59`} />)}<path d="M85 18l10 48M98 16l10 48" /></g><path d="M17 46q23-12 51-7" fill="none" stroke="#ed6993" strokeWidth="7" /></svg>;
-  if (/cộng|trừ|phép/.test(value)) return <svg viewBox="0 0 120 88" aria-hidden="true"><text x="5" y="62" fontSize="60" fill="#7049ca" fontWeight="900">+</text><text x="65" y="62" fontSize="60" fill="#f69a30" fontWeight="900">−</text></svg>;
-  if (/số|đếm/.test(value)) return <svg viewBox="0 0 120 88" aria-hidden="true">{[1,2,3,4,5].map((n, i) => <g key={n}><circle cx={15 + i * 22} cy={57 - i * 9} r="14" fill={i % 2 ? "#ffe0a1" : "#dfd2ff"}/><text x={15 + i * 22} y={62 - i * 9} textAnchor="middle" fill="#403071" fontSize="16" fontWeight="900">{n}</text></g>)}</svg>;
+  if (/chục|đơn vị/.test(value)) return <svg viewBox="0 0 120 80" aria-hidden="true"><g stroke="#af714d" strokeWidth="5" strokeLinecap="round">{Array.from({ length: 10 }, (_, i) => <path key={i} d={`M${22 + i * 4} 10l10 56`} />)}<path d="M85 14l10 48M98 12l10 48" /></g><path d="M17 42q23-12 51-7" fill="none" stroke="#ed6993" strokeWidth="7" /></svg>;
+  if (/cộng|trừ|phép/.test(value)) return <svg viewBox="0 0 120 80" aria-hidden="true"><text x="5" y="59" fontSize="56" fill="#7049ca" fontWeight="900">+</text><text x="65" y="59" fontSize="56" fill="#f69a30" fontWeight="900">−</text></svg>;
+  if (/số|đếm/.test(value)) return <svg viewBox="0 0 120 80" aria-hidden="true">{[1,2,3,4,5].map((n, i) => <g key={n}><circle cx={15 + i * 22} cy={53 - i * 9} r="14" fill={i % 2 ? "#ffe0a1" : "#dfd2ff"}/><text x={15 + i * 22} y={58 - i * 9} textAnchor="middle" fill="#403071" fontSize="16" fontWeight="900">{n}</text></g>)}</svg>;
   return <img src={cat} alt="" />;
 }
 
@@ -81,15 +81,24 @@ export function LibraryExplorer({ curriculum, content, classId, renderPreview, l
       <div className="tc-topic-tiles">{topics.map((topic) => {
         const [materials, exercises, assessments] = counts(topic.lessons);
         return <button key={topic.key} type="button" className={`tc-topic-tile${activeTopic?.key === topic.key ? " is-active" : ""}`} aria-pressed={activeTopic?.key === topic.key} onClick={() => setTopicKey(topic.key)}>
-          <span className="tc-topic-art">{illustration(topic.title)}</span><strong>{stripSkillCode(topic.title)}</strong><small>{topic.lessons.length} bài học</small>
-          <span className="tc-topic-counts"><span>📄 {materials}</span><span>✏️ {exercises}</span><span>🏅 {assessments}</span></span>
+          <span className="tc-topic-art">{illustration(topic.title)}</span><strong title={stripSkillCode(topic.title)}>{stripSkillCode(topic.title)}</strong><small>{topic.lessons.length} bài học</small>
+          <span className="tc-topic-counts" aria-label={`${materials} học liệu · ${exercises} bài tập · ${assessments} đánh giá`}>
+            <span title={`${materials} học liệu`} aria-label={`${materials} học liệu`}><FileText aria-hidden="true" size={14}/>{materials}</span>
+            <span title={`${exercises} bài tập`} aria-label={`${exercises} bài tập`}><PencilLine aria-hidden="true" size={14}/>{exercises}</span>
+            <span title={`${assessments} đánh giá`} aria-label={`${assessments} đánh giá`}><Award aria-hidden="true" size={14}/>{assessments}</span>
+          </span>
         </button>;
       })}</div>
       <h2>Bài học · {activeTopic?.title}</h2>
       <div className="tc-lesson-tiles">{activeTopic?.lessons.map((item, index) => {
         const [materials, exercises, assessments] = counts([item]);
-        return <article key={item.id} className="tc-lesson-tile"><span className="tc-lesson-number">Bài {index + 1}</span><BookOpen aria-hidden="true" size={26}/><h3>{stripSkillCode(item.title)}</h3>
-          <div className="tc-lesson-counts"><span>📄 {materials} học liệu</span><span>✏️ {exercises} bài tập</span><span>🏅 {assessments} đánh giá</span></div>
+        const lessonTitle = stripSkillCode(item.title);
+        return <article key={item.id} className="tc-lesson-tile"><div className="tc-lesson-header"><BookOpen aria-hidden="true" size={22}/><span className="tc-lesson-number">Bài {index + 1}</span></div><h3 title={lessonTitle}>{lessonTitle}</h3>
+          <div className="tc-lesson-counts">
+            <span title={`${materials} học liệu`} aria-label={`${materials} học liệu`}><FileText aria-hidden="true" size={14}/>{materials}</span>
+            <span title={`${exercises} bài tập`} aria-label={`${exercises} bài tập`}><PencilLine aria-hidden="true" size={14}/>{exercises}</span>
+            <span title={`${assessments} đánh giá`} aria-label={`${assessments} đánh giá`}><Award aria-hidden="true" size={14}/>{assessments}</span>
+          </div>
           <button type="button" onClick={() => openLesson(item)}>Xem nội dung →</button>
         </article>;
       })}</div>
