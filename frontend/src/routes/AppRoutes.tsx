@@ -9,6 +9,7 @@ import { ParentHomeLayout } from "../features/parent/home/ParentHomeLayout";
 import { ParentOverviewPage } from "../features/parent/home/ParentOverviewPage";
 import { ParentSkillsPage } from "../features/parent/home/ParentSkillsPage";
 import { ParentAssignmentsPage } from "../features/parent/home/ParentAssignmentsPage";
+import { ParentActivityPage } from "../features/parent/home/ParentActivityPage";
 import { TeacherCampusLayout } from "../features/teacher/campus/TeacherCampusLayout";
 import { TeacherOverviewPage } from "../features/teacher/campus/TeacherOverviewPage";
 import { LoginPage } from "../features/auth/pages/LoginPage";
@@ -118,6 +119,7 @@ export function AppRoutes() {
         <Route index element={<ParentOverviewPage />} />
         <Route path="skills" element={<ParentSkillsPage />} />
         <Route path="assignments" element={<ParentAssignmentsPage />} />
+        <Route path="activity" element={<ParentActivityPage />} />
       </Route>
       <Route path="/parent/account" element={<RoleGuard role="PARENT"><ParentAccountPage /></RoleGuard>} />
       <Route
