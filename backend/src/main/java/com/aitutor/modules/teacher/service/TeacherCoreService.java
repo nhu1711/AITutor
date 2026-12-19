@@ -141,9 +141,10 @@ public class TeacherCoreService {
     long teacherId = teacher(session);
     ownedClass(teacherId, classId, true);
     if (!repo.enrolled(classId, studentId)) throw new IllegalArgumentException("Học sinh không thuộc lớp.");
-    // Keep submitted and in-progress learning data. An open assignment remains visible to its recipient.
+    // Keep submitted and in-progress learning data. Work the student already started on a still-open
+    // assignment blocks removal; untouched open assignments are withdrawn with the roster entry.
     if (repo.hasOpenAssignment(classId, studentId))
-      throw new IllegalArgumentException("Học sinh còn bài đã giao chưa hoàn tất.");
+      throw new IllegalArgumentException("Học sinh đang làm dở bài được giao còn hạn. Hãy chờ em hoàn thành hoặc đóng bài trước khi xoá khỏi lớp.");
     repo.removeStudent(classId, studentId);
   }
 
