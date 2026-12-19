@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -7,7 +7,7 @@ import { ParentDashboardPage, StudentParentLinkPage } from "./ParentPages";
 
 vi.mock("../api/parentApi", () => ({ parentApi: {
   children: vi.fn(), issueCode: vi.fn(), link: vi.fn(), unlink: vi.fn(),
-  progress: vi.fn(), report: vi.fn(), assignments: vi.fn(), assignmentDetail: vi.fn(),
+  progress: vi.fn(), report: vi.fn(), assignments: vi.fn(), assignmentDetail: vi.fn(), skillHistory: vi.fn(),
 } }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -38,7 +38,7 @@ describe("Parent pages", () => {
       new Error("Mã liên kết không hợp lệ hoặc đã hết hạn."),
     );
     renderPage(<ParentDashboardPage />);
-    fireEvent.change(screen.getByLabelText("Mã liên kết"), { target: { value: "invalid-code" } });
+    fireEvent.change(await screen.findByLabelText("Mã liên kết"), { target: { value: "invalid-code" } });
     fireEvent.click(screen.getByRole("button", { name: /^Liên kết$/ }));
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Mã liên kết không hợp lệ hoặc đã hết hạn.",
@@ -65,8 +65,9 @@ describe("Parent pages", () => {
     vi.mocked(parentApi.assignments).mockResolvedValue([]);
     renderPage(<ParentDashboardPage />);
     expect(await screen.findByText(/Các hoạt động trong báo cáo được lọc theo khoảng ngày; Mastery là mức hiện tại/)).toBeInTheDocument();
-    expect(screen.getByText(/Lịch sử Mastery theo thời điểm hiện chưa khả dụng/)).toHaveTextContent("không tái dựng Mastery quá khứ từ mức hiện tại");
-    expect(screen.getByText(/Mastery: DEVELOPING/)).toBeInTheDocument();
+    expect(screen.getByText(/Lịch sử Mastery chỉ gồm các mức được ghi/)).toHaveTextContent("không tái dựng Mastery quá khứ từ mức hiện tại");
+    expect(screen.getAllByText("Đang phát triển").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("(mức hiện tại)").length).toBeGreaterThan(0);
     expect(screen.getByText("9 phút")).toBeInTheDocument();
   });
 
@@ -123,12 +124,48 @@ describe("Parent pages", () => {
       completedAt: "2026-12-12T01:00:00Z", contentTitles: ["Cùng đếm quả táo"],
       practiceAttempts: 1, practiceCorrect: 1, assessmentCorrect: null, assessmentTotal: null });
     renderPage(<ParentDashboardPage />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Bài được giao/ }));
     expect(await screen.findByText("Bài tập A")).toBeInTheDocument();
+    expect(screen.getAllByText("Đã hoàn thành").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Loại hoạt động"), { target: { value: "PRACTICE" } });
     expect(screen.queryByText("Bài đánh giá B")).not.toBeInTheDocument();
     expect(parentApi.assignmentDetail).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Xem chi tiết"));
     await waitFor(() => expect(parentApi.assignmentDetail).toHaveBeenCalledWith(11, 9));
     expect(await screen.findByText(/Luyện tập đúng 1\/1 lượt/)).toBeInTheDocument();
+  });
+
+  it("opens one skill's history with recorded Mastery and asks before unlinking", async () => {
+    vi.mocked(parentApi.children).mockResolvedValue([{ studentId: 11, fullName: "Bé An",
+      gradeName: "Lớp 1", linkedAt: "2026-12-01T00:00:00Z" }]);
+    vi.mocked(parentApi.progress).mockResolvedValue({ studentId: 11, fullName: "Bé An", gradeName: "Lớp 1",
+      from: "2026-12-01", to: "2026-12-12", activities: [], assignments: [],
+      skills: [{ skillCode: "NUM-01", skillName: "Đếm đến 10", masteryLevel: "DEVELOPING", masteryScore: 0.4,
+        practiceAttempts: 3, practiceCorrect: 1, hintUses: 2, completedAssessments: 1,
+        latestAssessmentCorrect: 3, latestAssessmentTotal: 5, latestAssessmentAt: "2026-12-05T10:00:00Z", aiSupportUses: 1 }] });
+    vi.mocked(parentApi.report).mockResolvedValue({ studentId: 11, from: "2026-12-01", to: "2026-12-12",
+      practiceAttempts: 3, practiceCorrect: 1, practiceAccuracyPercent: 33, hintUses: 2,
+      completedAssessments: 1, assessmentCorrect: 3, assessmentQuestions: 5,
+      assessmentAccuracyPercent: 60, assignedWork: 0, completedWork: 0, studyTimeMs: 0, skills: [], aiSupportUses: 1 });
+    vi.mocked(parentApi.assignments).mockResolvedValue([]);
+    vi.mocked(parentApi.skillHistory).mockResolvedValue({ studentId: 11, skillCode: "NUM-01",
+      skillName: "Đếm đến 10", currentMasteryLevel: "DEVELOPING", currentMasteryScore: 0.4,
+      from: "2026-12-01", to: "2026-12-12", practice: [], assessments: [],
+      masteryHistory: [{ sessionId: 5, completedAt: "2026-12-05T10:00:00Z", masteryLevel: "DEVELOPING",
+        correctCount: 3, questionCount: 5, normalizedScore: 0.6 }] });
+    renderPage(<ParentDashboardPage />);
+
+    expect(await screen.findByText("Trong đó 1 lần hỏi trợ lý AI")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Kỹ năng cần chú ý/ })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Xem lịch sử" })[0]);
+    const drawer = await screen.findByRole("dialog", { name: "Đếm đến 10" });
+    expect(await within(drawer).findByText("Đúng 3/5 câu")).toBeInTheDocument();
+    expect(parentApi.skillHistory).toHaveBeenCalledWith(11, "NUM-01", undefined, undefined);
+    fireEvent.click(within(drawer).getByRole("button", { name: "Đóng" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Hủy liên kết" }));
+    const confirm = screen.getByRole("alertdialog", { name: "Hủy liên kết với Bé An?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Hủy" }));
+    expect(parentApi.unlink).not.toHaveBeenCalled();
   });
 });
