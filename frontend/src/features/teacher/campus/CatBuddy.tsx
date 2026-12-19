@@ -26,10 +26,10 @@ export function CatBuddy({ lines, variant = "banner", page = "/teacher" }: { lin
   const lastInteraction = useRef(Date.now());
 
   useEffect(() => {
-    if (variant !== "sidebar") return;
+    if (variant !== "sidebar" || awake) return;
     const wake = setTimeout(() => { setAwake(true); sessionStorage.setItem("teacher-cat-awake", "1"); }, 60_000);
     return () => clearTimeout(wake);
-  }, [variant]);
+  }, [variant, awake]);
 
   useEffect(() => {
     if (variant !== "sidebar" || !awake) return;
@@ -39,6 +39,8 @@ export function CatBuddy({ lines, variant = "banner", page = "/teacher" }: { lin
     const timer = setInterval(() => {
       if (Date.now() - lastInteraction.current >= 120_000) {
         setSpeech("Ngáp… mình nghỉ một chút nhé!");
+        clearTimeout(clearSpeech.current);
+        clearSpeech.current = setTimeout(() => setSpeech(""), 3_000);
         setAwake(false); sessionStorage.setItem("teacher-cat-awake", "0"); clicks.current = 0;
       }
     }, 5_000);

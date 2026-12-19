@@ -235,7 +235,7 @@ describe("TeacherCorePage", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
     expect(teacherApi.materialPreview).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole("button", { name: /Xem nội dung/ })[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Xem nội dung/ }))[0]);
     fireEvent.click(screen.getByText("Xem trước học liệu"));
     await waitFor(() => expect(teacherApi.materialPreview).toHaveBeenCalledWith(10, 77));
     expect(await screen.findByText("Không thể tải hình ảnh học liệu.")).toBeInTheDocument();
@@ -259,7 +259,7 @@ describe("TeacherCorePage", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
-    fireEvent.click(screen.getAllByRole("button", { name: /Xem nội dung/ })[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Xem nội dung/ }))[0]);
     fireEvent.click(screen.getByText("Xem trước học liệu"));
 
     const audio = await screen.findByLabelText("Âm thanh học liệu");
@@ -299,7 +299,7 @@ describe("TeacherCorePage", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
-    fireEvent.click(screen.getAllByRole("button", { name: /Xem nội dung/ })[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Xem nội dung/ }))[0]);
     fireEvent.click(screen.getByText("Xem trước học liệu"));
 
     expect(await screen.findByText("Đếm lần lượt các đối tượng.")).toBeInTheDocument();

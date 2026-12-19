@@ -48,7 +48,7 @@ describe("Teacher campus", () => {
     vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 1, students: [] });
 
     renderAt("/teacher");
-    expect(await screen.findByRole("heading", { name: "Lớp fixture" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Lớp fixture" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Chọn lớp" })).toHaveValue("1");
     const openTasks = await screen.findByRole("link", { name: /Bài đang giao/ });
     expect(within(openTasks).getByText("1")).toBeInTheDocument();

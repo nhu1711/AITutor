@@ -91,7 +91,7 @@ function formatReason(item: TeacherRecommendation) {
     .replaceAll("Error Evidence", "Lỗi ghi nhận")
     .replaceAll("Mastery", "Mức thành thạo")
     .replaceAll("NOT_STARTED", item.masteryLevel === "NOT_STARTED" && item.evidenceAttemptCount > 0
-      ? "Chưa làm bài đánh giá" : "Chưa bắt đầu")
+      ? `Đã luyện ${item.evidenceAttemptCount} lượt, chưa làm bài đánh giá` : "Chưa bắt đầu")
     .replaceAll("NEARLY_MASTERED", "Gần thành thạo")
     .replaceAll("DEVELOPING", "Đang phát triển")
     .replaceAll("MASTERED", "Thành thạo");

@@ -26,7 +26,7 @@
 .teacher-campus .tc-more:hover{border-color:var(--purple);background:#f5f0ff}
 .tc-drawer-layer{position:fixed;inset:0;z-index:1000;background:transparent}
 .tc-drawer-layer .tc-drawer-scrim{position:absolute;inset:0;background:#21164488}
-.tc-drawer-layer .tc-drawer{position:absolute;right:0;top:0;bottom:0;width:min(480px,100vw);display:flex;flex-direction:column;background:#fff;border-radius:24px 0 0 24px;box-shadow:-12px 0 40px #21164425;animation:tc-drawer-in .25s ease-out}
+.tc-drawer-layer .tc-drawer{position:absolute;left:auto;right:0;top:0;bottom:0;width:min(480px,100vw);display:flex;flex-direction:column;background:#fff;border-radius:24px 0 0 24px;box-shadow:-12px 0 40px #21164425;transform:none;animation:tc-drawer-in .25s ease-out}
 .tc-drawer-layer .tc-drawer header,.tc-drawer-layer .tc-drawer footer{flex:none;padding:18px 22px;border-bottom:1px solid var(--border);background:#fff}
 .tc-drawer-layer .tc-drawer header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:24px 0 0}
 .tc-drawer-layer .tc-drawer header h2{margin:0;font-size:20px;color:var(--ink)}

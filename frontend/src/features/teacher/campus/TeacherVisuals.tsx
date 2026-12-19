@@ -49,10 +49,11 @@ export function StackedBar({ rows, label }: { rows: Segment[]; label: string }) 
 export function BarList({ rows, label, max }: { rows: Segment[]; label: string; max?: number }) {
   if (!rows.length) return null;
   const ceiling = max ?? Math.max(...rows.map((row) => row.value), 1);
-  return <div className="tc-barlist" role="img" aria-label={`${label}. ${rows.map((row) => `${row.label}: ${row.value}`).join(", ")}`}>
+  return <div className="tc-barlist-wrap"><div className="tc-barlist" role="img" aria-label={`${label}. ${rows.map((row) => `${row.label}: ${row.value}`).join(", ")}`}>
     {rows.map((row) => <div className="tc-barlist-row" key={row.label} aria-hidden="true">
       <span>{row.label}</span><div><i style={{ width: `${Math.min(row.value / ceiling * 100, 100)}%`, background: row.color }} /></div><b>{row.value}</b>
     </div>)}
+    </div>
     <DataTable rows={rows} />
   </div>;
 }
@@ -78,6 +79,8 @@ export function Drawer({ title, open, onClose, children, footer }: { title: stri
   const titleId = useId();
   const panel = useRef<HTMLElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
   useEffect(() => {
     if (!open) return;
     returnFocus.current = document.activeElement as HTMLElement | null;
@@ -85,7 +88,7 @@ export function Drawer({ title, open, onClose, children, footer }: { title: stri
     document.body.style.overflow = "hidden";
     panel.current?.querySelector<HTMLElement>("button")?.focus();
     const keydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { onClose(); return; }
+      if (event.key === "Escape") { closeRef.current(); return; }
       if (event.key !== "Tab" || !panel.current) return;
       const focusable = [...panel.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
       const first = focusable[0]; const last = focusable.at(-1);
@@ -95,7 +98,7 @@ export function Drawer({ title, open, onClose, children, footer }: { title: stri
     };
     document.addEventListener("keydown", keydown);
     return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", keydown); returnFocus.current?.focus(); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return createPortal(<div className="teacher-campus tc-drawer-layer">
     <div className="tc-drawer-scrim" onClick={onClose} aria-hidden="true" />
