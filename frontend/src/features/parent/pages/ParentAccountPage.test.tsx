@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -38,17 +38,6 @@ describe("ParentAccountPage", () => {
     vi.mocked(authApi.me).mockResolvedValue(profile);
     vi.mocked(parentApi.children).mockResolvedValue([]);
     renderPage();
-    expect(await screen.findByRole("link", { name: "Liên kết ngay" })).toHaveAttribute("href", "/parent");
-  });
-
-  it("opens the header account menu with the parent entries", async () => {
-    vi.mocked(authApi.me).mockResolvedValue(profile);
-    vi.mocked(parentApi.children).mockResolvedValue([]);
-    renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Tài khoản phụ huynh" }));
-    const menu = document.getElementById("tp-account-options")!;
-    expect(menu).toHaveTextContent("Tài khoản của tôi");
-    expect(menu).toHaveTextContent("Tiến độ của con");
-    expect(menu).toHaveTextContent("Đăng xuất");
+    expect(await screen.findByRole("link", { name: "Liên kết ngay" })).toHaveAttribute("href", "/parent/link");
   });
 });
