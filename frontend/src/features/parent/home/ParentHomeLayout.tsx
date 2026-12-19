@@ -9,6 +9,7 @@ import { authApi } from "../../auth/api/authApi";
 import { parentApi } from "../api/parentApi";
 import { ParentHomeProvider, useParentHome } from "./ParentHomeContext";
 import { initial } from "./dates";
+import { CatBuddy } from "./CatBuddy";
 import "../../teacher/campus/assets/style.scoped.css";
 import "../../teacher/campus/assets/ui.scoped.css";
 import "../../teacher/campus/assets/motion.scoped.css";
@@ -93,7 +94,7 @@ function ProfileMenu({ name, logout }: { name: string; logout: () => void }) {
 
 const today = () => new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
-function Shell({ sidebarExtra }: { sidebarExtra?: ReactNode }) {
+function Shell() {
   const { profile, setRole } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -152,7 +153,7 @@ function Shell({ sidebarExtra }: { sidebarExtra?: ReactNode }) {
           {link({ to: "/parent/link", label: "Liên kết con", icon: <UserPlus aria-hidden="true" size={20} /> })}
         </nav>
         <div className="spacer" />
-        {sidebarExtra ?? <div className="napbox" aria-hidden="true"><span className="nap" /><b className="zzz">ᴢ z Z</b></div>}
+        <CatBuddy />
         <div className="settings">
           <NavLink to="/parent/account" className={({ isActive }) => `nav${isActive ? " on" : ""}`}>
             <UserRound aria-hidden="true" size={20} />Tài khoản của tôi
