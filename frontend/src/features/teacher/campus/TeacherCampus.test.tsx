@@ -58,7 +58,7 @@ describe("Teacher campus", () => {
     expect(await screen.findByRole("heading", { name: "Lớp fixture" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Chọn lớp" })).toHaveValue("1");
     const openTasks = await screen.findByRole("link", { name: /Bài đang giao/ });
-    expect(within(openTasks).getByText("1")).toBeInTheDocument();
+    expect(await within(openTasks).findByText("1")).toBeInTheDocument();
     expect(screen.getByText("Bài fixture")).toBeInTheDocument();
     expect(screen.queryByText("Bài đã đóng")).not.toBeInTheDocument();
     expect(screen.getByText("Không có đề xuất nào đang chờ duyệt.")).toBeInTheDocument();

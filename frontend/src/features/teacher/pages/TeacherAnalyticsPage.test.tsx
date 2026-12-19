@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { ApiError } from "../../../api/client";
 import { teacherApi } from "../api/teacherApi";
 import { TeacherAnalyticsPage } from "./TeacherAnalyticsPage";
 
@@ -37,6 +38,31 @@ describe("TeacherAnalyticsPage", () => {
     expect(screen.queryByText("Chưa bắt đầu")).not.toBeInTheDocument();
   });
 
+  it("asks in-page confirmation before accepting a similar recommendation", async () => {
+    vi.mocked(teacherApi.classes).mockResolvedValue([{ id: 5, name: "Lớp 1", classCode: "L1", gradeId: 1, schoolYear: null, studentCount: 1 }]);
+    vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 5, students: [] });
+    vi.mocked(teacherApi.content).mockResolvedValue([]);
+    vi.mocked(teacherApi.evidenceGroups).mockResolvedValue([]);
+    vi.mocked(teacherApi.recommendations).mockResolvedValue([{
+      id: 7, studentId: 42, studentName: "Bé An", skillCode: "NUM-01", skillName: "Đếm đối tượng",
+      type: "REVIEW", reason: "Lỗi lặp lại", evidenceAttemptCount: 2, masteryLevel: "DEVELOPING",
+      evidenceObservedAt: null, suggestedExerciseId: 11, suggestedExerciseTitle: "Đếm quả táo",
+      exerciseChoices: [{ id: 11, title: "Đếm quả táo" }], status: "PENDING", assignmentId: null,
+    }]);
+    vi.mocked(teacherApi.reviewRecommendation)
+      .mockRejectedValueOnce(new ApiError("Có bài giao tương tự:\nBé An — bài #1", 409))
+      .mockResolvedValueOnce({ recommendationId: 7, status: "ACCEPTED", assignmentId: 88 });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Duyệt đề xuất của Bé An" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Có bài giao tương tự" });
+    expect(teacherApi.reviewRecommendation).toHaveBeenCalledWith(7, expect.objectContaining({ decision: "ACCEPTED" }), false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vẫn giao bài" }));
+    await waitFor(() => expect(teacherApi.reviewRecommendation).toHaveBeenCalledWith(7, expect.objectContaining({ decision: "ACCEPTED" }), true));
+    expect(await screen.findByText("Đã tạo bài luyện tập #88.")).toBeInTheDocument();
+  });
+
   it("explains practice before an assessment in the student profile", async () => {
     vi.mocked(teacherApi.classes).mockResolvedValue([{ id: 5, name: "Lớp 1", classCode: "L1",
       gradeId: 1, schoolYear: null, studentCount: 1 }]);
@@ -61,6 +87,26 @@ describe("TeacherAnalyticsPage", () => {
     fireEvent.click(await screen.findByText("Bé An", { selector: "summary" }));
     expect(await screen.findByText("Đã luyện 3 lượt, chưa làm bài đánh giá")).toBeInTheDocument();
     expect(screen.queryByText("Chưa bắt đầu")).not.toBeInTheDocument();
+  });
+
+  it("includes students without assessments in the report level chart", async () => {
+    vi.mocked(teacherApi.classes).mockResolvedValue([{ id: 5, name: "Lớp 1", classCode: "L1", gradeId: 1, schoolYear: null, studentCount: 2 }]);
+    vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 5, students: [
+      { studentId: 42, username: "an", fullName: "Bé An", masteredSkills: 1, developingSkills: 1, assessedSkills: 2,
+        assignedWork: 1, completedWork: 1, assessmentAccuracyPercent: 60, practiceAttempts: 0, practiceCorrect: 0,
+        practiceAccuracyPercent: null, practiceHintUses: 0, practiceAiSupportUses: 0 },
+      { studentId: 43, username: "binh", fullName: "Bé Bình", masteredSkills: 0, developingSkills: 0, assessedSkills: 0,
+        assignedWork: 0, completedWork: 0, assessmentAccuracyPercent: null, practiceAttempts: 0, practiceCorrect: 0,
+        practiceAccuracyPercent: null, practiceHintUses: 0, practiceAiSupportUses: 0 },
+    ] });
+    vi.mocked(teacherApi.content).mockResolvedValue([]);
+    vi.mocked(teacherApi.evidenceGroups).mockResolvedValue([]);
+    vi.mocked(teacherApi.recommendations).mockResolvedValue([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByRole("img", { name: /Học sinh 2\. Đang tiến bộ: 1, Chưa đánh giá: 1/ })).toBeInTheDocument();
+    expect(screen.getByText("Trung bình theo học sinh")).toBeInTheDocument();
   });
 
   it("handles a teacher with no classes without requesting class data", async () => {

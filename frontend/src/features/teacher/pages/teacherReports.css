@@ -106,6 +106,7 @@
   color: var(--muted);
   font-size: 13px;
 }
+.teacher-campus .tc-reports .teacher-analytics-kpi .tc-report-note { color: #827c93; font-size: 11px; }
 
 .teacher-campus .tc-reports .teacher-progress-table-wrap {
   border-color: var(--border);

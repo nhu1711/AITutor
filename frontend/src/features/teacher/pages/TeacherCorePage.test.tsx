@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../../api/client";
 import { teacherApi } from "../api/teacherApi";
 import { TeacherCorePage } from "./TeacherCorePage";
 
@@ -361,9 +362,9 @@ describe("TeacherCorePage", () => {
     vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([
       { studentId: 42, fullName: "Bé An", status: "ASSIGNED", completedAt: null, attemptCount: 0, correctCount: 0 },
     ]);
-    vi.mocked(teacherApi.updatePracticeAssignment).mockResolvedValue({
-      ...assignedPractice(), title: "Bài NUM-01 đã sửa",
-    });
+    vi.mocked(teacherApi.updatePracticeAssignment)
+      .mockRejectedValueOnce(new ApiError("Có bài giao tương tự:\nBé An — bài #2: cùng kỹ năng", 409))
+      .mockResolvedValueOnce({ ...assignedPractice(), title: "Bài NUM-01 đã sửa" });
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Bài đã giao/ }));
@@ -372,10 +373,15 @@ describe("TeacherCorePage", () => {
     fireEvent.change(screen.getByLabelText("Tiêu đề bài giao"), { target: { value: "Bài NUM-01 đã sửa" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
 
-    await waitFor(() => expect(teacherApi.updatePracticeAssignment).toHaveBeenCalledWith(91, {
+    const body = {
       classroomId: 10, title: "Bài NUM-01 đã sửa", description: "Làm cẩn thận",
       contentIds: [101], studentIds: [42], availableFrom: undefined, dueAt: undefined,
-    }, false));
+    };
+    await waitFor(() => expect(teacherApi.updatePracticeAssignment).toHaveBeenCalledWith(91, body, false));
+    const warning = await screen.findByRole("alertdialog", { name: "Có bài giao tương tự" });
+    expect(teacherApi.updatePracticeAssignment).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(warning).getByRole("button", { name: "Vẫn giao bài" }));
+    await waitFor(() => expect(teacherApi.updatePracticeAssignment).toHaveBeenCalledWith(91, body, true));
     expect(await screen.findByText("Đã giao bài thành công.")).toBeInTheDocument();
   });
 
@@ -386,11 +392,13 @@ describe("TeacherCorePage", () => {
     vi.mocked(teacherApi.closeAssignment).mockResolvedValue({
       ...assignedPractice(), status: "CLOSED",
     });
-    vi.stubGlobal("confirm", vi.fn(() => true));
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Bài đã giao/ }));
     fireEvent.click((await screen.findAllByRole("button", { name: "Ngừng giao" }))[0]);
+    const dialog = await screen.findByRole("alertdialog", { name: "Ngừng giao bài?" });
+    expect(teacherApi.closeAssignment).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ngừng giao" }));
 
     await waitFor(() => expect(teacherApi.closeAssignment).toHaveBeenCalledWith(91));
     expect(await screen.findByText("Đã ngừng giao bài. Lịch sử làm bài được giữ nguyên.")).toBeInTheDocument();

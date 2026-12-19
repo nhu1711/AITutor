@@ -25,7 +25,7 @@ import { CatBuddy } from "../campus/CatBuddy";
 import { AvatarStack, Drawer, Paginator, StackedBar, stripSkillCode } from "../campus/TeacherVisuals";
 import { LibraryExplorer } from "./LibraryExplorer";
 import { teacherApi } from "../api/teacherApi";
-import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
+import { confirmSimilarAssignment, SimilarAssignmentConfirmationRequired } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
 import type { TeacherContent } from "../../../types/teacher";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
@@ -310,6 +310,8 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const [studentFilter, setStudentFilter] = useState<"ALL" | "ATTENTION" | "NOT_STARTED">("ALL");
   const [profileStudent, setProfileStudent] = useState<{ id: number; name: string } | null>(null);
   const [studentToRemove, setStudentToRemove] = useState<{ id: number; name: string } | null>(null);
+  const [assignmentToClose, setAssignmentToClose] = useState<number | null>(null);
+  const [similarAssignment, setSimilarAssignment] = useState<SimilarAssignmentConfirmationRequired | null>(null);
   const [classCodeCopied, setClassCodeCopied] = useState(false);
   const classCodeCopyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [editName, setEditName] = useState("");
@@ -541,6 +543,10 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
       await cache.invalidateQueries({ queryKey: ["teacher"] });
       setNotice(successText);
     } catch (error) {
+      if (error instanceof SimilarAssignmentConfirmationRequired) {
+        setSimilarAssignment(error);
+        return;
+      }
       setNoticeIsError(true);
       setNotice(message(error));
     } finally {
@@ -618,6 +624,17 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     }, "Đã thêm học sinh vào lớp.");
   }
 
+  function clearAssignmentForm() {
+    setTitle("");
+    setDescription("");
+    setContentIds([]);
+    setStudentIds([]);
+    setAvailableFrom("");
+    setDueAt("");
+    setEditingAssignmentId(null);
+    setActiveTab("assigned");
+  }
+
   async function assign(event: FormEvent) {
     event.preventDefault();
     if (classId === null) return;
@@ -655,14 +672,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
           dueAt: due,
         }, confirmed));
       }
-      setTitle("");
-      setDescription("");
-      setContentIds([]);
-      setStudentIds([]);
-      setAvailableFrom("");
-      setDueAt("");
-      setEditingAssignmentId(null);
-      setActiveTab("assigned");
+      clearAssignmentForm();
     }, "Đã giao bài thành công.");
   }
 
@@ -690,11 +700,8 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     setActiveTab("assigned");
   }
 
-  async function closePractice(item: (typeof allAssignments)[number]) {
-    if (!window.confirm("Ngừng giao bài này? Lịch sử làm bài và kết quả hiện có sẽ được giữ nguyên."))
-      return;
-    await action(() => teacherApi.closeAssignment(item.id),
-      "Đã ngừng giao bài. Lịch sử làm bài được giữ nguyên.");
+  function closePractice(item: (typeof allAssignments)[number]) {
+    setAssignmentToClose(item.id);
   }
 
   const requiresDueAt = assignMode !== "PRACTICE";
@@ -1561,6 +1568,23 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
             void action(async () => { await teacherApi.removeStudent(classId, target.id); setStudentToRemove(null); }, "Đã xóa học sinh khỏi lớp.");
           }}>
           {studentToRemove && <p>{studentToRemove.name} sẽ được đưa khỏi lớp. Bài tập và kết quả hiện có không bị xóa.</p>}
+        </ConfirmDialog>
+        <ConfirmDialog open={assignmentToClose !== null} title="Ngừng giao bài?" confirmLabel="Ngừng giao" cancelLabel="Tiếp tục giao" tone="danger" busy={busy}
+          onCancel={() => setAssignmentToClose(null)} onConfirm={() => {
+            const target = allAssignments.find((item) => item.id === assignmentToClose);
+            if (!target) return;
+            void action(async () => { await teacherApi.closeAssignment(target.id); setAssignmentToClose(null); }, "Đã ngừng giao bài. Lịch sử làm bài được giữ nguyên.");
+          }}>
+          <p>{allAssignments.find((item) => item.id === assignmentToClose)?.title ?? "Bài tập này"}. Lịch sử làm bài và kết quả hiện có sẽ được giữ nguyên.</p>
+        </ConfirmDialog>
+        <ConfirmDialog open={similarAssignment !== null} title="Có bài giao tương tự" confirmLabel="Vẫn giao bài" cancelLabel="Quay lại chỉnh sửa" busy={busy}
+          onCancel={() => setSimilarAssignment(null)} onConfirm={() => {
+            const pending = similarAssignment;
+            if (!pending) return;
+            setSimilarAssignment(null);
+            void action(async () => { await pending.retry(); clearAssignmentForm(); }, "Đã giao bài thành công.");
+          }}>
+          {similarAssignment && <pre className="tc-similar-warning">{similarAssignment.message}</pre>}
         </ConfirmDialog>
       </div>
     </Frame>

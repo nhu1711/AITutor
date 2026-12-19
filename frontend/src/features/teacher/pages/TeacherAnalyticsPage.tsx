@@ -13,7 +13,8 @@ import { BarList, DonutChart, Paginator, stripSkillCode } from "../campus/Teache
 import teacherCat from "../campus/assets/03-meo-vang.svg";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
 import { teacherApi } from "../api/teacherApi";
-import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
+import { confirmSimilarAssignment, SimilarAssignmentConfirmationRequired } from "./confirmSimilarAssignment";
+import { ConfirmDialog } from "../../teacher-parent/components";
 import type {
   TeacherLearningSnapshot,
   TeacherProgressFilters,
@@ -35,6 +36,9 @@ const RECOMMENDATION_STATUS_LABELS: Record<string, string> = {
 };
 
 type RecommendationFilter = "ALL" | "PENDING" | "DELIVERED" | "REJECTED";
+type PendingSimilarConfirmation =
+  | { mode: "single"; message: string; variables: { id: number; body: Parameters<typeof teacherApi.reviewRecommendation>[1] } }
+  | { mode: "batch"; message: string; variables: { recommendationIds: number[]; decision: "ACCEPTED" } };
 
 const RECOMMENDATION_FILTER_LABELS: Record<RecommendationFilter, string> = {
   ALL: "Tất cả",
@@ -230,6 +234,7 @@ function SkillSnapshotCard({
           Luyện tập: {skill.practiceCorrect}/{skill.practiceAttempts} đúng
           {skill.practiceHintUses > 0 ? ` · ${skill.practiceHintUses} gợi ý` : ""}
         </span>
+        <span title="Tính theo mức gợi ý trong mỗi lượt làm">Gợi ý AI đã dùng: {skill.practiceAiSupportUses}</span>
         <span>
           Đánh giá: {skill.completedAssessments} lượt
           {hasLatestAssessment
@@ -389,6 +394,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
   const classroomId = inCampus && campus ? campus.classId : localClassroomId;
   const setClassroomId = inCampus && campus ? campus.setClassId : setLocalClassroomId;
   const [notice, setNotice] = useState("");
+  const [similarConfirmation, setSimilarConfirmation] = useState<PendingSimilarConfirmation | null>(null);
   const [recommendationFilter, setRecommendationFilter] = useState<RecommendationFilter>("ALL");
   const [recommendationSearch, setRecommendationSearch] = useState("");
   const [selectedRecommendationIds, setSelectedRecommendationIds] = useState<Set<number>>(() => new Set());
@@ -480,10 +486,13 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
     return { totalStudents, totalAssigned, totalCompleted, averageAccuracy };
   }, [progress.data?.students]);
   const reportLevels = useMemo(() => {
-    const rows = (progress.data?.students ?? []).filter((student) => student.assessedSkills > 0);
+    const students = progress.data?.students ?? [];
+    const rows = students.filter((student) => student.assessedSkills > 0);
     return { mastered: rows.filter((student) => student.masteredSkills >= student.assessedSkills).length,
       developing: rows.filter((student) => student.masteredSkills < student.assessedSkills && (student.developingSkills > 0 || student.masteredSkills > 0)).length,
       support: rows.filter((student) => student.masteredSkills === 0 && student.developingSkills === 0).length,
+      unassessed: students.length - rows.length,
+      totalStudents: students.length,
       rows: rows.map((student) => ({ name: student.fullName, percent: Math.round(student.masteredSkills / student.assessedSkills * 100) })).sort((a, b) => a.percent - b.percent),
     };
   }, [progress.data?.students]);
@@ -501,14 +510,17 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
     mutationFn: ({
       id,
       body,
+      confirmed = false,
     }: {
       id: number;
       body: Parameters<typeof teacherApi.reviewRecommendation>[1];
-    }) => body.decision === "REJECTED"
-      ? teacherApi.reviewRecommendation(id, body)
+      confirmed?: boolean;
+    }) => body.decision === "REJECTED" || confirmed
+      ? teacherApi.reviewRecommendation(id, body, confirmed)
       : confirmSimilarAssignment((confirmed) =>
           teacherApi.reviewRecommendation(id, body, confirmed)),
     onSuccess: async (result, variables) => {
+      setSimilarConfirmation(null);
       setSelectedRecommendationIds((current) => {
         const next = new Set(current);
         next.delete(variables.id);
@@ -525,15 +537,23 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
         cache.invalidateQueries({ queryKey: ["teacher", "class-progress", classroomId] }),
       ]);
     },
-    onError: (error) => setNotice(errorMessage(error)),
+    onError: (error, variables) => {
+      if (error instanceof SimilarAssignmentConfirmationRequired) {
+        setNotice("");
+        setSimilarConfirmation({ mode: "single", message: error.message, variables: { id: variables.id, body: variables.body } });
+        return;
+      }
+      setNotice(errorMessage(error));
+    },
   });
 
   const batchReview = useMutation({
-    mutationFn: ({ recommendationIds, decision }: { recommendationIds: number[]; decision: "ACCEPTED" | "REJECTED" }) =>
-      decision === "REJECTED"
-        ? teacherApi.reviewRecommendationGroup(classroomId ?? 0, { recommendationIds, decision })
+    mutationFn: ({ recommendationIds, decision, confirmed = false }: { recommendationIds: number[]; decision: "ACCEPTED" | "REJECTED"; confirmed?: boolean }) =>
+      decision === "REJECTED" || confirmed
+        ? teacherApi.reviewRecommendationGroup(classroomId ?? 0, { recommendationIds, decision }, confirmed)
         : confirmSimilarAssignment((confirmed) => teacherApi.reviewRecommendationGroup(classroomId ?? 0, { recommendationIds, decision }, confirmed)),
     onSuccess: async (result, variables) => {
+      setSimilarConfirmation(null);
       setSelectedRecommendationIds((current) => {
         const next = new Set(current);
         variables.recommendationIds.forEach((id) => next.delete(id));
@@ -548,7 +568,14 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
         cache.invalidateQueries({ queryKey: ["teacher", "class-progress", classroomId] }),
       ]);
     },
-    onError: (error) => setNotice(errorMessage(error)),
+    onError: (error, variables) => {
+      if (error instanceof SimilarAssignmentConfirmationRequired) {
+        setNotice("");
+        setSimilarConfirmation({ mode: "batch", message: error.message, variables: { recommendationIds: variables.recommendationIds, decision: "ACCEPTED" } });
+        return;
+      }
+      setNotice(errorMessage(error));
+    },
   });
 
   const busy = refresh.isPending || review.isPending || batchReview.isPending;
@@ -768,9 +795,10 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                               : `${summary.averageAccuracy}%`}
                           </strong>
                           <span>Độ chính xác đánh giá TB</span>
+                          <small className="tc-report-note">Trung bình theo học sinh</small>
                         </div>
                       </div>
-                      <div className="tc-report-charts"><section><h3>Mức tiến bộ của lớp</h3>{reportLevels.rows.length ? <DonutChart totalLabel="Học sinh" rows={[{ label: "Thành thạo", value: reportLevels.mastered, color: "#53bd8d" }, { label: "Đang tiến bộ", value: reportLevels.developing, color: "#f1bd54" }, { label: "Cần hỗ trợ", value: reportLevels.support, color: "#ec8c83" }]} /> : <div className="tc-report-chart-empty"><img src={teacherCat} alt=""/>Chưa có bài đánh giá để vẽ biểu đồ.</div>}</section><section><h3>Tỉ lệ kỹ năng thành thạo theo học sinh</h3>{reportLevels.rows.length ? <><BarList label="Tỉ lệ kỹ năng thành thạo theo học sinh, tăng dần" max={100} rows={reportLevels.rows.slice(0, reportShown).map((row) => ({ label: row.name, value: row.percent, color: row.percent < 50 ? "#ec8c83" : "#53bd8d" }))}/><Paginator shown={reportShown} total={reportLevels.rows.length} onMore={() => setReportShown((count) => count + 10)}/></> : <div className="tc-report-chart-empty"><img src={teacherCat} alt=""/>Chưa có số liệu theo học sinh.</div>}</section></div>
+                      <div className="tc-report-charts"><section><h3>Mức tiến bộ của lớp</h3>{reportLevels.totalStudents > 0 ? <DonutChart totalLabel="Học sinh" rows={[{ label: "Thành thạo", value: reportLevels.mastered, color: "#53bd8d" }, { label: "Đang tiến bộ", value: reportLevels.developing, color: "#f1bd54" }, { label: "Cần hỗ trợ", value: reportLevels.support, color: "#ec8c83" }, { label: "Chưa đánh giá", value: reportLevels.unassessed, color: "#bcb9ce" }]} /> : <div className="tc-report-chart-empty"><img src={teacherCat} alt=""/>Chưa có học sinh để vẽ biểu đồ.</div>}</section><section><h3>Tỉ lệ kỹ năng thành thạo theo học sinh</h3>{reportLevels.rows.length ? <><BarList label="Tỉ lệ kỹ năng thành thạo theo học sinh, tăng dần" max={100} rows={reportLevels.rows.slice(0, reportShown).map((row) => ({ label: row.name, value: row.percent, color: row.percent < 50 ? "#ec8c83" : "#53bd8d" }))}/><Paginator shown={reportShown} total={reportLevels.rows.length} onMore={() => setReportShown((count) => count + 10)}/></> : <div className="tc-report-chart-empty"><img src={teacherCat} alt=""/>Chưa có số liệu theo học sinh.</div>}</section></div>
                       <div className="teacher-progress-table-wrap">
                         <table className="teacher-progress-table">
                           <thead>
@@ -941,6 +969,16 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
             )}
           </>
         )}
+        <ConfirmDialog open={similarConfirmation !== null} title="Có bài giao tương tự" confirmLabel="Vẫn giao bài" cancelLabel="Quay lại chỉnh sửa" busy={busy}
+          onCancel={() => setSimilarConfirmation(null)} onConfirm={() => {
+            const pending = similarConfirmation;
+            if (!pending) return;
+            setSimilarConfirmation(null);
+            if (pending.mode === "single") review.mutate({ ...pending.variables, confirmed: true });
+            else batchReview.mutate({ ...pending.variables, confirmed: true });
+          }}>
+          {similarConfirmation && <pre className="tc-similar-warning">{similarConfirmation.message}</pre>}
+        </ConfirmDialog>
       </div>
     </Frame>
   );

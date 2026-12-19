@@ -23,6 +23,7 @@
 .teacher-campus .subhead { margin: 4px 0 18px; gap: 12px; flex-wrap: wrap; }
 .teacher-campus .subhead p { color: var(--muted); font-size: 15px; margin-top: 4px; max-width: 70ch; }
 .teacher-campus .tc-stack { display: grid; gap: 20px; }
+.teacher-campus .tc-similar-warning { max-height: 45vh; margin: 0; overflow: auto; color: inherit; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Existing Teacher page markup restyled to the campus look */
 .teacher-campus .card.teacher-panel { background: #fff; border-radius: 18px; border: 1px solid var(--border);

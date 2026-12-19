@@ -1,8 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api/client";
-import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
-
-afterEach(() => vi.restoreAllMocks());
+import { confirmSimilarAssignment, SimilarAssignmentConfirmationRequired } from "./confirmSimilarAssignment";
 
 describe("BR-19 assignment confirmation", () => {
   it("submits once when no similar activity exists", async () => {
@@ -12,36 +10,35 @@ describe("BR-19 assignment confirmation", () => {
     expect(submit).toHaveBeenCalledWith(false);
   });
 
-  it("shows the backend warning and retries only after Teacher confirmation", async () => {
-    const dialog = vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("exposes the backend warning and retries only when the page confirms", async () => {
     const submit = vi.fn()
       .mockRejectedValueOnce(new ApiError("Có bài giao tương tự:\nStudent A — bài #1: trùng kỹ năng", 409))
       .mockResolvedValueOnce(43);
-    expect(await confirmSimilarAssignment(submit)).toBe(43);
-    expect(dialog).toHaveBeenCalledWith(expect.stringContaining("Có bài giao tương tự:"));
+    const required = await confirmSimilarAssignment(submit).catch((error: unknown) => error);
+    expect(required).toBeInstanceOf(SimilarAssignmentConfirmationRequired);
+    if (!(required instanceof SimilarAssignmentConfirmationRequired)) throw new Error("Expected confirmation request");
+    expect(required.message).toContain("Có bài giao tương tự:");
+    expect(submit).toHaveBeenCalledOnce();
+    expect(await required.retry()).toBe(43);
     expect(submit.mock.calls).toEqual([[false], [true]]);
   });
 
-  it("does not create an assignment when Teacher cancels the warning", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("does not create an assignment when Teacher closes the warning", async () => {
     const submit = vi.fn().mockRejectedValueOnce(new ApiError("Có bài giao tương tự:\nStudent A — bài #1", 409));
-    await expect(confirmSimilarAssignment(submit)).rejects.toThrow("Đã hủy giao bài");
+    const required = await confirmSimilarAssignment(submit).catch((error: unknown) => error);
+    expect(required).toBeInstanceOf(SimilarAssignmentConfirmationRequired);
     expect(submit).toHaveBeenCalledOnce();
     expect(submit).toHaveBeenCalledWith(false);
   });
 
-  it("does not ask for confirmation on validation or access errors", async () => {
-    const dialog = vi.spyOn(window, "confirm");
+  it("does not require confirmation on validation or access errors", async () => {
     const submit = vi.fn().mockRejectedValueOnce(new ApiError("Không có quyền", 403));
     await expect(confirmSimilarAssignment(submit)).rejects.toThrow("Không có quyền");
-    expect(dialog).not.toHaveBeenCalled();
   });
 
   it("does not treat unrelated 409 conflicts as a similar-assignment warning", async () => {
-    const dialog = vi.spyOn(window, "confirm");
     const submit = vi.fn().mockRejectedValueOnce(new ApiError("Đề xuất đã được xử lý.", 409));
     await expect(confirmSimilarAssignment(submit)).rejects.toThrow("Đề xuất đã được xử lý.");
-    expect(dialog).not.toHaveBeenCalled();
     expect(submit).toHaveBeenCalledOnce();
   });
 });
