@@ -1,10 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { teacherApi } from "../api/teacherApi";
 import { TeacherCampusLayout } from "./TeacherCampusLayout";
 import { TeacherOverviewPage } from "./TeacherOverviewPage";
+import { CatBuddy } from "./CatBuddy";
 
 vi.mock("../../../app/auth", () => ({
   useAuth: () => ({ profile: { username: "co.mai", teacherApprovalStatus: "APPROVED" }, setRole: vi.fn() }),
@@ -32,6 +33,12 @@ function renderAt(path: string) {
 }
 
 describe("Teacher campus", () => {
+  it("shows the cat speech bubble when the banner cat is clicked", () => {
+    render(<div className="teacher-campus"><section className="hero"><CatBuddy lines={["Mình cùng xem tiến độ nhé!"]} /></section></div>);
+    fireEvent.click(screen.getByRole("button", { name: "Nghe mèo gợi ý" }));
+    expect(document.querySelector(".tc-buddy-speech")).toHaveTextContent("Mình cùng xem tiến độ nhé!");
+  });
+
   it("shows the overview of the selected class from real API data only", async () => {
     vi.mocked(teacherApi.classes).mockResolvedValue([
       { id: 1, name: "Lớp fixture", classCode: "FX-1", gradeId: 1, schoolYear: null, studentCount: 3 },

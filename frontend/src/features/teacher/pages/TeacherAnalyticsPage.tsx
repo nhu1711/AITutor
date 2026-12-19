@@ -595,7 +595,11 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
       <div className={`teacher-analytics${inCampus && section === "reports" ? " tc-reports" : ""}${inCampus && section === "errors" ? " tc-errors" : ""}${inCampus && section === "recommendations" ? " tc-recommendations" : ""}`}>
         {inCampus && section === "reports" && <section className="hero tc-reports-hero" aria-labelledby="tc-reports-title">
           <div dangerouslySetInnerHTML={{ __html: ANALYTICS_SCENE }} style={{ display: "contents" }} />
-          <CatBuddy lines={["Ô màu đỏ là kỹ năng cả lớp còn yếu, xem trước nhé!"]} />
+          <CatBuddy lines={progress.data?.students.length
+            ? [reportLevels.support > 0
+              ? `Có ${reportLevels.support} bạn cần hỗ trợ thêm, xem danh sách bên dưới nhé!`
+              : "Chưa có bạn nào cần hỗ trợ thêm, xem tiến độ lớp nhé!"]
+            : ["Khi các bạn làm bài đánh giá, mình sẽ tổng hợp ở đây nhé!"]} />
           <div className="tc-reports-hero-copy">
             <span className="tc-reports-eyebrow">BÁO CÁO LỚP HỌC</span>
             <h2 id="tc-reports-title">Tiến độ của lớp</h2>

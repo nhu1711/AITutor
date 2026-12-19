@@ -3,7 +3,7 @@ import teacherCat from "./assets/03-meo-vang.svg";
 import "./catBuddy.css";
 
 const SLEEP_LINES = [
-  "Suỵt… mình đang mơ thấy bảng cửu chương 😴",
+  "Suỵt… mình đang mơ thấy bảng cửu chương",
   "Cho mình ngủ thêm 5 phút nữa thôi…",
   "Zzz… cô/thầy cứ làm việc đi, mình canh lớp cho!",
 ];
@@ -40,7 +40,7 @@ export function CatBuddy({ lines, variant = "banner", page = "/teacher" }: { lin
       if (Date.now() - lastInteraction.current >= 120_000) {
         setSpeech("Ngáp… mình nghỉ một chút nhé!");
         clearTimeout(clearSpeech.current);
-        clearSpeech.current = setTimeout(() => setSpeech(""), 3_000);
+        clearSpeech.current = setTimeout(() => setSpeech(""), 4_000);
         setAwake(false); sessionStorage.setItem("teacher-cat-awake", "0"); clicks.current = 0;
       }
     }, 5_000);
@@ -59,7 +59,7 @@ export function CatBuddy({ lines, variant = "banner", page = "/teacher" }: { lin
     const next = choices[Math.floor(Math.random() * choices.length)] ?? "Xin chào cô/thầy!";
     setSpeech(next);
     clearTimeout(clearSpeech.current);
-    clearSpeech.current = setTimeout(() => setSpeech(""), 3_000);
+    clearSpeech.current = setTimeout(() => setSpeech(""), 4_000);
   }
 
   return <div className={`tc-buddy tc-buddy-${variant}${awake ? " is-awake" : ""}`}>
