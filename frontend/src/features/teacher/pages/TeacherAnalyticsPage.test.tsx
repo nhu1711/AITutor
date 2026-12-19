@@ -58,7 +58,7 @@ describe("TeacherAnalyticsPage", () => {
     }] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
-    fireEvent.click(await screen.findByText("Bé An"));
+    fireEvent.click(await screen.findByText("Bé An", { selector: "summary" }));
     expect(await screen.findByText("Đã luyện 3 lượt, chưa làm bài đánh giá")).toBeInTheDocument();
     expect(screen.queryByText("Chưa bắt đầu")).not.toBeInTheDocument();
   });
@@ -88,7 +88,7 @@ describe("TeacherAnalyticsPage", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
-    expect(await screen.findByText("Bé An")).toBeInTheDocument();
+    expect(await screen.findByText("Bé An", { selector: "summary" })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox", { name: "Lọc tiến độ theo kỹ năng" }), {
       target: { value: "NUM-01" },
     });
@@ -105,9 +105,9 @@ describe("TeacherAnalyticsPage", () => {
     await waitFor(() => expect(teacherApi.classProgress).toHaveBeenLastCalledWith(5, expect.objectContaining({
       skillCode: "NUM-01", activity: "PRACTICE", from: expect.any(String), to: expect.any(String),
     })));
-    expect(await screen.findByRole("columnheader", { name: "Mastery hiện tại: thành thạo" }))
+    expect(await screen.findByRole("columnheader", { name: "Kỹ năng thành thạo" }))
       .toBeInTheDocument();
-    expect(screen.getByText(/Mastery là mức hiện tại của Skill đang chọn/)).toBeInTheDocument();
+    expect(screen.getByText(/Bộ lọc ngày áp dụng/)).toBeInTheDocument();
   });
 
   it("shows a student's error count without exposing technical codes", async () => {
@@ -243,7 +243,7 @@ describe("TeacherAnalyticsPage", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
-    const studentSummary = await screen.findByText("Bé An");
+    const studentSummary = await screen.findByText("Bé An", { selector: "summary" });
     // Must NOT eagerly call studentLearning or skillHistory before teacher expands the student
     expect(teacherApi.studentLearning).not.toHaveBeenCalled();
     expect(teacherApi.skillHistory).not.toHaveBeenCalled();
@@ -258,10 +258,10 @@ describe("TeacherAnalyticsPage", () => {
 
     fireEvent.click(screen.getByText("Xem chi tiết lịch sử & lỗi ghi nhận"));
     await waitFor(() => expect(teacherApi.skillHistory).toHaveBeenCalledWith(42, "NUM-02"));
-    expect(await screen.findByText("NUM02-P-01 · lượt 1 · Đúng")).toBeInTheDocument();
+    expect(await screen.findByText("Bài luyện tập · lượt 1 · Đúng")).toBeInTheDocument();
     expect(screen.getByText(/Phiên bản 2 · 1 gợi ý · 1 phút/)).toBeInTheDocument();
     expect(screen.getByText("Lượt 1 · 7/11 đúng")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Chi tiết câu hỏi (1)"));
-    expect(await screen.findByText("NUM02-A-01 · Chưa đúng")).toBeInTheDocument();
+    expect(await screen.findByText("Câu hỏi · Chưa đúng")).toBeInTheDocument();
   });
 });

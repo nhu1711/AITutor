@@ -9,7 +9,7 @@ import { campusScene } from "../campus/campusScene.js";
 import { Sticker } from "../campus/Sticker";
 import { CatBuddy } from "../campus/CatBuddy";
 import { ErrorExplorer } from "./ErrorExplorer";
-import { DonutChart, stripSkillCode } from "../campus/TeacherVisuals";
+import { BarList, DonutChart, Paginator, stripSkillCode } from "../campus/TeacherVisuals";
 import teacherCat from "../campus/assets/03-meo-vang.svg";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
 import { teacherApi } from "../api/teacherApi";
@@ -46,16 +46,11 @@ const RECOMMENDATION_FILTER_LABELS: Record<RecommendationFilter, string> = {
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Không thể tải dữ liệu.";
 
-const when = (value: string | null) =>
-  value
-    ? new Date(value).toLocaleString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "Chưa có";
+const when = (value: string | null) => {
+  if (!value) return "Chưa có";
+  const days = Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000);
+  return days <= 0 ? "hôm nay" : days === 1 ? "hôm qua" : `${days} ngày trước`;
+};
 
 const elapsedLabel = (value: number | null) => {
   if (value === null) return "Thời gian chưa ghi nhận";
@@ -140,9 +135,9 @@ function SkillHistoryDetails({
                   {history.data.practice.map((attempt) => (
                     <li key={attempt.attemptId}>
                       <strong>
-                        {attempt.exerciseCode} · lượt {attempt.attemptNumber} · {attempt.correct ? "Đúng" : "Chưa đúng"}
+                        Bài luyện tập · lượt {attempt.attemptNumber} · {attempt.correct ? "Đúng" : "Chưa đúng"}
                       </strong>
-                      <small>
+                      <small title={attempt.submittedAt ?? undefined}>
                         Phiên bản {attempt.exerciseVersion} · {attempt.hintCount} gợi ý · {elapsedLabel(attempt.elapsedMs)} · nộp lúc {when(attempt.submittedAt)}
                       </small>
                     </li>
@@ -161,7 +156,7 @@ function SkillHistoryDetails({
                       <strong>
                         Lượt {assessment.attemptNumber} · {assessment.correctCount}/{assessment.totalCount} đúng
                       </strong>
-                      <small>
+                      <small title={assessment.completedAt ?? undefined}>
                         Hoàn tất lúc {when(assessment.completedAt)} · {elapsedLabel(assessment.elapsedMs)}
                       </small>
                       {assessment.attempts.length ? (
@@ -171,7 +166,7 @@ function SkillHistoryDetails({
                             {assessment.attempts.map((attempt) => (
                               <li key={attempt.attemptId}>
                                 <strong>
-                                  {attempt.exerciseCode} · {attempt.correct ? "Đúng" : "Chưa đúng"}
+                                  Câu hỏi · {attempt.correct ? "Đúng" : "Chưa đúng"}
                                 </strong>
                                 <small>
                                   Phiên bản {attempt.exerciseVersion} · {attempt.hintCount} gợi ý · {elapsedLabel(attempt.elapsedMs)}
@@ -221,7 +216,7 @@ function SkillSnapshotCard({
   return (
     <div className="teacher-profile-skill">
       <div className="teacher-profile-skill-head">
-        <strong>{skill.skillName}</strong>
+        <strong>{stripSkillCode(skill.skillName)}</strong>
         <span
           className={`teacher-mastery-pill teacher-mastery-pill--${skill.masteryLevel.toLowerCase()}`}
         >
@@ -335,7 +330,7 @@ function RecommendationCard({
                 ? `Đã luyện ${item.evidenceAttemptCount} lượt, chưa làm bài đánh giá`
                 : formatMastery(item.masteryLevel)}
             </span>
-            <small>Quan sát gần nhất: {when(item.evidenceObservedAt)}</small>
+            <small title={item.evidenceObservedAt ?? undefined}>Gần nhất {when(item.evidenceObservedAt)}</small>
           </div>
           <p>{formatReason(item)}</p>
           {item.status === "PENDING" ? (
@@ -403,6 +398,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
   const [progressActivity, setProgressActivity] = useState<TeacherProgressFilters["activity"]>();
   const [progressFromDate, setProgressFromDate] = useState("");
   const [progressToDate, setProgressToDate] = useState("");
+  const [reportShown, setReportShown] = useState(10);
   useEffect(() => {
     // The campus header switches class for every page: start each class with clear filters.
     if (!inCampus) return;
@@ -482,6 +478,14 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
       ? Math.round(accuracyValues.reduce((sum, value) => sum + value, 0) / accuracyValues.length)
       : null;
     return { totalStudents, totalAssigned, totalCompleted, averageAccuracy };
+  }, [progress.data?.students]);
+  const reportLevels = useMemo(() => {
+    const rows = (progress.data?.students ?? []).filter((student) => student.assessedSkills > 0);
+    return { mastered: rows.filter((student) => student.masteredSkills >= student.assessedSkills).length,
+      developing: rows.filter((student) => student.masteredSkills < student.assessedSkills && (student.developingSkills > 0 || student.masteredSkills > 0)).length,
+      support: rows.filter((student) => student.masteredSkills === 0 && student.developingSkills === 0).length,
+      rows: rows.map((student) => ({ name: student.fullName, percent: Math.round(student.masteredSkills / student.assessedSkills * 100) })).sort((a, b) => a.percent - b.percent),
+    };
   }, [progress.data?.students]);
 
   const refresh = useMutation({
@@ -727,11 +731,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                       />
                     </label>
                   </div>
-                  <p>
-                    Bài giao được lọc theo ngày giao; kết quả Assessment theo ngày hoàn tất.
-                    Mastery là mức hiện tại của Skill đang chọn, độc lập với bộ lọc hoạt động/thời gian;
-                    đây không phải ảnh chụp lịch sử.
-                  </p>
+                  <p title="Bài giao lọc theo ngày giao; đánh giá lọc theo ngày hoàn tất. Mức thành thạo là mức hiện tại, không phải ảnh chụp lịch sử.">ⓘ Bộ lọc ngày áp dụng cho bài giao và đánh giá.</p>
                   {invalidProgressPeriod && (
                     <p role="alert">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>
                   )}
@@ -766,12 +766,13 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                           <span>Độ chính xác đánh giá TB</span>
                         </div>
                       </div>
+                      <div className="tc-report-charts"><section><h3>Mức tiến bộ của lớp</h3>{reportLevels.rows.length ? <DonutChart totalLabel="Học sinh" rows={[{ label: "Thành thạo", value: reportLevels.mastered, color: "#53bd8d" }, { label: "Đang tiến bộ", value: reportLevels.developing, color: "#f1bd54" }, { label: "Cần hỗ trợ", value: reportLevels.support, color: "#ec8c83" }]} /> : <div className="tc-report-chart-empty"><img src={teacherCat} alt=""/>Chưa có bài đánh giá để vẽ biểu đồ.</div>}</section><section><h3>Tỉ lệ kỹ năng thành thạo theo học sinh</h3>{reportLevels.rows.length ? <><BarList label="Tỉ lệ kỹ năng thành thạo theo học sinh, tăng dần" max={100} rows={reportLevels.rows.slice(0, reportShown).map((row) => ({ label: row.name, value: row.percent, color: row.percent < 50 ? "#ec8c83" : "#53bd8d" }))}/><Paginator shown={reportShown} total={reportLevels.rows.length} onMore={() => setReportShown((count) => count + 10)}/></> : <div className="tc-report-chart-empty"><img src={teacherCat} alt=""/>Chưa có số liệu theo học sinh.</div>}</section></div>
                       <div className="teacher-progress-table-wrap">
                         <table className="teacher-progress-table">
                           <thead>
                             <tr>
                               <th>Học sinh</th>
-                              <th>Mastery hiện tại: thành thạo</th>
+                              <th>Kỹ năng thành thạo</th>
                               <th>Đang phát triển</th>
                               <th>Đã đánh giá</th>
                               <th>Bài hoàn thành</th>

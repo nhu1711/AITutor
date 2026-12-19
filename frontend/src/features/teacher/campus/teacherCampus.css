@@ -90,3 +90,13 @@
 .teacher-campus .teacher-filter-pills button { padding: 7px 14px; border-radius: 10px; font-size: 14px; color: #5b5673; background: transparent; border: 0; }
 .teacher-campus .teacher-filter-pills button.is-active, .teacher-campus .teacher-filter-pills button[aria-pressed="true"] {
   background: #fff; color: var(--purple); box-shadow: 0 2px 6px #30244f14; }
+.teacher-campus .tc-today{display:flex;justify-content:space-between;align-items:center;gap:22px;margin-bottom:18px;padding:18px 22px;border:1px solid var(--border);border-radius:18px;background:#fff}
+.teacher-campus .tc-today>div:first-child{display:grid;gap:7px}
+.teacher-campus .tc-today h2{display:flex;align-items:center;gap:8px;margin:0;font-size:19px;color:var(--ink)}
+.teacher-campus .tc-today h2 .tc-sticker{width:30px;height:30px}
+.teacher-campus .tc-today p{margin:0;color:var(--muted)}
+.teacher-campus .tc-today p strong{color:var(--purple);font-size:21px}
+.teacher-campus .tc-today-progress{flex:0 1 43%;display:grid;gap:10px;min-width:220px;font-size:13px;color:var(--ink)}
+.teacher-campus .tc-today-empty{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;font-weight:800}
+.teacher-campus .tc-today-empty img{width:55px;height:55px;object-fit:contain}
+@media(max-width:700px){.teacher-campus .tc-today{display:grid}.teacher-campus .tc-today-progress{min-width:0;width:100%}}

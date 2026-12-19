@@ -1,4 +1,10 @@
 .teacher-campus .tc-reports { gap: 20px; color: var(--ink); }
+.teacher-campus .tc-report-charts{display:grid;grid-template-columns:1fr 1.25fr;gap:14px}
+.teacher-campus .tc-report-charts>section{display:grid;align-content:start;gap:15px;min-width:0;padding:18px;border:1px solid var(--border);border-radius:16px;background:#fff;box-shadow:var(--lift)}
+.teacher-campus .tc-report-charts h3{margin:0;font-size:17px;color:var(--ink)}
+.teacher-campus .tc-report-chart-empty{display:flex;align-items:center;gap:12px;color:var(--muted);font-weight:800}
+.teacher-campus .tc-report-chart-empty img{width:65px;height:65px;object-fit:contain}
+@media(max-width:850px){.teacher-campus .tc-report-charts{grid-template-columns:1fr}}
 
 .teacher-campus .tc-reports-hero {
   display: flex;

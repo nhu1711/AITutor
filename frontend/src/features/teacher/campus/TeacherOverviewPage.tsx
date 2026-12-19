@@ -8,6 +8,8 @@ import { campusScene } from "./campusScene.js";
 import { Sticker } from "./Sticker";
 import { useTeacherCampus } from "./TeacherClassContext";
 import { CatBuddy } from "./CatBuddy";
+import { StackedBar, stripSkillCode } from "./TeacherVisuals";
+import teacherCat from "./assets/03-meo-vang.svg";
 
 const SCENE = campusScene();
 const errorText = (error: unknown) => (error instanceof Error ? error.message : "Không tải được dữ liệu.");
@@ -63,7 +65,7 @@ function AssignmentRows({ items }: { items: TeacherAssignment[] }) {
               <span className={`pict ${item.kind === "ASSESSMENT" ? "gold" : "violet"}`}>
                 <Sticker name={item.kind === "ASSESSMENT" ? "grade" : "plus"} />
               </span>
-              <span>{item.title}</span>
+              <span>{stripSkillCode(item.title)}</span>
             </Link>
             <div className={`duedate ${due.urgent ? "urgent" : ""}`} title={item.dueAt ?? undefined}>{due.text}</div>
             <div className="progress">
@@ -91,6 +93,7 @@ export function TeacherOverviewPage() {
   const progress = useQuery({ queryKey: ["teacher", "class-progress", classId, {}], queryFn: () => teacherApi.classProgress(classId ?? 0, {}), enabled });
 
   const open = useMemo(() => (assignments.data ?? []).filter((item) => item.status !== "CLOSED"), [assignments.data]);
+  const openStatuses = useQueries({ queries: open.map((item) => ({ queryKey: ["teacher", "assignment-status", item.id], queryFn: () => teacherApi.assignmentStatus(item.id) })) });
   const pending = useMemo(() => (recommendations.data ?? []).filter((item) => item.status === "PENDING"), [recommendations.data]);
   const support = useMemo(() => {
     const byStudent = new Map<number, { name: string; lesson: string; error: string; occurrences: number }>();
@@ -112,6 +115,15 @@ export function TeacherOverviewPage() {
     const developing = students.reduce((sum, item) => sum + item.developingSkills, 0);
     return { assigned, completed, mastered, developing };
   }, [progress.data]);
+  const workProgress = openStatuses.reduce((totals, query) => {
+    for (const row of query.data ?? []) {
+      if (row.status === "COMPLETED") totals.done++;
+      else if (row.status === "IN_PROGRESS") totals.working++;
+      else totals.assigned++;
+    }
+    return totals;
+  }, { done: 0, working: 0, assigned: 0 });
+  const soon = open.filter((item) => item.dueAt && new Date(item.dueAt).getTime() >= Date.now() && new Date(item.dueAt).getTime() - Date.now() <= 2 * 86_400_000).length;
 
   if (!campus) return null;
   if (campus.pendingApproval) {
@@ -148,6 +160,7 @@ export function TeacherOverviewPage() {
       </section>
 
       {selected && <>
+        <section className="panel tc-today"><div><h2><Sticker name="clock"/>Cần làm hôm nay</h2><p><strong>{recommendations.data ? pending.length : "…"}</strong> đề xuất chờ duyệt · <strong>{assignments.data ? soon : "…"}</strong> bài sắp hết hạn</p><Link className="link" to="/teacher/recommendations">Xem đề xuất →</Link></div>{open.length && workProgress.done + workProgress.working + workProgress.assigned ? <div className="tc-today-progress"><strong>Tiến độ bài đang mở</strong><StackedBar label="Tiến độ tất cả bài đang mở" rows={[{ label: "Đã xong", value: workProgress.done, color: "#4eba8a" }, { label: "Đang làm", value: workProgress.working, color: "#f2bc4c" }, { label: "Chưa làm", value: workProgress.assigned, color: "#c4c2d0" }]}/></div> : <div className="tc-today-empty"><img src={teacherCat} alt=""/>{openStatuses.some((query) => query.error) ? "Không tải được tiến độ bài tập." : openStatuses.some((query) => query.isLoading) ? "Đang tải tiến độ…" : "Chưa có bài đang mở để xem tiến độ."}</div>}</section>
         <div className="ribbon">
           <Metric to="/teacher/students" tone="violet" sticker="kids" label="Học sinh" value={selected.studentCount} go="Danh sách lớp" />
           <Metric to="/teacher/assignments" tone="blue" sticker="tasks" label="Bài đang giao" value={assignments.data ? open.length : "…"} go="Xem bài tập" />
