@@ -5,6 +5,7 @@ import { parentApi } from "../api/parentApi";
 import "./parent.css";
 
 export { ParentDashboardPage } from "./ParentDashboardPage";
+export { ParentAccountPage } from "./ParentAccountPage";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Không thể tải dữ liệu.";
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN") : "Chưa có";

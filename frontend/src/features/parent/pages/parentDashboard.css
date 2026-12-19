@@ -112,3 +112,23 @@
   .pp-kpis .tp-stat:last-child { grid-column: 1 / -1; }
   .pp-link-form .tp-btn { width: 100%; }
 }
+
+/* Account page */
+.pp-account .pp-card h2 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+.pp-account-head { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.pp-account-avatar, .pp-account-child-avatar { display: grid; place-items: center; border-radius: 50%; background: var(--tp-brand); color: #fff; font-weight: 900; text-transform: uppercase; flex: none; }
+.pp-account-avatar { width: 64px; height: 64px; font-size: 1.6rem; }
+.pp-account-child-avatar { width: 40px; height: 40px; background: var(--tp-brand-soft); color: var(--tp-brand); }
+.pp-account-fields { flex: 1 1 320px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 24px; margin: 0; }
+.pp-account-fields dt { display: flex; align-items: center; gap: 6px; color: var(--tp-muted, #5b6b7c); font-size: 0.85rem; font-weight: 600; }
+.pp-account-fields dd { margin: 4px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.pp-account-note { margin: 0; font-size: 0.9rem; }
+.pp-account-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.pp-account-row p { margin: 0; }
+.pp-account-btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.pp-account-row .tp-btn.is-ghost { text-decoration: none; }
+.pp-account-children { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pp-account-children li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--tp-line); border-radius: 12px; }
+.pp-account-children li span:last-child { display: grid; gap: 2px; }
+.pp-account-children small { color: var(--tp-muted, #5b6b7c); }
+.pp-account .pp-muted a { color: var(--tp-brand); font-weight: 700; }

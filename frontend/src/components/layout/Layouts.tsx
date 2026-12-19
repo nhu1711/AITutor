@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   Sparkles,
+  UserRound,
   X,
 } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -17,6 +18,7 @@ import { useAuth } from "../../app/auth";
 import { authApi } from "../../features/auth/api/authApi";
 import { learningApi } from "../../features/learning/api/learningApi";
 import { StudentAvatarMenu } from "./StudentAvatarMenu";
+import { ParentAccountMenu } from "../../features/parent/components/ParentAccountMenu";
 import { CatemyAvatarSvg } from "../ui/CatemyMascot";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "./teacherLayout.css";
@@ -69,9 +71,8 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
             <Link to="/change-password" onClick={() => setMenuOpen(false)}><KeyRound aria-hidden="true" size={18} />Đổi mật khẩu</Link>
             <button className="headbar-logout" type="button" onClick={logout}><LogOut aria-hidden="true" size={18} />Đăng xuất</button>
           </> : parent ? <>
-            <Link to="/parent" onClick={() => setMenuOpen(false)}><Home aria-hidden="true" size={18} />Hồ sơ của con</Link>
-            <Link to="/change-password" onClick={() => setMenuOpen(false)}><KeyRound aria-hidden="true" size={18} />Đổi mật khẩu</Link>
-            <button className="headbar-logout" type="button" onClick={logout}><LogOut aria-hidden="true" size={18} />Đăng xuất</button>
+            <Link to="/parent" onClick={() => setMenuOpen(false)}><Home aria-hidden="true" size={18} />Tiến độ của con</Link>
+            <Link to="/parent/account" onClick={() => setMenuOpen(false)}><UserRound aria-hidden="true" size={18} />Tài khoản của tôi</Link>
           </> : <>
           <Link to="/student" onClick={() => setMenuOpen(false)}>
             <Home aria-hidden="true" size={18} />
@@ -161,6 +162,10 @@ function Shell({ children, kind }: PropsWithChildren<{ kind: string }>) {
               <LogOut aria-hidden="true" size={18} />
               <span>Đăng xuất</span>
             </button>
+          </div>
+        ) : parent ? (
+          <div className="tp-headbar-actions">
+            <ParentAccountMenu logout={logout} onOpen={() => setMenuOpen(false)} />
           </div>
         ) : null}
       </nav>
