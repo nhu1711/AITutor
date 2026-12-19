@@ -4,7 +4,9 @@ import { RoleGuard } from "./Guard";
 import { StudentLayout } from "../components/layout/Layouts";
 import { TeacherCorePage } from "../features/teacher/pages/TeacherCorePage";
 import { TeacherAnalyticsPage } from "../features/teacher/pages/TeacherAnalyticsPage";
-import { ParentAccountPage, ParentDashboardPage, StudentParentLinkPage } from "../features/parent/pages/ParentPages";
+import { ParentAccountPage, StudentParentLinkPage } from "../features/parent/pages/ParentPages";
+import { ParentHomeLayout } from "../features/parent/home/ParentHomeLayout";
+import { ParentOverviewPage } from "../features/parent/home/ParentOverviewPage";
 import { TeacherCampusLayout } from "../features/teacher/campus/TeacherCampusLayout";
 import { TeacherOverviewPage } from "../features/teacher/campus/TeacherOverviewPage";
 import { LoginPage } from "../features/auth/pages/LoginPage";
@@ -110,7 +112,9 @@ export function AppRoutes() {
         <Route path="progress" element={<StudentProgressPage />} />
         <Route path="progress/:code" element={<StudentSkillProgressPage />} />
       </Route>
-      <Route path="/parent" element={<RoleGuard role="PARENT"><ParentDashboardPage /></RoleGuard>} />
+      <Route path="/parent" element={<RoleGuard role="PARENT"><ParentHomeLayout /></RoleGuard>}>
+        <Route index element={<ParentOverviewPage />} />
+      </Route>
       <Route path="/parent/account" element={<RoleGuard role="PARENT"><ParentAccountPage /></RoleGuard>} />
       <Route
         path="/student"
