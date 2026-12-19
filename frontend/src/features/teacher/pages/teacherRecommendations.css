@@ -1,4 +1,35 @@
 .teacher-campus .tc-recommendations { gap: 20px; color: var(--ink); }
+.teacher-campus .tc-recommendation-empty-cat{display:flex;align-items:center;gap:14px;min-height:110px;padding:15px;border-radius:15px;background:#f8f4ff;color:var(--ink);font-weight:800}
+.teacher-campus .tc-recommendations .tc-recommendation-filters{display:grid;grid-template-columns:repeat(3,minmax(115px,1fr));gap:8px;flex:1 1 400px}
+.teacher-campus .tc-recommendations .tc-recommendation-filters button{min-height:64px;justify-content:space-between;padding:10px;border-radius:12px;background:#faf8ff;font-size:13px}
+.teacher-campus .tc-recommendations .tc-recommendation-filters button:nth-child(2){background:#f2faf5}
+.teacher-campus .tc-recommendations .tc-recommendation-filters button:nth-child(3){background:#fff6f5}
+.teacher-campus .tc-recommendations .tc-recommendation-filters button:last-child{grid-column:1/-1;min-height:30px;justify-content:center;background:transparent;border:0}
+.teacher-campus .tc-recommendations .tc-recommendation-filters button.is-active{background:#49317d;color:#fff}
+.teacher-campus .tc-recommendation-empty-cat img{width:80px;height:80px;object-fit:contain}
+.teacher-campus .tc-recommendation-empty-cat p{margin:0}
+.teacher-campus .tc-recommendation-group-toggle{display:flex;align-items:center;gap:7px;padding:0;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.teacher-campus .tc-recommendation-group-toggle h3{margin:0}
+.teacher-campus .tc-recommendations .tc-recommendation-controls>.tc-donut-wrap{flex:0 0 auto}
+.teacher-campus .tc-recommendations .tc-recommendation-controls>.tc-donut-wrap .tc-chart-legend{font-size:11px;min-width:100px}
+.teacher-campus .tc-recommendations .tc-recommendation-controls>.tc-donut-wrap .tc-donut strong{font-size:19px}
+.teacher-campus .tc-recommendations .teacher-recommendation{padding:10px 12px}
+.teacher-campus .tc-recommendation-row{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.teacher-campus .tc-recommendation-row>input{width:17px;height:17px;accent-color:var(--purple)}
+.teacher-campus .tc-recommendation-row>strong{font-size:13px;white-space:nowrap;color:var(--ink)}
+.teacher-campus .tc-recommendation-row .tc-recommendation-avatar{flex:0 0 30px;width:30px;height:30px;font-size:10px}
+.teacher-campus .tc-recommendation-attempts{font-size:12px;white-space:nowrap;color:var(--muted);font-weight:800}
+.teacher-campus .tc-recommendation-exercise{flex:1 1 145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink)}
+.teacher-campus .tc-recommendation-row>.teacher-status-pill{font-size:11px;padding:4px 7px}
+.teacher-campus .tc-recommendation-quick{display:flex;gap:3px;margin-left:auto}
+.teacher-campus .tc-recommendation-quick button{width:30px;height:30px;border:1px solid #ddd5f0;border-radius:8px;background:#fff;color:var(--purple);font-size:17px;font-weight:900;cursor:pointer}
+.teacher-campus .tc-recommendation-quick button:first-child{background:var(--purple);color:#fff}
+.teacher-campus .tc-recommendation-quick button:disabled{opacity:.5}
+.teacher-campus .tc-recommendation-sticky{position:fixed;z-index:30;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 28px);padding:10px 14px;border:1px solid #d6cef0;border-radius:14px;background:#fff;box-shadow:0 8px 35px #33215a38;color:var(--ink)}
+.teacher-campus .tc-recommendation-sticky button{padding:8px 12px;border:1px solid #d6cef0;border-radius:8px;background:#fff;color:var(--purple);font-weight:900;cursor:pointer}
+.teacher-campus .tc-recommendation-sticky button:nth-of-type(1){background:var(--purple);color:#fff}
+.teacher-campus .tc-recommendation-sticky button:disabled{opacity:.5}
+@media(max-width:640px){.teacher-campus .tc-recommendations .tc-recommendation-filters{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;flex-basis:100%}.teacher-campus .tc-recommendations .tc-recommendation-filters button{font-size:11px;min-height:57px;flex-wrap:wrap}.teacher-campus .tc-recommendations .tc-recommendation-controls>.tc-donut-wrap{width:100%}.teacher-campus .tc-recommendations .tc-recommendation-controls>.tc-donut-wrap .tc-chart-legend{min-width:150px}.teacher-campus .tc-recommendation-row{gap:6px}.teacher-campus .tc-recommendation-exercise{flex-basis:100%;order:4}.teacher-campus .tc-recommendation-quick{order:5}.teacher-campus .tc-recommendation-sticky{width:calc(100vw - 28px);bottom:8px}}
 
 .teacher-campus .tc-recommendations-hero {
   display: flex;
@@ -472,3 +503,7 @@
   .teacher-campus .tc-recommendations .tc-recommendation-select span { display: none; }
   .teacher-campus .tc-recommendations .tc-recommendation-error-chip { max-width: 100%; }
 }
+.teacher-campus .tc-recommendations .tc-recommendation-filters{display:grid;grid-template-columns:repeat(3,minmax(115px,1fr))}
+.teacher-campus .tc-recommendations .tc-recommendation-filters button{min-height:64px;justify-content:space-between;border-radius:12px}
+.teacher-campus .tc-recommendations .tc-recommendation-filters button:last-child{grid-column:1/-1;min-height:30px;justify-content:center}
+@media(max-width:640px){.teacher-campus .tc-recommendations .tc-recommendation-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.teacher-campus .tc-recommendations .tc-recommendation-filters button{min-height:57px;font-size:11px}}

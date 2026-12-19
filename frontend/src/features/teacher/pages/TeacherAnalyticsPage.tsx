@@ -2,12 +2,15 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useAuth } from "../../../app/auth";
+import { useSearchParams } from "react-router-dom";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { campusScene } from "../campus/campusScene.js";
 import { Sticker } from "../campus/Sticker";
 import { CatBuddy } from "../campus/CatBuddy";
 import { ErrorExplorer } from "./ErrorExplorer";
+import { DonutChart, stripSkillCode } from "../campus/TeacherVisuals";
+import teacherCat from "../campus/assets/03-meo-vang.svg";
 import { formatMasteryLabel } from "../../learning/domain/mastery";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
@@ -307,37 +310,23 @@ function RecommendationCard({
 }) {
   const [exerciseId, setExerciseId] = useState(item.suggestedExerciseId);
   const [title, setTitle] = useState(`Ôn tập ${item.skillName}`);
+  const [expanded, setExpanded] = useState(false);
   const practicedWithoutAssessment = item.masteryLevel === "NOT_STARTED" && item.evidenceAttemptCount > 0;
   const summary = recommendationSummary(item);
 
   return (
     <article className="teacher-recommendation">
-      <div className="tc-recommendation-compact">
-        <div className="tc-recommendation-topline">
-          <div className="tc-recommendation-student">
-            <span className="tc-recommendation-avatar" aria-hidden="true">{studentInitials(item.studentName)}</span>
-            <span className="tc-recommendation-student-text">
-              <strong>{item.studentName}</strong>
-              <small>{item.skillName}</small>
-            </span>
-          </div>
-          {item.status === "PENDING" && (
-            <label className="tc-recommendation-select" aria-label={`Chọn đề xuất của ${item.studentName}`}>
-              <input type="checkbox" checked={selected} onChange={(event) => onSelect(item.id, event.target.checked)} />
-              <span>Chọn</span>
-            </label>
-          )}
-        </div>
-        <div className="tc-recommendation-chips">
-          <span className="tc-recommendation-error-chip" title={summary.errorName}>{summary.errorName}</span>
-          <span className={`teacher-status-pill teacher-status-pill--${item.status.toLowerCase()}`}>
-            {RECOMMENDATION_STATUS_LABELS[item.status] ?? item.status}
-          </span>
-        </div>
-        <p className="tc-recommendation-summary" title={summary.text}>{summary.text}</p>
+      <div className="tc-recommendation-row">
+        {item.status === "PENDING" && <input type="checkbox" aria-label={`Chọn đề xuất của ${item.studentName}`} checked={selected} onChange={(event) => onSelect(item.id, event.target.checked)} />}
+        <span className="tc-recommendation-avatar" aria-hidden="true">{studentInitials(item.studentName)}</span>
+        <strong>{item.studentName}</strong>
+        <span className="tc-recommendation-error-chip" title={summary.errorName}>{summary.errorName}</span>
+        <span className="tc-recommendation-attempts">✏️ {item.evidenceAttemptCount} lần sai</span>
+        <span className="tc-recommendation-exercise" title={item.suggestedExerciseTitle}>{stripSkillCode(item.suggestedExerciseTitle)}</span>
+        <span className={`teacher-status-pill teacher-status-pill--${item.status.toLowerCase()}`}>{RECOMMENDATION_STATUS_LABELS[item.status] ?? item.status}</span>
+        {item.status === "PENDING" && <span className="tc-recommendation-quick"><button type="button" title="Duyệt" aria-label={`Duyệt đề xuất của ${item.studentName}`} disabled={busy} onClick={() => onReview(item.id, { decision: "ACCEPTED", title })}>✓</button><button type="button" title="Đổi bài" aria-label={`Đổi bài cho ${item.studentName}`} onClick={() => setExpanded(true)}>✎</button><button type="button" title="Từ chối" aria-label={`Từ chối đề xuất của ${item.studentName}`} disabled={busy} onClick={() => onReview(item.id, { decision: "REJECTED" })}>✕</button></span>}
       </div>
-
-      <details className="tc-recommendation-details">
+      <details className="tc-recommendation-details" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
         <summary>Chi tiết</summary>
         <div className="tc-recommendation-detail-content">
           <div className="tc-recommendation-evidence-meta">
@@ -394,6 +383,7 @@ const ANALYTICS_HEADINGS: Record<AnalyticsSection, { title: string; sticker: str
 
 export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection } = {}) {
   const campus = useTeacherCampus();
+  const [searchParams] = useSearchParams();
   const inCampus = Boolean(campus && section);
   const show = (part: AnalyticsSection) => !inCampus || section === part;
   const { profile } = useAuth();
@@ -408,6 +398,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
   const [recommendationSearch, setRecommendationSearch] = useState("");
   const [selectedRecommendationIds, setSelectedRecommendationIds] = useState<Set<number>>(() => new Set());
   const [recommendationVisibleCounts, setRecommendationVisibleCounts] = useState<Record<string, number>>({});
+  const [collapsedRecommendationGroups, setCollapsedRecommendationGroups] = useState<Set<string>>(() => new Set());
   const [progressSkillCode, setProgressSkillCode] = useState("");
   const [progressActivity, setProgressActivity] = useState<TeacherProgressFilters["activity"]>();
   const [progressFromDate, setProgressFromDate] = useState("");
@@ -534,24 +525,19 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
   });
 
   const batchReview = useMutation({
-    mutationFn: ({ recommendationIds }: { recommendationIds: number[] }) =>
-      confirmSimilarAssignment((confirmed) =>
-        teacherApi.reviewRecommendationGroup(
-          classroomId ?? 0,
-          { recommendationIds, decision: "ACCEPTED" },
-          confirmed,
-        )),
+    mutationFn: ({ recommendationIds, decision }: { recommendationIds: number[]; decision: "ACCEPTED" | "REJECTED" }) =>
+      decision === "REJECTED"
+        ? teacherApi.reviewRecommendationGroup(classroomId ?? 0, { recommendationIds, decision })
+        : confirmSimilarAssignment((confirmed) => teacherApi.reviewRecommendationGroup(classroomId ?? 0, { recommendationIds, decision }, confirmed)),
     onSuccess: async (result, variables) => {
       setSelectedRecommendationIds((current) => {
         const next = new Set(current);
         variables.recommendationIds.forEach((id) => next.delete(id));
         return next;
       });
-      setNotice(
-        result.assignmentId
-          ? `Đã duyệt ${variables.recommendationIds.length} đề xuất và tạo bài luyện tập #${result.assignmentId}.`
-          : `Đã duyệt ${variables.recommendationIds.length} đề xuất.`,
-      );
+      setNotice(variables.decision === "REJECTED" ? `Đã từ chối ${variables.recommendationIds.length} đề xuất.` : result.assignmentId
+        ? `Đã duyệt ${variables.recommendationIds.length} đề xuất và tạo bài luyện tập.`
+        : `Đã duyệt ${variables.recommendationIds.length} đề xuất.`);
       await Promise.all([
         cache.invalidateQueries({ queryKey: ["teacher", "recommendations", classroomId] }),
         cache.invalidateQueries({ queryKey: ["teacher", classroomId, "assignments"] }),
@@ -575,6 +561,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
   const visibleRecommendationGroups = useMemo(() => {
     const query = recommendationSearch.trim().toLocaleLowerCase();
     const filtered = (recommendations.data ?? []).filter((item) => {
+      if (searchParams.get("skill") && item.skillCode !== searchParams.get("skill")) return false;
       const matchesStatus = recommendationFilter === "ALL"
         || (recommendationFilter === "PENDING" && item.status === "PENDING")
         || (recommendationFilter === "DELIVERED" && (item.status === "ACCEPTED" || item.status === "MODIFIED"))
@@ -597,7 +584,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
         items: items.sort((a, b) => a.studentName.localeCompare(b.studentName, "vi")),
       }))
       .sort((a, b) => a.skillName.localeCompare(b.skillName, "vi"));
-  }, [recommendations.data, recommendationFilter, recommendationSearch]);
+  }, [recommendations.data, recommendationFilter, recommendationSearch, searchParams]);
 
   return (
     <Frame>
@@ -831,18 +818,17 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                       Cập nhật từ dữ liệu thật
                     </button>
                   </div>}
-                  <p>Giáo viên duyệt, chỉnh sửa hoặc từ chối; hệ thống không tự giao bài.</p>
                   {recommendations.isLoading ? (
                     <p>Đang tải…</p>
                   ) : recommendations.error ? (
                     <p role="alert">{errorMessage(recommendations.error)}</p>
                   ) : !recommendations.data?.length ? (
-                    <p>Chưa có đề xuất. Bấm cập nhật để tìm các lỗi lặp lại mới.</p>
+                    <div className="tc-recommendation-empty-cat"><img src={teacherCat} alt=""/><p>Chưa có đề xuất nào. Bấm “Cập nhật từ dữ liệu thật” sau khi học sinh làm bài.</p></div>
                   ) : (
                     <>
                       <div className="tc-recommendation-controls">
                         <div className="tc-recommendation-filters" role="group" aria-label="Lọc đề xuất theo trạng thái">
-                          {(["ALL", "PENDING", "DELIVERED", "REJECTED"] as RecommendationFilter[]).map((filter) => (
+                          {(["PENDING", "DELIVERED", "REJECTED"] as RecommendationFilter[]).map((filter) => (
                             <button
                               key={filter}
                               type="button"
@@ -850,11 +836,13 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                               className={recommendationFilter === filter ? "is-active" : ""}
                               onClick={() => setRecommendationFilter(filter)}
                             >
-                              {RECOMMENDATION_FILTER_LABELS[filter]}
+                              {filter === "PENDING" ? "🕒" : filter === "DELIVERED" ? "✅" : "✖"} {RECOMMENDATION_FILTER_LABELS[filter]}
                               <span>{recommendationStatusCounts[filter]}</span>
                             </button>
                           ))}
+                          <button type="button" aria-pressed={recommendationFilter === "ALL"} className={recommendationFilter === "ALL" ? "is-active" : ""} onClick={() => setRecommendationFilter("ALL")}>Tất cả <span>{recommendationStatusCounts.ALL}</span></button>
                         </div>
+                        <DonutChart size={105} totalLabel="Đề xuất" rows={[{ label: "Chờ duyệt", value: recommendationStatusCounts.PENDING, color: "#f2b646" }, { label: "Đã giao", value: recommendationStatusCounts.DELIVERED, color: "#51bc8f" }, { label: "Từ chối", value: recommendationStatusCounts.REJECTED, color: "#dd8a89" }]} />
                         <label className="tc-recommendation-search">
                           <Search aria-hidden="true" size={16} />
                           <input
@@ -872,8 +860,6 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                         <div className="tc-recommendation-groups">
                           {visibleRecommendationGroups.map((group) => {
                             const pendingIds = group.items.filter((item) => item.status === "PENDING").map((item) => item.id);
-                            const selectedIds = pendingIds.filter((id) => selectedRecommendationIds.has(id));
-                            const groupFullySelected = pendingIds.length > 0 && selectedIds.length === pendingIds.length;
                             const visibleCount = recommendationVisibleCounts[group.skillCode] ?? 8;
                             const visibleItems = group.items.slice(0, visibleCount);
 
@@ -881,38 +867,23 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                               <section className="tc-recommendation-skill-group" key={group.skillCode}>
                                 <div className="tc-recommendation-group-head">
                                   <div>
-                                    <h3>{group.skillName}</h3>
+                                    <button type="button" className="tc-recommendation-group-toggle" aria-expanded={!collapsedRecommendationGroups.has(group.skillCode)} onClick={() => setCollapsedRecommendationGroups((current) => { const next = new Set(current); if (next.has(group.skillCode)) next.delete(group.skillCode); else next.add(group.skillCode); return next; })}><h3>{stripSkillCode(group.skillName)}</h3>{collapsedRecommendationGroups.has(group.skillCode) ? "▾" : "▴"}</button>
                                     <small>{group.items.length} đề xuất</small>
                                   </div>
                                   {pendingIds.length > 0 && (
                                     <div className="tc-recommendation-bulk-actions">
-                                      <label>
-                                        <input
-                                          type="checkbox"
-                                          checked={groupFullySelected}
-                                          onChange={(event) => {
-                                            const checked = event.target.checked;
-                                            setSelectedRecommendationIds((current) => {
-                                              const next = new Set(current);
-                                              pendingIds.forEach((id) => checked ? next.add(id) : next.delete(id));
-                                              return next;
-                                            });
-                                          }}
-                                        />
-                                        Chọn cả nhóm
-                                      </label>
                                       <button
                                         type="button"
-                                        disabled={!selectedIds.length || selectedIds.length > 60 || busy}
-                                        title={selectedIds.length > 60 ? "API cho phép duyệt tối đa 60 đề xuất mỗi lần." : undefined}
-                                        onClick={() => batchReview.mutate({ recommendationIds: selectedIds })}
+                                        disabled={pendingIds.length > 60 || busy}
+                                        title={pendingIds.length > 60 ? "Có thể duyệt tối đa 60 đề xuất mỗi lần." : undefined}
+                                        onClick={() => batchReview.mutate({ recommendationIds: pendingIds, decision: "ACCEPTED" })}
                                       >
-                                        Duyệt {selectedIds.length} đã chọn
+                                        Duyệt cả nhóm
                                       </button>
-                                      {selectedIds.length > 60 && <small>Chọn tối đa 60 đề xuất mỗi lần.</small>}
                                     </div>
                                   )}
                                 </div>
+                                {!collapsedRecommendationGroups.has(group.skillCode) && <>
                                 <div className="teacher-recommendations">
                                   {visibleItems.map((item) => (
                                     <RecommendationCard
@@ -951,11 +922,13 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                                     Thu gọn
                                   </button>
                                 )}
+                                </>}
                               </section>
                             );
                           })}
                         </div>
                       )}
+                      {selectedRecommendationIds.size > 0 && <div className="tc-recommendation-sticky" role="status"><strong>Đã chọn {selectedRecommendationIds.size}</strong><button type="button" disabled={busy || selectedRecommendationIds.size > 60} onClick={() => batchReview.mutate({ recommendationIds: [...selectedRecommendationIds], decision: "ACCEPTED" })}>Duyệt</button><button type="button" disabled={busy || selectedRecommendationIds.size > 60} onClick={() => batchReview.mutate({ recommendationIds: [...selectedRecommendationIds], decision: "REJECTED" })}>Từ chối</button><button type="button" onClick={() => setSelectedRecommendationIds(new Set())}>Bỏ chọn</button>{selectedRecommendationIds.size > 60 && <small>Chọn tối đa 60 đề xuất.</small>}</div>}
                     </>
                   )}
                 </section>}
