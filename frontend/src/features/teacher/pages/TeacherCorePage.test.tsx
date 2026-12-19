@@ -19,12 +19,18 @@ vi.mock("../api/teacherApi", () => ({
     materialPreview: vi.fn(),
     assignments: vi.fn(),
     assignmentStatus: vi.fn(),
+    classProgress: vi.fn(),
+    studentLearning: vi.fn(),
     createAssignment: vi.fn(),
     createAssessment: vi.fn(),
     updatePracticeAssignment: vi.fn(),
     closeAssignment: vi.fn(),
     difficultyGroups: vi.fn(),
   },
+}));
+
+vi.mock("../campus/TeacherClassContext", () => ({
+  useTeacherCampus: () => ({ classId: 10, setClassId: vi.fn(), pendingApproval: false }),
 }));
 
 afterEach(() => {
@@ -41,6 +47,17 @@ function renderPage() {
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <TeacherCorePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function renderCampusStudentsPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <TeacherCorePage section="students" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -182,6 +199,29 @@ describe("TeacherCorePage", () => {
 
     await waitFor(() => expect(teacherApi.enroll).toHaveBeenCalledWith(10, "minh_anh"));
     expect(await screen.findByText("Đã thêm học sinh vào lớp.")).toBeInTheDocument();
+  });
+
+  it("shows live student progress and opens the learning profile", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 10, students: [{
+      studentId: 42, username: "be_an", fullName: "Bé An", masteredSkills: 2, developingSkills: 1,
+      assessedSkills: 3, assignedWork: 2, completedWork: 1, assessmentAccuracyPercent: 72,
+      practiceAttempts: 4, practiceCorrect: 3, practiceAccuracyPercent: 75, practiceHintUses: 2, practiceAiSupportUses: 1,
+    }] });
+    vi.mocked(teacherApi.studentLearning).mockResolvedValue({ studentId: 42, skills: [{
+      skillCode: "NUM-01", skillName: "Đếm đối tượng trong phạm vi 10 (NUM-01)", masteryLevel: "MASTERED",
+      practiceAttempts: 4, practiceCorrect: 3, practiceHintUses: 2, completedAssessments: 1,
+      latestAssessmentCorrect: 4, latestAssessmentTotal: 5, latestAssessedAt: "2026-12-18T10:00:00Z",
+      evidenceStatus: "NONE", suggestedAction: "NONE", explanation: "", practiceAiSupportUses: 1,
+    }] });
+
+    renderCampusStudentsPage();
+
+    expect(await screen.findByText("1/2 bài đã làm")).toBeInTheDocument();
+    expect(screen.getByText("2 kỹ năng thành thạo")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mở hồ sơ học tập của Bé An" }));
+    expect(await screen.findByRole("dialog", { name: "Hồ sơ học tập · Bé An" })).toBeInTheDocument();
+    expect(await screen.findByText("Gợi ý AI đã dùng: 1")).toHaveAttribute("title", "Tính theo mức gợi ý trong mỗi lượt làm");
   });
 
   it("groups UC-11 curriculum by topic and guides UC-13 5-question assessment builder by skill", async () => {

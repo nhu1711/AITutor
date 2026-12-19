@@ -184,3 +184,22 @@
   .teacher-campus .tc-classes .teacher-inline label,
   .teacher-campus .tc-classes .teacher-inline .button { flex: 1 1 100%; }
 }
+
+.teacher-campus .tc-class-code-ticket {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 16px 0 20px;
+  padding: 10px 12px;
+  border: 1px dashed #dcbb54;
+  border-radius: 13px;
+  background: #fff9df;
+}
+.teacher-campus .tc-class-code-ticket > div { display: grid; gap: 2px; }
+.teacher-campus .tc-class-code-ticket small { color: #857044; font-size: 11px; font-weight: 800; }
+.teacher-campus .tc-class-code-ticket strong { color: #493a1d; font: 800 15px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
+.teacher-campus .tc-class-code-ticket button { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #e7d58e; border-radius: 9px; background: #fff; color: #745b17; cursor: pointer; }
+.teacher-campus .tc-class-code-ticket button:hover { background: #fff0a9; }
+.teacher-campus .tc-class-code-ticket > span { color: #547d3e; font-size: 12px; font-weight: 800; white-space: nowrap; }

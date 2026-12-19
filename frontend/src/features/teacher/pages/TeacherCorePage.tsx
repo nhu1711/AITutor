@@ -1,11 +1,15 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Award,
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
+  Copy,
+  MoreHorizontal,
   Plus,
+  Search,
   Sparkles,
   Users,
   X,
@@ -18,12 +22,15 @@ import { CampusHeading } from "../campus/CampusHeading";
 import { campusScene } from "../campus/campusScene.js";
 import { Sticker } from "../campus/Sticker";
 import { CatBuddy } from "../campus/CatBuddy";
-import { AvatarStack, Paginator, StackedBar, stripSkillCode } from "../campus/TeacherVisuals";
+import { AvatarStack, Drawer, Paginator, StackedBar, stripSkillCode } from "../campus/TeacherVisuals";
 import { LibraryExplorer } from "./LibraryExplorer";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
 import type { TeacherContent } from "../../../types/teacher";
+import { formatMasteryLabel } from "../../learning/domain/mastery";
+import { ConfirmDialog } from "../../teacher-parent/components";
+import teacherCat from "../campus/assets/03-meo-vang.svg";
 import "./teacherCore.css";
 import "./teacherClasses.css";
 import "./teacherStudents.css";
@@ -35,6 +42,15 @@ const CLASS_SCENE = campusScene();
 function studentInitials(name: string) {
   const parts = name.trim().split(/\s+/);
   return ((parts.length > 1 ? parts[parts.length - 2][0] : "") + (parts[parts.length - 1]?.[0] ?? "?")).toUpperCase();
+}
+
+function shortClassCode(code: string) {
+  const normalized = code.toLocaleUpperCase("vi-VN");
+  return normalized.length > 12 ? `${normalized.slice(0, 6)}…${normalized.slice(-4)}` : normalized;
+}
+
+function formatShortDate(value: string) {
+  return new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 }
 
 type WorkspaceTab = "students" | "curriculum" | "assign" | "assigned";
@@ -125,6 +141,35 @@ function AssignmentStatus({ id, dueAt }: { id: number; dueAt: string | null }) {
         <Paginator shown={shown} total={visible.length} onMore={() => setShown((count) => count + 10)} /></div>}
     </div>
   );
+}
+
+function StudentLearningDrawer({ studentId, studentName, onClose }: { studentId: number | null; studentName: string; onClose: () => void }) {
+  const snapshot = useQuery({
+    queryKey: ["teacher", "student", studentId, "learning"],
+    queryFn: () => teacherApi.studentLearning(studentId ?? 0),
+    enabled: studentId !== null,
+  });
+  const skills = snapshot.data?.skills ?? [];
+  return <Drawer title={`Hồ sơ học tập · ${studentName}`} open={studentId !== null} onClose={onClose}>
+    {snapshot.isLoading ? <p role="status">Đang tải hồ sơ học tập…</p>
+      : snapshot.error ? <p role="alert">{message(snapshot.error)}</p>
+        : !skills.length ? <div className="tc-student-profile-empty"><img src={teacherCat} alt=""/><p>Chưa có dữ liệu tiến độ.</p></div>
+          : <div className="tc-student-profile-list">{skills.map((skill) => {
+            const latestAt = skill.latestAssessedAt;
+            const latestCorrect = skill.latestAssessmentCorrect;
+            const latestTotal = skill.latestAssessmentTotal;
+            return <article key={skill.skillCode}>
+              <div className="tc-student-profile-heading"><strong>{stripSkillCode(skill.skillName)}</strong><span>{formatMasteryLabel(skill.masteryLevel)}</span></div>
+              <div className="tc-student-profile-stats">
+                <span>✏️ {skill.practiceAttempts} lượt luyện tập · {skill.practiceCorrect} đúng</span>
+                <span title="Tính theo mức gợi ý trong mỗi lượt làm">Gợi ý AI đã dùng: {skill.practiceAiSupportUses}</span>
+                <span title={latestAt ?? undefined}>Đánh giá gần nhất: {latestAt && latestCorrect !== null && latestTotal !== null
+                  ? `${latestCorrect}/${latestTotal} · ${formatShortDate(latestAt)}`
+                  : "Chưa có dữ liệu"}</span>
+              </div>
+            </article>;
+          })}</div>}
+  </Drawer>;
 }
 
 function safePreviewUrl(url: string | null): string | null {
@@ -260,6 +305,13 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const [gradeId, setGradeId] = useState(0);
   const [year, setYear] = useState("");
   const [username, setUsername] = useState("");
+  const [showEnrollment, setShowEnrollment] = useState(false);
+  const [studentSearch, setStudentSearch] = useState("");
+  const [studentFilter, setStudentFilter] = useState<"ALL" | "ATTENTION" | "NOT_STARTED">("ALL");
+  const [profileStudent, setProfileStudent] = useState<{ id: number; name: string } | null>(null);
+  const [studentToRemove, setStudentToRemove] = useState<{ id: number; name: string } | null>(null);
+  const [classCodeCopied, setClassCodeCopied] = useState(false);
+  const classCodeCopyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [editName, setEditName] = useState("");
   const [editYear, setEditYear] = useState("");
 
@@ -293,6 +345,38 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const allCurriculum = useMemo(() => data.curriculum.data ?? [], [data.curriculum.data]);
   const allStudents = useMemo(() => data.students.data ?? [], [data.students.data]);
   const allAssignments = useMemo(() => data.assignments.data ?? [], [data.assignments.data]);
+  const classProgress = useQuery({
+    queryKey: ["teacher", "class-progress", classId, {}],
+    queryFn: () => teacherApi.classProgress(classId ?? 0),
+    enabled: inCampus && section === "students" && !pendingApproval && classId !== null,
+  });
+  const overdueAssignments = allAssignments.filter((item) => item.dueAt !== null && new Date(item.dueAt).getTime() < Date.now());
+  const overdueStatusQueries = useQueries({
+    queries: overdueAssignments.map((item) => ({
+      queryKey: ["teacher", "assignment", item.id, "status"],
+      queryFn: () => teacherApi.assignmentStatus(item.id),
+      enabled: inCampus && section === "students" && !pendingApproval,
+    })),
+  });
+  const overdueStudentIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const query of overdueStatusQueries) {
+      for (const row of query.data ?? []) if (row.status === "ASSIGNED") ids.add(row.studentId);
+    }
+    return ids;
+  }, [overdueStatusQueries]);
+  const progressByStudent = useMemo(() => new Map((classProgress.data?.students ?? []).map((item) => [item.studentId, item])), [classProgress.data]);
+  const visibleStudents = useMemo(() => {
+    const keyword = studentSearch.trim().toLocaleLowerCase("vi-VN");
+    return allStudents.filter((student) => {
+      const progress = progressByStudent.get(student.id);
+      const attention = overdueStudentIds.has(student.id) || (progress?.assessmentAccuracyPercent !== null && progress?.assessmentAccuracyPercent !== undefined && progress.assessmentAccuracyPercent < 50);
+      const notStarted = Boolean(progress && progress.practiceAttempts === 0 && progress.assessedSkills === 0 && progress.completedWork === 0);
+      const matchesFilter = studentFilter === "ALL" || (studentFilter === "ATTENTION" ? attention : notStarted);
+      const matchesSearch = !keyword || `${student.fullName} ${student.username}`.toLocaleLowerCase("vi-VN").includes(keyword);
+      return matchesFilter && matchesSearch;
+    });
+  }, [allStudents, overdueStudentIds, progressByStudent, studentFilter, studentSearch]);
   // UC-12 recipients by group: groups are the UC-17 difficulty groups of this class (read-only).
   const difficultyGroups = useQuery({
     queryKey: ["teacher", "difficulty-groups", classId],
@@ -309,10 +393,19 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   useEffect(() => {
     setEditName(selectedClass?.name ?? "");
     setEditYear(selectedClass?.schoolYear ?? "");
+    setStudentSearch("");
+    setStudentFilter("ALL");
+    setShowEnrollment(false);
+    setStudentToRemove(null);
+    setClassCodeCopied(false);
     setContentIds([]);
     setStudentIds([]);
     setAssessmentSkillCode("");
   }, [selectedClass?.id, selectedClass?.name, selectedClass?.schoolYear]);
+
+  useEffect(() => () => {
+    if (classCodeCopyTimer.current) clearTimeout(classCodeCopyTimer.current);
+  }, []);
 
   useEffect(() => {
     if (section !== "assignments" || appliedPrefill.current || !data.content.data || !selectedClass) return;
@@ -521,6 +614,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     await action(async () => {
       await teacherApi.enroll(classId, username);
       setUsername("");
+      if (inCampus && section === "students") setShowEnrollment(false);
     }, "Đã thêm học sinh vào lớp.");
   }
 
@@ -768,7 +862,6 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                       <span>
                         {item.studentCount} học sinh · {item.schoolYear ?? "Chưa đặt năm học"}
                       </span>
-                      <small>Mã lớp: {item.classCode}</small>
                     </button>
                   ))}
                 </div>
@@ -821,7 +914,22 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                 {activeTab === "students" && (
                   <div className="teacher-tab-stack">
                     {(!inCampus || section === "classes") && <section className={`card teacher-panel${inCampus && section === "classes" ? " tc-classes-details" : ""}`}>
-                      <h2>{inCampus && section === "classes" && <Sticker name="tasks" />}Thông tin lớp · {selectedClass.classCode}</h2>
+                      <h2>{inCampus && section === "classes" && <Sticker name="tasks" />}Thông tin lớp</h2>
+                      {inCampus && section === "classes" && <div className="tc-class-code-ticket">
+                        <div><small>Mã hệ thống</small><strong title={selectedClass.classCode}>{shortClassCode(selectedClass.classCode)}</strong></div>
+                        <button type="button" aria-label="Sao chép mã lớp" title="Sao chép mã lớp" onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(selectedClass.classCode);
+                            setClassCodeCopied(true);
+                            if (classCodeCopyTimer.current) clearTimeout(classCodeCopyTimer.current);
+                            classCodeCopyTimer.current = setTimeout(() => setClassCodeCopied(false), 2000);
+                          } catch {
+                            setNoticeIsError(true);
+                            setNotice("Không thể sao chép mã lớp trên trình duyệt này.");
+                          }
+                        }}><Copy aria-hidden="true" size={17} /></button>
+                        {classCodeCopied && <span role="status">Đã sao chép</span>}
+                      </div>}
                       <form
                         className="teacher-inline"
                         onSubmit={(event) => {
@@ -861,14 +969,26 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                     </section>}
 
                     {(!inCampus || section === "students") && <section className={`card teacher-panel${inCampus && section === "students" ? " tc-students-panel" : ""}`}>
+                      {inCampus && section === "students" && <section className="tc-student-class-summary" aria-label="Thông tin lớp">
+                        <div className="tc-student-class-copy">
+                          <span className="tc-student-class-icon"><Users aria-hidden="true" size={22} /></span>
+                          <div><strong>{selectedClass.name}</strong><div className="tc-student-class-chips">
+                            <span>{data.grades.data?.find((grade) => grade.id === selectedClass.gradeId)?.name ?? "Khối lớp"}</span>
+                            <span>{selectedClass.schoolYear ?? "Chưa đặt năm học"}</span>
+                            <span>{allStudents.length} học sinh</span>
+                          </div></div>
+                        </div>
+                        <AvatarStack names={allStudents.map((student) => student.fullName)} label="Học sinh trong lớp" />
+                      </section>}
                       <div className="teacher-panel-header">
                         <div>
                           <h2>{inCampus && section === "students" && <Sticker name="kids" />}{inCampus && section === "students" ? "Danh sách học sinh" : `${selectedClass.name} · Danh sách học sinh (${allStudents.length})`}</h2>
-                          {inCampus && section === "students" && <p className="teacher-muted">{selectedClass.name} · Mã lớp {selectedClass.classCode}</p>}
                         </div>
-                        {inCampus && section === "students" && <span className="tc-students-count">{allStudents.length} học sinh</span>}
+                        {inCampus && section === "students" && <button className="button tc-students-add" type="button" onClick={() => setShowEnrollment((open) => !open)}>
+                          <Plus aria-hidden="true" size={18} />{showEnrollment ? "Đóng" : "Thêm học sinh"}
+                        </button>}
                       </div>
-                      <form className={`teacher-inline${inCampus && section === "students" ? " tc-students-enroll" : ""}`} onSubmit={enroll}>
+                      {(!inCampus || section !== "students" || showEnrollment) && <form className={`teacher-inline${inCampus && section === "students" ? " tc-students-enroll" : ""}`} onSubmit={enroll}>
                         <label>
                           Thêm học sinh bằng tên đăng nhập (username)
                           <input
@@ -881,43 +1001,60 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                         <button className="button" type="submit" disabled={busy}>
                           Thêm học sinh
                         </button>
-                      </form>
-                      <small className="teacher-muted">
+                      </form>}
+                      {(!inCampus || section !== "students" || showEnrollment) && <small className="teacher-muted">
                         Chỉ cần tài khoản học sinh đã kích hoạt & xác thực email (không bắt buộc
                         gán sẵn khối lớp).
-                      </small>
+                      </small>}
                       {data.students.error && (
                         <p role="alert">{message(data.students.error)}</p>
                       )}
                       {data.students.isLoading ? (
                         <p>Đang tải học sinh…</p>
                       ) : !allStudents.length ? (
-                        <p className="teacher-empty">Lớp chưa có học sinh nào.</p>
+                        inCampus && section === "students" ? <div className="tc-students-empty"><img src={teacherCat} alt=""/><p>Lớp chưa có học sinh. Bấm 'Thêm học sinh' và nhập tên đăng nhập của bé.</p></div>
+                          : <p className="teacher-empty">Lớp chưa có học sinh nào.</p>
                       ) : (
-                        <ul className="teacher-list tc-students-list">
-                          {allStudents.map((student) => (
-                            <li key={student.id}>
-                              <span className="tc-students-person">
-                                {inCampus && section === "students" && <span className="tc-students-avatar" aria-hidden="true">{studentInitials(student.fullName)}</span>}
-                                <span className="tc-students-person-copy"><strong>{student.fullName}</strong><small>@{student.username}</small></span>
-                              </span>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => {
-                                  if (window.confirm(`Xóa ${student.fullName} khỏi lớp?`)) {
-                                    void action(
-                                      () => teacherApi.removeStudent(selectedClass.id, student.id),
-                                      "Đã xóa học sinh khỏi lớp.",
-                                    );
-                                  }
-                                }}
-                              >
-                                Rời lớp
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
+                        <>
+                          {inCampus && section === "students" && <div className="tc-students-controls">
+                            <label className="tc-students-search"><Search aria-hidden="true" size={18}/><input type="search" placeholder="Tìm theo tên hoặc username…" aria-label="Tìm học sinh theo tên hoặc tên đăng nhập" value={studentSearch} onChange={(event) => setStudentSearch(event.target.value)}/></label>
+                            <div className="tc-students-filters" role="group" aria-label="Lọc học sinh">
+                              {([ ["ALL", "Tất cả"], ["ATTENTION", "Cần chú ý"], ["NOT_STARTED", "Chưa bắt đầu"] ] as const).map(([key, label]) => <button key={key} type="button" className={studentFilter === key ? "is-active" : ""} aria-pressed={studentFilter === key} onClick={() => setStudentFilter(key)}>{label}</button>)}
+                            </div>
+                          </div>}
+                          {classProgress.error && inCampus && section === "students" && <p role="alert">Không tải được tiến độ học sinh: {message(classProgress.error)}</p>}
+                          {overdueStatusQueries.some((query) => query.error) && inCampus && section === "students" && <p role="alert">Không tải được trạng thái một số bài đã giao; huy hiệu cần chú ý có thể chưa đầy đủ.</p>}
+                          {inCampus && section === "students" ? <ul className="tc-students-grid">
+                            {visibleStudents.map((student) => {
+                              const progress = progressByStudent.get(student.id);
+                              const needsAttention = overdueStudentIds.has(student.id) || (progress?.assessmentAccuracyPercent !== null && progress?.assessmentAccuracyPercent !== undefined && progress.assessmentAccuracyPercent < 50);
+                              const notStarted = Boolean(progress && progress.practiceAttempts === 0 && progress.assessedSkills === 0 && progress.completedWork === 0);
+                              const completion = progress && progress.assignedWork > 0 ? Math.round(progress.completedWork / progress.assignedWork * 100) : 0;
+                              return <li key={student.id}>
+                                <article className="tc-student-card">
+                                  <button className="tc-student-card-open" type="button" onClick={() => setProfileStudent({ id: student.id, name: student.fullName })} aria-label={`Mở hồ sơ học tập của ${student.fullName}`}>
+                                    <div className="tc-student-identity"><span className="tc-students-avatar" aria-hidden="true">{studentInitials(student.fullName)}</span><span className="tc-students-person-copy"><strong>{student.fullName}</strong><small>@{student.username}</small></span>
+                                      {needsAttention && <span className="tc-student-badge is-attention">Cần chú ý</span>}{!needsAttention && notStarted && <span className="tc-student-badge">Chưa bắt đầu</span>}
+                                    </div>
+                                    <div className="tc-student-metrics">
+                                      <span><ClipboardCheck aria-hidden="true" size={15}/> {progress ? `${progress.completedWork}/${progress.assignedWork} bài đã làm` : classProgress.isLoading ? "Đang tải dữ liệu…" : "Chưa có dữ liệu"}</span>
+                                      {progress?.assignedWork ? <span className="tc-student-progress" role="img" aria-label={`Hoàn thành ${completion}% bài được giao`}><i style={{ width: `${completion}%` }}/></span> : null}
+                                      <span><Award aria-hidden="true" size={15}/> {progress ? `${progress.masteredSkills} kỹ năng thành thạo` : "Chưa có dữ liệu"}</span>
+                                      <span><Sparkles aria-hidden="true" size={15}/> {progress?.practiceAccuracyPercent !== null && progress?.practiceAccuracyPercent !== undefined ? `Độ chính xác luyện tập ${progress.practiceAccuracyPercent}%` : "Chưa có dữ liệu"}</span>
+                                    </div>
+                                  </button>
+                                  <details className="tc-student-menu"><summary aria-label={`Tùy chọn của ${student.fullName}`}><MoreHorizontal aria-hidden="true" size={20}/></summary><button type="button" disabled={busy} onClick={() => setStudentToRemove({ id: student.id, name: student.fullName })}>Rời lớp</button></details>
+                                </article>
+                              </li>;
+                            })}
+                            {!visibleStudents.length && <li className="tc-students-no-results">Không tìm thấy học sinh phù hợp.</li>}
+                          </ul> : <ul className="teacher-list tc-students-list">
+                            {allStudents.map((student) => <li key={student.id}>
+                              <span className="tc-students-person"><span className="tc-students-person-copy"><strong>{student.fullName}</strong><small>@{student.username}</small></span></span>
+                              <button type="button" disabled={busy} onClick={() => setStudentToRemove({ id: student.id, name: student.fullName })}>Rời lớp</button>
+                            </li>)}
+                          </ul>}
+                        </>
                       )}
                     </section>}
                   </div>
@@ -1416,6 +1553,15 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
             )}
           </>
         )}
+        {profileStudent && <StudentLearningDrawer studentId={profileStudent.id} studentName={profileStudent.name} onClose={() => setProfileStudent(null)} />}
+        <ConfirmDialog open={studentToRemove !== null} title="Rời lớp?" confirmLabel="Rời lớp" cancelLabel="Hủy" tone="danger" busy={busy}
+          onCancel={() => setStudentToRemove(null)} onConfirm={() => {
+            if (!studentToRemove || classId === null) return;
+            const target = studentToRemove;
+            void action(async () => { await teacherApi.removeStudent(classId, target.id); setStudentToRemove(null); }, "Đã xóa học sinh khỏi lớp.");
+          }}>
+          {studentToRemove && <p>{studentToRemove.name} sẽ được đưa khỏi lớp. Bài tập và kết quả hiện có không bị xóa.</p>}
+        </ConfirmDialog>
       </div>
     </Frame>
   );
