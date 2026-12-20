@@ -413,6 +413,18 @@
 
 .teacher-campus .tc-errors-evidence .tc-error-no-students { margin: 12px 0 0; color: var(--muted); }
 
+.teacher-campus .tc-error-student { min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.teacher-campus .tc-error-student > strong { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; }
+.teacher-campus .tc-error-student > strong i { display: grid; width: 30px; height: 30px; place-items: center; flex: none; border-radius: 50%; background: #eee9ff; color: var(--purple); font-style: normal; font-size: 11px; }
+.teacher-campus .tc-error-occurrences { margin-top: 8px; }
+.teacher-campus .tc-error-occurrences > summary { color: var(--purple); cursor: pointer; font-size: 12px; font-weight: 800; line-height: 1.5; }
+.teacher-campus .tc-error-occurrences > ol { display: grid; gap: 7px; margin: 9px 0 0; padding-left: 22px; }
+.teacher-campus .tc-error-occurrences li { padding: 9px 10px; border-radius: 9px; background: #faf9ff; }
+.teacher-campus .tc-error-occurrences li > strong,
+.teacher-campus .tc-error-occurrences li > span { display: block; }
+.teacher-campus .tc-error-occurrences li > span { margin-top: 3px; color: var(--muted); font-size: 12px; }
+.teacher-campus .tc-error-occurrences li > p { margin: 5px 0 0; color: var(--ink); font-size: 13px; }
+
 @media (max-width: 700px) {
   .teacher-campus .tc-errors-evidence .tc-error-group-summary {
     grid-template-columns: minmax(0, 1fr);

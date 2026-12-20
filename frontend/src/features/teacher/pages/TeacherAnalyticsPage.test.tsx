@@ -178,12 +178,13 @@ describe("TeacherAnalyticsPage", () => {
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
     expect((await screen.findAllByText("Chọn thiếu đối tượng")).length).toBeGreaterThan(0);
-    const studentDisclosure = screen.getByText(/An · 1/);
+    const studentDisclosure = screen.getByText(/1 lượt · gần nhất .* · xem chi tiết/);
     expect(screen.queryByText(/NUM-01/)).not.toBeInTheDocument();
     expect(screen.getByTitle(/Lặp lại = cùng một lỗi/)).toBeInTheDocument();
     fireEvent.click(studentDisclosure);
-    expect(screen.getByText(/✏️ 1 lượt · gần nhất/)).toBeInTheDocument();
-    expect(evidenceOccurrencesMock).not.toHaveBeenCalled();
+    expect(await screen.findByText("Ghi nhận số lượng được chọn chưa đủ.")).toBeInTheDocument();
+    expect(evidenceOccurrencesMock).toHaveBeenCalledWith(5, "NUM-01", "OBJECT_SELECTION_INCOMPLETE", 42);
+    expect(screen.getByText("Cùng đếm quả táo")).toBeInTheDocument();
   });
 
   it("filters Error Evidence groups by the selected Skill", async () => {

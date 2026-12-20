@@ -837,7 +837,7 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                   )}
                 </section>}
 
-                {show("errors") && <ErrorExplorer groups={groups.data ?? []} difficulty={difficultyGroups.data ?? []} skills={skillNames} loading={groups.isLoading || difficultyGroups.isLoading} error={groups.error ? errorMessage(groups.error) : difficultyGroups.error ? errorMessage(difficultyGroups.error) : undefined} />}
+                {show("errors") && <ErrorExplorer classroomId={classroomId} groups={groups.data ?? []} difficulty={difficultyGroups.data ?? []} skills={skillNames} loading={groups.isLoading || difficultyGroups.isLoading} error={groups.error ? errorMessage(groups.error) : difficultyGroups.error ? errorMessage(difficultyGroups.error) : undefined} />}
 
                 {show("recommendations") && <section className={`card teacher-panel${inCampus && section === "recommendations" ? " tc-recommendations-panel" : ""}`}>
                   {!inCampus && <div className="teacher-analytics-heading">
