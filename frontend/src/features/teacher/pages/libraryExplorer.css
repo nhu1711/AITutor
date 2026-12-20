@@ -34,15 +34,19 @@
 .teacher-campus .tc-library-tabs{display:flex;gap:4px;overflow:auto;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:13px}
 .teacher-campus .tc-library-tabs button{display:flex;align-items:center;gap:4px;white-space:nowrap;padding:8px;border:0;border-radius:9px;background:#f4f2fa;color:var(--muted);font-size:12px;font-weight:800;cursor:pointer}
 .teacher-campus .tc-library-tabs button.is-active{background:var(--purple);color:white}
+.teacher-campus .tc-library-tab-intro{margin:0 0 13px;padding:11px 13px;border-radius:12px;background:#f5f1ff;color:#514477;font-size:13px;line-height:1.5;font-weight:700}
 .teacher-campus .tc-drawer-item{display:flex;align-items:center;gap:10px;width:100%;padding:12px 0;border-bottom:1px solid var(--border);color:var(--ink)}
 .teacher-campus .tc-drawer-item strong{font-size:14px}
 .teacher-campus .tc-drawer-item small{color:var(--muted)}
 .teacher-campus .tc-drawer-item:has(.tc-material-thumb){flex-wrap:wrap}
 .teacher-campus .tc-drawer-item:has(.tc-material-thumb)>details{width:100%}
 .teacher-campus .tc-material-thumb{display:grid;place-items:center;width:50px;height:50px;flex:none;border-radius:11px;background:#e8e1ff;color:var(--purple)}
-.teacher-campus .tc-exercise-item{cursor:pointer}
-.teacher-campus .tc-exercise-item input{width:18px;height:18px;accent-color:var(--purple)}
-.teacher-campus .tc-exercise-item>span{display:block}
+.teacher-campus .tc-exercise-item{min-height:74px;padding:11px 12px;margin-bottom:8px;border:1px solid #e3dafa;border-radius:14px;background:#fff;cursor:pointer;transition:background .15s,border-color .15s}
+.teacher-campus .tc-exercise-item:hover,.teacher-campus .tc-exercise-item:has(input:checked){border-color:#a990e9;background:#f7f3ff}
+.teacher-campus .tc-exercise-item:focus-within{outline:3px solid #bca8ee;outline-offset:2px}
+.teacher-campus .tc-exercise-item input{width:20px;height:20px;flex:none;accent-color:var(--purple)}
+.teacher-campus .tc-exercise-number{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#e8e1ff;color:#5533ad;font-weight:900}
+.teacher-campus .tc-exercise-copy{display:grid;justify-items:start;gap:4px;min-width:0}
 .teacher-campus .tc-exercise-item em{display:block;width:max-content;margin-top:4px;padding:3px 7px;border-radius:7px;background:#e7f4ff;color:#285c83;font-size:11px;font-style:normal;font-weight:800}
 .teacher-campus .tc-library-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:800}
 .teacher-campus .tc-library-footer button{padding:10px 16px;border:0;border-radius:10px;background:var(--purple);color:white;font-weight:900;cursor:pointer}

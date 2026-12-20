@@ -75,6 +75,12 @@
 .teacher-campus .tc-assignment-table{width:100%;border-collapse:collapse;min-width:460px;font-size:13px;text-align:left}
 .teacher-campus .tc-assignment-table th,.teacher-campus .tc-assignment-table td{padding:9px;border-bottom:1px solid var(--border)}
 .teacher-campus .tc-assignment-table thead{background:#f8f6ff}
+.teacher-campus .tc-assignment-table-wrap{margin-top:13px;border:1px solid #e3ddf1;border-radius:14px;padding:14px;background:#faf9ff}
+.teacher-campus .tc-assignment-table{border:1px solid #e5def3;border-radius:12px;overflow:hidden;background:#fff}
+.teacher-campus .tc-assignment-table thead{background:#eee9fb;color:#3d316c}
+.teacher-campus .tc-assignment-table th,.teacher-campus .tc-assignment-table td{padding:13px 12px}
+.teacher-campus .tc-assignment-table tbody tr:nth-child(even){background:#faf9fe}
+.teacher-campus .tc-assignment-table tbody tr:hover{background:#f0ebff}
 .teacher-campus .tc-assignment-menu{display:none}
 
 .teacher-campus .tc-assignments .teacher-assigned-card {

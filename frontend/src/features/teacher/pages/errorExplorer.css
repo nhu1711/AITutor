@@ -33,3 +33,19 @@
 .teacher-campus .tc-error-student-view th,.teacher-campus .tc-error-student-view td{padding:10px;border-bottom:1px solid var(--border)}
 .teacher-campus .tc-error-student-view thead{background:#f8f6ff}
 @media(max-width:640px){.teacher-campus .tc-error-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.teacher-campus .tc-error-metrics>div:last-child{grid-column:1/-1}.teacher-campus .tc-error-toolbar select{width:100%}}
+
+.teacher-campus .tc-error-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));align-items:start;gap:10px}
+.teacher-campus .tc-error-student{display:grid;gap:9px;min-width:0;padding:13px;border:1px solid #e6def5;border-radius:14px;background:#fbf9ff}
+.teacher-campus .tc-error-student>strong{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.teacher-campus .tc-error-student>strong i{width:32px;height:32px;flex:none;font-size:11px}
+.teacher-campus .tc-error-occurrences summary{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center;width:100%;min-height:58px;padding:9px 11px;border:1px solid #d9ccef;border-radius:10px;background:#fff;color:var(--ink);font-size:13px;line-height:1.3}
+.teacher-campus .tc-error-occurrences summary span{font-weight:900}
+.teacher-campus .tc-error-occurrences summary small{grid-column:1;color:var(--muted);font-size:12px}
+.teacher-campus .tc-error-occurrences summary b{grid-column:2;grid-row:1/3;color:var(--purple);font-size:12px;white-space:nowrap}
+.teacher-campus .tc-error-occurrences[open] summary{border-color:#aa91e8;background:#f5f0ff}
+.teacher-campus .tc-error-occurrences ol{display:grid;gap:9px;margin:10px 0 0;padding:0;list-style:none;counter-reset:evidence}
+.teacher-campus .tc-error-occurrences li{display:grid;gap:4px;padding:11px;border-left:3px solid #9e80e8;border-radius:8px;background:#fff;counter-increment:evidence}
+.teacher-campus .tc-error-occurrences li strong:before{content:counter(evidence) '. ';color:var(--purple)}
+.teacher-campus .tc-error-occurrences li span{color:var(--muted);font-size:12px}
+.teacher-campus .tc-error-occurrences li p{margin:0;color:var(--ink);font-size:13px;line-height:1.5}
+.teacher-campus .tc-error-create{grid-column:1/-1;padding-top:4px}

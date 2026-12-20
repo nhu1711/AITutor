@@ -178,7 +178,7 @@ describe("TeacherAnalyticsPage", () => {
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
     expect((await screen.findAllByText("Chọn thiếu đối tượng")).length).toBeGreaterThan(0);
-    const studentDisclosure = screen.getByText(/1 lượt · gần nhất .* · xem chi tiết/);
+    const studentDisclosure = screen.getByText("Xem bằng chứng");
     expect(screen.queryByText(/NUM-01/)).not.toBeInTheDocument();
     expect(screen.getByTitle(/Lặp lại = cùng một lỗi/)).toBeInTheDocument();
     fireEvent.click(studentDisclosure);

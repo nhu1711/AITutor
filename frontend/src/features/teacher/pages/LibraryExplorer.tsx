@@ -63,9 +63,6 @@ export function LibraryExplorer({ curriculum, content, classId, renderPreview, l
   }) : [];
   const lessonContent = lesson ? byLesson.get(lesson.code) ?? [] : [];
   const tabContent = lessonContent.filter((item) => item.kind === tab);
-  const exerciseGroups = tab === "EXERCISE" ? [...tabContent.reduce((groups, item) => {
-    groups.set(item.title, [...(groups.get(item.title) ?? []), item]); return groups;
-  }, new Map<string, TeacherContent[]>()).entries()] : [];
   const openLesson = (item: TeacherCurriculumLesson) => { setLesson(item); setTab("MATERIAL"); setSelected([]); };
   const selectedCount = selected.length;
   return <section className="card teacher-panel tc-library-explorer">
@@ -108,12 +105,14 @@ export function LibraryExplorer({ curriculum, content, classId, renderPreview, l
         const count = lessonContent.filter((item) => item.kind === kind.key).length;
         return <button key={kind.key} type="button" role="tab" aria-selected={tab === kind.key} className={tab === kind.key ? "is-active" : ""} onClick={() => setTab(kind.key)}>{kind.icon}{kind.label} ({count})</button>;
       })}</div>
+      <p className="tc-library-tab-intro">{tab === "EXERCISE" ? `${tabContent.length} câu luyện tập riêng biệt. Chọn từng câu để giao cho lớp.` : tab === "ASSESSMENT" ? "Bộ đánh giá dùng để kiểm tra độc lập và cập nhật mức thành thạo của học sinh." : "Nội dung giúp giáo viên xem trước bài học. Học liệu không được giao như bài tập."}</p>
       {!tabContent.length && <p className="teacher-empty">Bài học này chưa có {kinds.find((kind) => kind.key === tab)?.label.toLocaleLowerCase("vi-VN")}.</p>}
       {tab === "MATERIAL" && tabContent.map((item) => <article className="tc-drawer-item" key={item.id}><div className="tc-material-thumb"><FileText size={30}/></div><strong>{item.title}</strong>{renderPreview(item.id)}</article>)}
-      {tab === "EXERCISE" && exerciseGroups.map(([title, versions]) => {
-        const ids = versions.map((item) => item.id); const checked = ids.every((id) => selected.includes(id));
-        return <label className="tc-drawer-item tc-exercise-item" key={title}><input type="checkbox" checked={checked} onChange={() => setSelected((old) => checked ? old.filter((id) => !ids.includes(id)) : [...new Set([...old, ...ids])])}/><span><strong>{stripSkillCode(title)}</strong>{versions.length > 1 && <small> · {versions.length} phiên bản</small>}<em>{typeName[versions[0].exerciseType ?? ""] ?? "Bài tập"}</em></span></label>;
-      })}
+      {tab === "EXERCISE" && tabContent.map((item, index) => <label className="tc-drawer-item tc-exercise-item" key={item.id}>
+        <input type="checkbox" checked={selected.includes(item.id)} onChange={() => setSelected((old) => old.includes(item.id) ? old.filter((id) => id !== item.id) : [...old, item.id])}/>
+        <span className="tc-exercise-number" aria-hidden="true">{index + 1}</span>
+        <span className="tc-exercise-copy"><strong>{stripSkillCode(item.title)}</strong><em>{typeName[item.exerciseType ?? ""] ?? "Bài tập"}</em></span>
+      </label>)}
       {tab === "ASSESSMENT" && tabContent.map((item) => <article className="tc-drawer-item" key={item.id}><ClipboardCheck size={22}/><strong>{stripSkillCode(item.title)}</strong><small>{item.activeSetCode ? `Bộ ${item.activeSetCode} · v${item.activeSetVersion ?? 1}` : "Đánh giá"}</small></article>)}
     </Drawer>
   </section>;

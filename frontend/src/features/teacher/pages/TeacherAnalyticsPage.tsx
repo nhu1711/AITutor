@@ -340,7 +340,12 @@ function RecommendationCard({
             </span>
             <small title={item.evidenceObservedAt ?? undefined}>Gần nhất {when(item.evidenceObservedAt)}</small>
           </div>
-          <p>{formatReason(item)}</p>
+          <div className="tc-recommendation-facts">
+            <div><small>Vì sao được gợi ý?</small><strong>{summary.errorName}</strong><span>Ghi nhận ở {item.evidenceAttemptCount} lượt làm khác nhau</span></div>
+            <div><small>Kỹ năng cần luyện</small><strong>{stripSkillCode(item.skillName)}</strong><span>{practicedWithoutAssessment ? "Đã luyện tập, chưa làm bài đánh giá" : formatMastery(item.masteryLevel)}</span></div>
+            <div><small>Bài sẽ giao</small><strong>{stripSkillCode(item.suggestedExerciseTitle)}</strong><span>Giáo viên có thể đổi bài trước khi duyệt</span></div>
+          </div>
+          <details className="tc-recommendation-system-reason"><summary>Xem lý do đầy đủ từ hệ thống</summary><p>{formatReason(item)}</p></details>
           {item.status === "PENDING" ? (
             <>
               <label>

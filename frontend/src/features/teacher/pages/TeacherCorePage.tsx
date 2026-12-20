@@ -179,6 +179,14 @@ function safePreviewUrl(url: string | null): string | null {
   return null;
 }
 
+function searchText(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLocaleLowerCase("vi-VN").replace(/^@/, "");
+}
+
+function displayStudentName(name: string): string {
+  return name.replace(/\s*·\s*demo\s*\d+$/i, "");
+}
+
 function MaterialPreviewDetails({ classId, materialId }: { classId: number; materialId: number }) {
   const [open, setOpen] = useState(false);
   const preview = useQuery({
@@ -196,7 +204,7 @@ function MaterialPreviewDetails({ classId, materialId }: { classId: number; mate
         {preview.data.components.map((component) => {
           const url = safePreviewUrl(component.storageUrl);
           return <div key={component.orderIndex} className="teacher-material-component">
-            <strong>{component.componentType}</strong>
+            <strong>{({ TEXT: "Nội dung đọc", IMAGE: "Hình minh họa", VIDEO: "Video", AUDIO: "Âm thanh", TTS: "Lời đọc", INTERACTIVE: "Nội dung tương tác", EMBED: "Nội dung nhúng" } as Record<string, string>)[component.componentType] ?? "Nội dung bài học"}</strong>
             {component.text && <p>{component.text}</p>}
             {component.componentType === "IMAGE" && (url
               ? <img src={url} alt={component.altText || "Hình ảnh học liệu"} />
@@ -207,9 +215,9 @@ function MaterialPreviewDetails({ classId, materialId }: { classId: number; mate
             {(component.componentType === "AUDIO" || component.componentType === "TTS") && (url
               ? <audio src={url} controls aria-label="Âm thanh học liệu" />
               : <p role="alert">Không thể phát âm thanh học liệu.</p>)}
-            {(component.componentType === "INTERACTIVE" || component.componentType === "EMBED") && (url
+            {(component.componentType === "INTERACTIVE" || component.componentType === "EMBED") && (url && !url.startsWith("/interactive/")
               ? <a href={url} target="_blank" rel="noopener noreferrer">Mở nội dung tương tác</a>
-              : <p role="alert">Đường dẫn nội dung tương tác không hợp lệ.</p>)}
+              : <p>Nội dung tương tác này chưa có trang xem trước cho giáo viên.</p>)}
             {component.transcript && <p>Bản chép lời: {component.transcript}</p>}
           </div>;
         })}
@@ -370,13 +378,13 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   }, [overdueStatusQueries]);
   const progressByStudent = useMemo(() => new Map((classProgress.data?.students ?? []).map((item) => [item.studentId, item])), [classProgress.data]);
   const visibleStudents = useMemo(() => {
-    const keyword = studentSearch.trim().toLocaleLowerCase("vi-VN");
+    const keyword = searchText(studentSearch.trim());
     return allStudents.filter((student) => {
       const progress = progressByStudent.get(student.id);
       const attention = overdueStudentIds.has(student.id) || (progress?.assessmentAccuracyPercent !== null && progress?.assessmentAccuracyPercent !== undefined && progress.assessmentAccuracyPercent < 50);
       const notStarted = Boolean(progress && progress.practiceAttempts === 0 && progress.assessedSkills === 0 && progress.completedWork === 0);
       const matchesFilter = studentFilter === "ALL" || (studentFilter === "ATTENTION" ? attention : notStarted);
-      const matchesSearch = !keyword || `${student.fullName} ${student.username}`.toLocaleLowerCase("vi-VN").includes(keyword);
+      const matchesSearch = !keyword || searchText(`${student.fullName} ${displayStudentName(student.fullName)} ${student.username}`).includes(keyword);
       return matchesFilter && matchesSearch;
     });
   }, [allStudents, overdueStudentIds, progressByStudent, studentFilter, studentSearch]);
@@ -1041,7 +1049,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                               return <li key={student.id}>
                                 <article className="tc-student-card">
                                   <button className="tc-student-card-open" type="button" onClick={() => setProfileStudent({ id: student.id, name: student.fullName })} aria-label={`Mở hồ sơ học tập của ${student.fullName}`}>
-                                    <div className="tc-student-identity"><span className="tc-students-avatar" aria-hidden="true">{studentInitials(student.fullName)}</span><span className="tc-students-person-copy"><strong>{student.fullName}</strong><small>@{student.username}</small></span>
+                                    <div className="tc-student-identity"><span className="tc-students-avatar" aria-hidden="true">{studentInitials(displayStudentName(student.fullName))}</span><span className="tc-students-person-copy"><strong>{displayStudentName(student.fullName)}</strong><small>Tên đăng nhập: {student.username}</small></span>
                                       {needsAttention && <span className="tc-student-badge is-attention">Cần chú ý</span>}{!needsAttention && notStarted && <span className="tc-student-badge">Chưa bắt đầu</span>}
                                     </div>
                                     <div className="tc-student-metrics">
