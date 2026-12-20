@@ -19,6 +19,8 @@ public class MasteryPolicyRegistry {
   }
   public static String defaultVersionForSkill(String skillCode) {
     if (skillCode == null || skillCode.isBlank()) return "";
+    if ("NUM-12".equals(skillCode) || "NUM-13".equals(skillCode))
+      return skillCode.toLowerCase(java.util.Locale.ROOT).replace("-", "") + "-v2";
     return skillCode.toLowerCase(java.util.Locale.ROOT).replace("-", "") + "-v1";
   }
 

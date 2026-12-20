@@ -364,9 +364,9 @@ public class StudentLearningService {
 
   private void validateAddedSet(CurriculumLearningService.AddedSkill skill, VersionedAssessmentSets.Definition selected) {
     var set=selected.set();
-    String policy=skill.skillCode().toLowerCase(java.util.Locale.ROOT).replace("-","")+"-v1";
+    String policy=String.valueOf(set.get("policy_version"));
     if(!"PUBLISHED".equals(set.get("assessment_status")) || !Boolean.FALSE.equals(set.get("hints_allowed"))
-        || !policy.equals(set.get("policy_version")) || !isOne(set.get("max_score"),5) || selected.questions().size()!=5)
+        || !policies.supports(skill.skillCode(), policy) || !isOne(set.get("max_score"),5) || selected.questions().size()!=5)
       throw new IllegalStateException("Bộ câu hỏi chưa hợp lệ.");
     var counts=new java.util.HashMap<String,Integer>();
     for(var item:selected.questions()) {
@@ -615,9 +615,16 @@ public class StudentLearningService {
     var table = repo.rows(Sql.SELECTION_TABLE_EXISTS);
     var configured = !table.isEmpty() && Boolean.TRUE.equals(table.get(0).get("present"))
         ? repo.rows(Sql.SELECTED_ASSESSMENT_SET, assessment, skill, lesson) : List.<Map<String, Object>>of();
-    // Publishing a newer draft must not silently change the default selection.
-    if (configured.isEmpty()) return records.stream().filter(row -> "A".equals(row.get("set_code"))
-        && row.get("version_number") instanceof Number version && version.intValue() == 1).toList();
+    // Only the explicit NUM-12/13 v2 migration changes their default; other skills stay on A/v1.
+    if (configured.isEmpty()) {
+      var upgraded = records.stream().filter(row -> "A".equals(row.get("set_code"))
+          && "PUBLISHED".equals(row.get("status"))
+          && ("num12-v2".equals(row.get("policy_version")) || "num13-v2".equals(row.get("policy_version"))))
+          .toList();
+      if (!upgraded.isEmpty()) return upgraded;
+      return records.stream().filter(row -> "A".equals(row.get("set_code"))
+          && row.get("version_number") instanceof Number version && version.intValue() == 1).toList();
+    }
     Object id = configured.get(0).get("question_set_id");
     var selected = records.stream().filter(row -> sameId(row.get("id"), id) && "PUBLISHED".equals(row.get("status"))).toList();
     if (selected.size() != 1) throw new IllegalStateException("Bộ câu hỏi đã chọn không còn khả dụng.");
@@ -637,7 +644,7 @@ public class StudentLearningService {
 
   private CurriculumLearningService.AddedSkill addedForPolicy(Object version) {
     return CurriculumLearningService.ADDED_SKILLS.stream().filter(skill ->
-        (skill.skillCode().toLowerCase(java.util.Locale.ROOT).replace("-","")+"-v1").equals(version)).findFirst().orElse(null);
+        policies.supports(skill.skillCode(), String.valueOf(version))).findFirst().orElse(null);
   }
 
   private Map<String, Object> ownedSession(long student, long sessionId) {
