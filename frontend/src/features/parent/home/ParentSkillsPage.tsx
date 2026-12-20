@@ -64,6 +64,7 @@ function SkillGroups({ title, skills, onSelect, selectedCode }: {
 function SkillCard({ skill, selected, onSelect }: { skill: ParentSkillProgress; selected: boolean; onSelect: () => void }) {
   const practiceOnly = skill.practiceAttempts > 0 && skill.completedAssessments === 0;
   const hasUnratedAssessment = skill.masteryLevel === "NOT_STARTED" && skill.completedAssessments > 0;
+  const masteryCapped = skill.skillCode === "NUM-12" || skill.skillCode === "NUM-13";
   const stars = skill.masteryLevel === "MASTERED" ? 3 : skill.masteryLevel === "NEARLY_MASTERED" ? 2 : skill.masteryLevel === "DEVELOPING" ? 1 : 0;
   return (
     <button type="button" className="ph-scard" aria-label={`${parentTitle(skill.skillName)}. ${skillStatus(skill)}${stars ? `, ${stars} trên 3 sao` : ""}`} aria-pressed={selected} onClick={onSelect}>
@@ -73,6 +74,7 @@ function SkillCard({ skill, selected, onSelect }: { skill: ParentSkillProgress; 
       {stars > 0 && <span className="ph-stars" role="img" aria-label={`${stars} trên 3 sao`}>
         {[1, 2, 3].map((star) => <Star key={star} size={17} fill={star <= stars ? "currentColor" : "none"} aria-hidden="true" />)}
       </span>}
+      {masteryCapped && <small className="ph-skill-note">Bài kiểm tra hiện tại chỉ cho hệ thống xác nhận tối đa mức Gần thành thạo.</small>}
       <span className="ph-nums">
         {skill.practiceAttempts > 0 && <span>Đúng {skill.practiceCorrect}/{skill.practiceAttempts} lượt luyện tập</span>}
         <span>{skill.latestAssessmentTotal === null ? "Chưa có bài kiểm tra" : `Bài kiểm tra gần nhất: đúng ${skill.latestAssessmentCorrect}/${skill.latestAssessmentTotal} câu`}</span>
@@ -167,6 +169,7 @@ export function ParentSkillsPage() {
         </div>
         <RangePicker />
       </div>
+      <p className="ph-note ph-mastery-note">Luyện tập giúp con học thêm. Mức thành thạo được xác định từ bài kiểm tra.</p>
       {progress.isLoading ? <p className="muted">Đang tải kỹ năng…</p> : progress.error ? <p role="alert">{errorMessage(progress.error)}</p> : <>
         {!visible.length ? <p className="ph-empty">Không có kỹ năng nào ở mức này.</p> : <>
           <SkillGroups title="Cần luyện thêm" skills={attention} selectedCode={selected?.skillCode ?? null}

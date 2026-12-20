@@ -216,6 +216,7 @@ function SkillSnapshotCard({
   const hasLatestAssessment =
     skill.latestAssessmentCorrect !== null && skill.latestAssessmentTotal !== null;
   const practicedWithoutAssessment = skill.masteryLevel === "NOT_STARTED" && skill.practiceAttempts > 0 && skill.completedAssessments === 0;
+  const masteryCapped = skill.skillCode === "NUM-12" || skill.skillCode === "NUM-13";
 
   return (
     <div className="teacher-profile-skill">
@@ -245,6 +246,7 @@ function SkillSnapshotCard({
       <small>{practicedWithoutAssessment
         ? `Đã luyện ${skill.practiceAttempts} lượt; mức thành thạo sẽ cập nhật sau bài đánh giá.`
         : formatExplanation(skill.explanation)}</small>
+      {masteryCapped && <small className="teacher-profile-skill-policy-note">Bài đánh giá hiện tại chỉ cho hệ thống xác nhận tối đa mức Gần thành thạo.</small>}
       <SkillHistoryDetails studentId={studentId} skillCode={skill.skillCode} />
     </div>
   );
@@ -260,6 +262,7 @@ function StudentProfile({ studentId }: { studentId: number }) {
   if (!snapshot.data?.skills.length) return <p>Chưa có dữ liệu tiến độ.</p>;
   return (
     <div className="teacher-profile-skills">
+      <p className="teacher-profile-skill-policy-note">Lượt luyện tập giúp học sinh học thêm; mức thành thạo được xác định từ bài đánh giá.</p>
       {snapshot.data.skills.map((skill) => (
         <SkillSnapshotCard key={skill.skillCode} studentId={studentId} skill={skill} />
       ))}

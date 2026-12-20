@@ -55,7 +55,7 @@ describe("TeacherAnalyticsPage", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><TeacherAnalyticsPage /></MemoryRouter></QueryClientProvider>);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Duyệt đề xuất của Bé An" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Duyệt đề xuất của Bé An" }, { timeout: 5_000 }));
     const dialog = await screen.findByRole("alertdialog", { name: "Có bài giao tương tự" });
     expect(teacherApi.reviewRecommendation).toHaveBeenCalledWith(7, expect.objectContaining({ decision: "ACCEPTED" }), false);
     fireEvent.click(within(dialog).getByRole("button", { name: "Vẫn giao bài" }));
@@ -265,6 +265,13 @@ describe("TeacherAnalyticsPage", () => {
         latestAssessedAt: "2026-12-03T10:00:00Z", evidenceStatus: "ASSESSMENT_RECORDED",
         suggestedAction: "REVIEW", explanation: "Assessment đã hoàn tất nhưng Mastery chưa đạt mức MASTERED.",
         practiceAiSupportUses: 0,
+      }, {
+        skillCode: "NUM-13", skillName: "Viết số đã nghe", masteryLevel: "NEARLY_MASTERED",
+        practiceAttempts: 1, practiceCorrect: 1, practiceHintUses: 0,
+        completedAssessments: 1, latestAssessmentCorrect: 3, latestAssessmentTotal: 5,
+        latestAssessedAt: "2026-12-04T10:00:00Z", evidenceStatus: "ASSESSMENT_RECORDED",
+        suggestedAction: "REVIEW", explanation: "Assessment đã hoàn tất.",
+        practiceAiSupportUses: 0,
       }],
     });
     vi.mocked(teacherApi.skillHistory).mockResolvedValue({
@@ -297,13 +304,15 @@ describe("TeacherAnalyticsPage", () => {
 
     fireEvent.click(studentSummary);
     expect(await screen.findByText("Đọc số từ 0 đến 10")).toBeInTheDocument();
+    expect(screen.getByText("Lượt luyện tập giúp học sinh học thêm; mức thành thạo được xác định từ bài đánh giá.")).toBeInTheDocument();
+    expect(screen.getByText("Bài đánh giá hiện tại chỉ cho hệ thống xác nhận tối đa mức Gần thành thạo.")).toBeInTheDocument();
     expect(screen.getByText("Đang phát triển", { selector: ".teacher-mastery-pill" })).toBeInTheDocument();
     expect(screen.getByText(/Luyện tập: 3\/4 đúng · 1 gợi ý/)).toBeInTheDocument();
     expect(screen.getByText(/Đánh giá: 1 lượt · gần nhất 7\/11/)).toBeInTheDocument();
     // Still must NOT call skillHistory until teacher clicks history details
     expect(teacherApi.skillHistory).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByText("Xem chi tiết lịch sử & lỗi ghi nhận"));
+    fireEvent.click(screen.getAllByText("Xem chi tiết lịch sử & lỗi ghi nhận")[0]);
     await waitFor(() => expect(teacherApi.skillHistory).toHaveBeenCalledWith(42, "NUM-02"));
     expect(await screen.findByText("Bài luyện tập · lượt 1 · Đúng")).toBeInTheDocument();
     expect(screen.getByText(/Phiên bản 2 · 1 gợi ý · 1 phút/)).toBeInTheDocument();

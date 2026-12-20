@@ -25,6 +25,7 @@
 .teacher-campus .tc-avatar-stack span:nth-child(3n){background:#d9f5ea;color:#155947}
 .teacher-campus .tc-more{display:block;margin:14px auto 0;padding:8px 18px;border:1px solid var(--border);border-radius:999px;background:white;color:var(--purple);font-weight:800;cursor:pointer}
 .teacher-campus .tc-more:hover{border-color:var(--purple);background:#f5f0ff}
+.teacher-campus .teacher-profile-skill-policy-note{display:block;margin:6px 0 10px;color:#71532b;font-size:12px;line-height:1.4}
 /* The drawer is portalled to body; its root keeps the campus scope class for these rules. */
 .teacher-campus.tc-drawer-layer{position:fixed;inset:0;z-index:1000;background:transparent}
 .teacher-campus.tc-drawer-layer .tc-drawer-scrim{position:absolute;inset:0;background:#21164488}

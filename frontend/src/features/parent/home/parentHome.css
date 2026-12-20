@@ -177,6 +177,8 @@
 }
 .parent-home .ph-acard, .parent-home .ph-scard { display: grid; justify-content: stretch; justify-items: start; color: var(--ink); }
 .parent-home .ph-acard .meta, .parent-home .ph-scard .top { width: 100%; }
+.parent-home .ph-skill-note { color: #71532b; font-size: 12px; line-height: 1.35; }
+.parent-home .ph-mastery-note { margin: 8px 0 16px; }
 .parent-home .ph-acard:hover:not(:disabled), .parent-home .ph-scard:hover:not(:disabled) { color: var(--ink); }
 
 /* sidebar cat */

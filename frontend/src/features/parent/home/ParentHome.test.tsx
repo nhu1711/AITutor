@@ -128,6 +128,17 @@ describe("Parent home", () => {
     expect(within(detail).queryByText("Đúng 3/5 câu")).not.toBeInTheDocument();
   });
 
+  it("explains that assessment sets mastery and shows the current cap in parent wording", async () => {
+    vi.mocked(parentApi.progress).mockResolvedValue(progress({ skills: [{
+      ...skill, skillCode: "NUM-12", masteryLevel: "NEARLY_MASTERED", completedAssessments: 1,
+      latestAssessmentCorrect: 3, latestAssessmentTotal: 5,
+    }] }));
+    renderAt("/parent/skills");
+    expect(await screen.findByText("Luyện tập giúp con học thêm. Mức thành thạo được xác định từ bài kiểm tra.")).toBeInTheDocument();
+    expect(await screen.findByText("Bài kiểm tra hiện tại chỉ cho hệ thống xác nhận tối đa mức Gần thành thạo.")).toBeInTheDocument();
+    expect(screen.queryByText("NUM-12")).not.toBeInTheDocument();
+  });
+
   it("groups assigned work by status and loads only the opened detail", async () => {
     vi.mocked(parentApi.assignmentDetail).mockResolvedValue({ ...assignment({ assignmentId: 10, title: "Kiểm tra B",
       kind: "ASSESSMENT", status: "COMPLETED" }), completedAt: at(1), contentTitles: ["Đếm số con mèo"],
