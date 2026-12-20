@@ -142,7 +142,8 @@ function mockBaseClassData() {
     },
   ]);
   vi.mocked(teacherApi.assignments).mockResolvedValue([]);
-  vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([]);
+    vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([]);
+  vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 10, students: [] });
   vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([]);
 }
 
@@ -155,6 +156,22 @@ function assignedPractice() {
 }
 
 describe("TeacherCorePage", () => {
+  it("loads overdue assignment details only after opening the attention filter", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.assignments).mockResolvedValue([{
+      ...assignedPractice(),
+      dueAt: "2020-01-01T00:00:00Z",
+    }]);
+
+    renderCampusStudentsPage();
+
+    expect(await screen.findByRole("button", { name: /Mở hồ sơ học tập của Bé An/ })).toBeInTheDocument();
+    expect(teacherApi.assignmentStatus).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cần chú ý" }));
+    await waitFor(() => expect(teacherApi.assignmentStatus).toHaveBeenCalledWith(91));
+  });
+
   it("fills assignment recipients from a detected difficulty group of the class", async () => {
     mockBaseClassData();
     vi.mocked(teacherApi.students).mockResolvedValue([

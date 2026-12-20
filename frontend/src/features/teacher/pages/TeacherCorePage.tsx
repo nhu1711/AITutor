@@ -357,7 +357,8 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     queries: overdueAssignments.map((item) => ({
       queryKey: ["teacher", "assignment", item.id, "status"],
       queryFn: () => teacherApi.assignmentStatus(item.id),
-      enabled: inCampus && section === "students" && !pendingApproval,
+      // Only load overdue assignment details when the teacher opens the attention filter.
+      enabled: inCampus && section === "students" && !pendingApproval && studentFilter === "ATTENTION",
     })),
   });
   const overdueStudentIds = useMemo(() => {

@@ -1,3 +1,4 @@
+/* Portal is attached to body; its root carries .teacher-campus for scoped styling. */
 .teacher-campus .tc-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .teacher-campus .tc-donut-wrap{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
 .teacher-campus .tc-donut{border-radius:50%;flex:none;display:grid;place-items:center;position:relative}
@@ -24,16 +25,17 @@
 .teacher-campus .tc-avatar-stack span:nth-child(3n){background:#d9f5ea;color:#155947}
 .teacher-campus .tc-more{display:block;margin:14px auto 0;padding:8px 18px;border:1px solid var(--border);border-radius:999px;background:white;color:var(--purple);font-weight:800;cursor:pointer}
 .teacher-campus .tc-more:hover{border-color:var(--purple);background:#f5f0ff}
-.tc-drawer-layer{position:fixed;inset:0;z-index:1000;background:transparent}
-.tc-drawer-layer .tc-drawer-scrim{position:absolute;inset:0;background:#21164488}
-.tc-drawer-layer .tc-drawer{position:absolute;left:auto;right:0;top:0;bottom:0;width:min(480px,100vw);display:flex;flex-direction:column;background:#fff;border-radius:24px 0 0 24px;box-shadow:-12px 0 40px #21164425;transform:none;animation:tc-drawer-in .25s ease-out}
-.tc-drawer-layer .tc-drawer header,.tc-drawer-layer .tc-drawer footer{flex:none;padding:18px 22px;border-bottom:1px solid var(--border);background:#fff}
-.tc-drawer-layer .tc-drawer header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:24px 0 0}
-.tc-drawer-layer .tc-drawer header h2{margin:0;font-size:20px;color:var(--ink)}
-.tc-drawer-layer .tc-drawer header button{border:0;background:#f3f0ff;color:var(--ink);width:38px;height:38px;border-radius:50%;font-size:26px;cursor:pointer}
-.tc-drawer-layer .tc-drawer-body{flex:1;overflow:auto;padding:20px 22px}
-.tc-drawer-layer .tc-drawer footer{border-top:1px solid var(--border);border-bottom:0}
+/* The drawer is portalled to body; its root keeps the campus scope class for these rules. */
+.teacher-campus.tc-drawer-layer{position:fixed;inset:0;z-index:1000;background:transparent}
+.teacher-campus.tc-drawer-layer .tc-drawer-scrim{position:absolute;inset:0;background:#21164488}
+.teacher-campus.tc-drawer-layer .tc-drawer{position:absolute;left:auto;right:0;top:0;bottom:0;width:min(480px,100vw);display:flex;flex-direction:column;background:#fff;border-radius:24px 0 0 24px;box-shadow:-12px 0 40px #21164425;transform:none;animation:tc-drawer-in .25s ease-out}
+.teacher-campus.tc-drawer-layer .tc-drawer header,.teacher-campus.tc-drawer-layer .tc-drawer footer{flex:none;padding:18px 22px;border-bottom:1px solid var(--border);background:#fff}
+.teacher-campus.tc-drawer-layer .tc-drawer header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:24px 0 0}
+.teacher-campus.tc-drawer-layer .tc-drawer header h2{margin:0;font-size:20px;color:var(--ink)}
+.teacher-campus.tc-drawer-layer .tc-drawer header button{border:0;background:#f3f0ff;color:var(--ink);width:38px;height:38px;border-radius:50%;font-size:26px;cursor:pointer}
+.teacher-campus.tc-drawer-layer .tc-drawer-body{flex:1;overflow:auto;padding:20px 22px}
+.teacher-campus.tc-drawer-layer .tc-drawer footer{border-top:1px solid var(--border);border-bottom:0}
 @keyframes tc-drawer-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
-@media(max-width:640px){.tc-drawer-layer .tc-drawer{top:auto;left:0;width:100%;height:min(90dvh,900px);border-radius:24px 24px 0 0;animation:tc-sheet-in .25s ease-out}.tc-drawer-layer .tc-drawer header{border-radius:24px 24px 0 0}}
+@media(max-width:640px){.teacher-campus.tc-drawer-layer .tc-drawer{top:auto;left:0;width:100%;height:min(90dvh,900px);border-radius:24px 24px 0 0;animation:tc-sheet-in .25s ease-out}.teacher-campus.tc-drawer-layer .tc-drawer header{border-radius:24px 24px 0 0}}
 @keyframes tc-sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.tc-drawer-layer .tc-drawer{animation:none}}
+@media(prefers-reduced-motion:reduce){.teacher-campus.tc-drawer-layer .tc-drawer{animation:none}}
