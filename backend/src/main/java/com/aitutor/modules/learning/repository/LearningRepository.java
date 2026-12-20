@@ -90,7 +90,7 @@ public class LearningRepository {
         + "and a.context='PRACTICE' and a.status='SUBMITTED')) then now() else null end "
         + "where x.assignment_id=? and x.student_id=?"),
     INSERT_ERROR_EVIDENCE("insert into aitutor.error_evidences(attempt_id,error_type_id,confidence) "
-        + "select ?,et.id,1.0 from aitutor.error_types et where et.code=? and not exists "
+        + "select ?,et.id,? from aitutor.error_types et where et.code=? and not exists "
         + "(select 1 from aitutor.error_evidences ee where ee.attempt_id=? and ee.error_type_id=et.id)"),
     PRACTICE_HISTORY("select a.*,v.question_data::text question from aitutor.attempts a "
         + "join aitutor.exercise_versions v on v.id=a.exercise_version_id "

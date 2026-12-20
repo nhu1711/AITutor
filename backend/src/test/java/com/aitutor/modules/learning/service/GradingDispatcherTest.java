@@ -108,6 +108,41 @@ class GradingDispatcherTest {
     assertEquals(GradingDispatcher.Failure.UNSUPPORTED_CONFIGURATION,e.failure());
   }
 
+  @Test void numericChoicesAndRecognizedNumbersProduceOnlyObservedWrongAnswerCodes() throws Exception {
+    var numericChoice = Map.<String,Object>of("type","MULTIPLE_CHOICE","options",List.of(
+        Map.of("id","a","label","12"),Map.of("id","b","label","13"),Map.of("id","c","label","17")));
+    var key = Map.<String,Object>of("optionId","a");
+    var offByOne = grade(numericChoice,key,"{\"type\":\"MULTIPLE_CHOICE\",\"optionId\":\"b\"}");
+    assertFalse(offByOne.correct()); assertEquals(0,offByOne.score());
+    assertEquals(List.of("OFF_BY_ONE"),offByOne.errorCodes());
+    assertEquals(List.of("NUMBER_CHOICE_WRONG"),grade(numericChoice,key,
+        "{\"type\":\"MULTIPLE_CHOICE\",\"optionId\":\"c\"}").errorCodes());
+    assertTrue(grade(numericChoice,key,"{\"type\":\"MULTIPLE_CHOICE\",\"optionId\":\"a\"}").errorCodes().isEmpty());
+    var textChoice = Map.<String,Object>of("type","MULTIPLE_CHOICE","options",List.of(
+        Map.of("id","a","label","mười hai"),Map.of("id","b","label","mười ba")));
+    assertTrue(grade(textChoice,key,"{\"type\":\"MULTIPLE_CHOICE\",\"optionId\":\"b\"}").errorCodes().isEmpty());
+
+    var speech = Map.<String,Object>of("type","SPEAK_NUMBER");
+    var speechOff = grade(speech,Map.of("value",15),"{\"type\":\"SPEAK_NUMBER\",\"transcript\":\"14\"}");
+    assertEquals(List.of("OFF_BY_ONE"),speechOff.errorCodes());
+    assertEquals(new java.math.BigDecimal("0.500"),speechOff.errorConfidence());
+    assertEquals(List.of("SPOKEN_NUMBER_MISMATCH"),grade(speech,Map.of("value",15),
+        "{\"type\":\"SPEAK_NUMBER\",\"transcript\":\"12\"}").errorCodes());
+    assertTrue(grade(speech,Map.of("value",15),"{\"type\":\"SPEAK_NUMBER\",\"transcript\":\"15\"}").errorCodes().isEmpty());
+    invalid(speech,Map.of("value",15),"{\"type\":\"SPEAK_NUMBER\",\"transcript\":\"không rõ\"}");
+
+    var writing = Map.<String,Object>of("type","WRITE_NUMBER","skillId","skill-num-13");
+    var reversed = grade(writing,Map.of("value",12),"{\"type\":\"WRITE_NUMBER\",\"recognizedValue\":\"21\"}");
+    assertEquals(List.of("DIGITS_REVERSED"),reversed.errorCodes());
+    assertEquals(new java.math.BigDecimal("0.500"),reversed.errorConfidence());
+    assertEquals(List.of("OFF_BY_ONE"),grade(writing,Map.of("value",12),
+        "{\"type\":\"WRITE_NUMBER\",\"recognizedValue\":\"11\"}").errorCodes());
+    assertEquals(List.of("WRITTEN_NUMBER_MISMATCH"),grade(writing,Map.of("value",12),
+        "{\"type\":\"WRITE_NUMBER\",\"recognizedValue\":\"8\"}").errorCodes());
+    assertTrue(grade(writing,Map.of("value",12),"{\"type\":\"WRITE_NUMBER\",\"recognizedValue\":\"12\"}").errorCodes().isEmpty());
+    assertEquals(java.math.BigDecimal.ONE,offByOne.errorConfidence());
+  }
+
   @Test void operationsGradeFinalStateAndRejectInvalidIds() throws Exception {
     var cells="[null,null,null,null,null,null,null,null,null,null]";
     var q=Map.<String,Object>of("type","OPS_ACTIVITY","operations",Map.of("mode","ADD_OBJECTS","left",3,"right",2,"operator","+"));

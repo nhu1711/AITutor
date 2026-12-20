@@ -207,7 +207,8 @@ public class StudentLearningService {
   }
 
   private void recordErrors(long attemptId, GradingDispatcher.Result result) {
-    for (var code : result.errorCodes()) repo.update(Sql.INSERT_ERROR_EVIDENCE, attemptId, code, attemptId);
+    for (var code : result.errorCodes())
+      repo.update(Sql.INSERT_ERROR_EVIDENCE, attemptId, result.errorConfidence(), code, attemptId);
   }
 
   private Map<String, Object> progressOrNull(long student, String exerciseId) {

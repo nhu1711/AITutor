@@ -118,6 +118,22 @@ class StudentLearningServiceTest {
   }
 
   @Test
+  void unverifiedSpeechErrorIsStoredWithLowerConfidence() throws Exception {
+    var active = Map.<String, Object>of("id", 8L, "context", "PRACTICE", "status", "IN_PROGRESS",
+        "question", "question", "answer_key", "key");
+    var submitted = Map.<String, Object>of("id", 8L, "context", "PRACTICE", "status", "SUBMITTED", "is_correct", false);
+    when(repo.one(Sql.OWNED_ATTEMPT, 8L, 42L)).thenReturn(active, submitted);
+    when(repo.object("question")).thenReturn(Map.of("type", "SPEAK_NUMBER"));
+    when(repo.object("key")).thenReturn(Map.of("value", 5));
+    when(repo.encode(org.mockito.ArgumentMatchers.any())).thenReturn("{}");
+
+    service.submitPractice(42L, "attempt-8", new ObjectMapper().readTree(
+        "{\"type\":\"SPEAK_NUMBER\",\"transcript\":\"4\"}"));
+
+    verify(repo).update(Sql.INSERT_ERROR_EVIDENCE, 8L, new java.math.BigDecimal("0.500"), "OFF_BY_ONE", 8L);
+  }
+
+  @Test
   void incompleteAssessmentCannotUpdateMastery() {
     when(repo.one(Sql.OWNED_SESSION, 12L, 42L)).thenReturn(Map.of("status", "IN_PROGRESS", "total_count", 5));
     when(repo.rows(Sql.SESSION_ATTEMPTS_FOR_GRADE, 12L)).thenReturn(List.of());

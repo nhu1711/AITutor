@@ -19,7 +19,9 @@ class ObservableErrorTypesMigrationDatabaseTest {
   @Test void newObservableCodesMapToApprovedSkillsWithMatchingQuestionForms() {
     var codes = List.of("OFF_BY_ONE", "FILL_VALUE_MISMATCH", "ORDER_WRONG_POSITION",
         "PLACE_VALUE_SWAPPED", "PLACE_VALUE_MISMATCH", "OPERATION_RESULT_WRONG",
-        "OPERATION_MODEL_MISMATCH", "MATCHING_PAIR_MISMATCH", "SORTING_CATEGORY_MISMATCH");
+        "OPERATION_MODEL_MISMATCH", "MATCHING_PAIR_MISMATCH", "SORTING_CATEGORY_MISMATCH",
+        "NUMBER_CHOICE_WRONG", "SPOKEN_NUMBER_MISMATCH", "DIGITS_REVERSED",
+        "WRITTEN_NUMBER_MISMATCH");
     for (String code : codes) {
       Integer mappings = db.queryForObject("select count(*) from aitutor.error_types et "
           + "join aitutor.error_type_skills ets on ets.error_type_id=et.id "

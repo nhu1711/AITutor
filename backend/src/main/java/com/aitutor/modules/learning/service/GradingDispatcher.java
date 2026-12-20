@@ -22,7 +22,12 @@ public class GradingDispatcher {
     public Failure failure() { return failure; }
   }
   public record Result(boolean correct, int score, boolean directInteraction,
-                       Map<String, Object> evidence, List<String> errorCodes) {}
+                       Map<String, Object> evidence, List<String> errorCodes) {
+    public java.math.BigDecimal errorConfidence() {
+      return "CLIENT_REPORTED_UNVERIFIED".equals(evidence.get("recognition"))
+          ? new java.math.BigDecimal("0.500") : java.math.BigDecimal.ONE;
+    }
+  }
 
   private final Num01Grader legacy;
   private final Num01Evidence legacyEvidence;
@@ -39,7 +44,9 @@ public class GradingDispatcher {
     if (isLegacy(type)) {
       boolean correct = legacy.grade(question, key, answer);
       var observation = legacyEvidence.observe(question, answer);
-      return new Result(correct, correct ? 1 : 0, observation.directInteraction(), observation.detail(), observation.errorCodes());
+      List<String> errors = "MULTIPLE_CHOICE".equals(type) && !correct
+          ? numericChoiceErrors(question, key, answer) : observation.errorCodes();
+      return new Result(correct, correct ? 1 : 0, observation.directInteraction(), observation.detail(), errors);
     }
     JsonNode q = json.valueToTree(question), k = json.valueToTree(key);
     validateNew(type, q, answer);
@@ -65,6 +72,16 @@ public class GradingDispatcher {
 
   private List<String> observedErrors(String type, JsonNode question, JsonNode key, JsonNode answer) {
     return switch (type) {
+      case "SPEAK_NUMBER" -> List.of(Math.abs(key.path("value").intValue()
+          - spoken(answer.path("transcript").textValue())) == 1 ? "OFF_BY_ONE" : "SPOKEN_NUMBER_MISMATCH");
+      case "WRITE_NUMBER" -> {
+        int expected = key.path("value").intValue();
+        int observed = Integer.parseInt(answer.path("recognizedValue").textValue());
+        boolean reversed = expected >= 10 && expected <= 99 && observed >= 10 && observed <= 99
+            && expected / 10 == observed % 10 && expected % 10 == observed / 10;
+        yield List.of(reversed ? "DIGITS_REVERSED"
+            : Math.abs(expected - observed) == 1 ? "OFF_BY_ONE" : "WRITTEN_NUMBER_MISMATCH");
+      }
       case "FILL_BLANK" -> List.of(Math.abs(key.path("value").intValue() - answer.path("value").intValue()) == 1
           ? "OFF_BY_ONE" : "FILL_VALUE_MISMATCH");
       case "ORDERING" -> List.of("ORDER_WRONG_POSITION");
@@ -81,6 +98,25 @@ public class GradingDispatcher {
       case "SORTING" -> List.of("SORTING_CATEGORY_MISMATCH");
       default -> List.of();
     };
+  }
+
+  private List<String> numericChoiceErrors(Map<String, Object> question, Map<String, Object> key, JsonNode answer) {
+    JsonNode options = json.valueToTree(question).path("options");
+    Integer chosen = numericOptionLabel(options, answer.path("optionId").asText());
+    Integer expected = numericOptionLabel(options, String.valueOf(key.get("optionId")));
+    if (chosen == null || expected == null) return List.of();
+    return List.of(Math.abs(chosen - expected) == 1 ? "OFF_BY_ONE" : "NUMBER_CHOICE_WRONG");
+  }
+
+  private Integer numericOptionLabel(JsonNode options, String optionId) {
+    if (!options.isArray()) return null;
+    for (JsonNode option : options) {
+      if (!optionId.equals(option.path("id").asText())) continue;
+      String label = option.path("label").asText().trim();
+      if (!label.matches("(?:0|[1-9][0-9]{0,2})")) return null;
+      return Integer.parseInt(label);
+    }
+    return null;
   }
 
   public void validateDraft(Map<String, Object> question, JsonNode answer) {
