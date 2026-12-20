@@ -125,6 +125,7 @@ BEGIN
   DELETE FROM aitutor.users u
   WHERE u.username LIKE 'demo_kha_tp26_%'
     AND NOT EXISTS (SELECT 1 FROM aitutor.classroom_students cs WHERE cs.student_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM aitutor.assignment_students ast WHERE ast.student_id = u.id)
     AND NOT EXISTS (SELECT 1 FROM aitutor.attempts a WHERE a.student_id = u.id)
     AND NOT EXISTS (SELECT 1 FROM aitutor.assessment_sessions s WHERE s.student_id = u.id)
     AND NOT EXISTS (SELECT 1 FROM aitutor.assessment_set_selections s WHERE s.selected_by = u.id)

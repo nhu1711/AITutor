@@ -19,7 +19,9 @@ DECLARE
     'Bé Nam · demo 10', 'Bé Ngọc · demo 11', 'Bé Phúc · demo 12',
     'Bé Vy · demo 13', 'Bé Bảo · demo 14', 'Bé Cường · demo 15',
     'Bé Diệp · demo 16', 'Bé Giang · demo 17', 'Bé Khôi · demo 18',
-    'Bé Mai · demo 19'
+    'Bé Mai · demo 19', 'Bé Nhi', 'Bé Oanh', 'Bé Phương',
+    'Bé Quân', 'Bé Sơn', 'Bé Thảo', 'Bé Trang', 'Bé Uyên',
+    'Bé Việt', 'Bé Xuân', 'Bé Yến'
   ];
   v_index integer;
   v_user_id bigint;
@@ -52,6 +54,10 @@ DECLARE
   v_max_score numeric;
   v_earned_score numeric;
   v_completed_at timestamptz;
+  v_extra record;
+  v_extra_assignment_id bigint;
+  v_extra_student record;
+  v_error_student_id bigint;
 BEGIN
   SELECT id INTO v_teacher_id FROM aitutor.users
   WHERE username = 'Kha' AND role = 'TEACHER' AND status = 'ACTIVE';
@@ -77,7 +83,7 @@ BEGIN
     RAISE EXCEPTION 'Kha classroom 1A was not found; refusing to create a substitute class';
   END IF;
 
-  FOR v_index IN 1..19 LOOP
+  FOR v_index IN 1..30 LOOP
     INSERT INTO aitutor.users(
       username, email, password_hash, full_name, role, status, grade_id,
       email_verified_at, teacher_approval_status
@@ -110,7 +116,7 @@ BEGIN
     INSERT INTO aitutor.classroom_students(classroom_id, student_id)
     VALUES (v_class_a_id, v_demo_ids[v_index]) ON CONFLICT DO NOTHING;
   END LOOP;
-  FOR v_index IN 14..19 LOOP
+  FOR v_index IN 14..30 LOOP
     INSERT INTO aitutor.classroom_students(classroom_id, student_id)
     VALUES (v_class_b_id, v_demo_ids[v_index]) ON CONFLICT DO NOTHING;
   END LOOP;
@@ -314,6 +320,66 @@ BEGIN
     VALUES (v_class_b_assignment, v_demo_ids[v_index], 'ASSIGNED') ON CONFLICT DO NOTHING;
   END LOOP;
 
+  -- Six more one-question practice assignments make both classes useful to review.
+  -- Recipients are restricted to the named demo accounts and demo_kha_* students.
+  FOR v_extra IN
+    SELECT * FROM (VALUES
+      ('Cùng chọn số đúng'::text, v_class_a_id, v_num03.exercise_id, v_num03.version_id, v_num03.lesson_id, v_num03.answer_key, 9),
+      ('Sắp xếp các số'::text, v_class_a_id, v_num04.exercise_id, v_num04.version_id, v_num04.lesson_id, v_num04.answer_key, 4),
+      ('Đếm đến 20'::text, v_class_a_id, v_num05.exercise_id, v_num05.version_id, v_num05.lesson_id, v_num05.answer_key, -3),
+      ('Cùng đếm đồ vật'::text, v_class_b_id, v_num01.exercise_id, v_num01.version_id, v_num01.lesson_id, v_num01.answer_key, 8),
+      ('Em đọc số'::text, v_class_b_id, v_num02.exercise_id, v_num02.version_id, v_num02.lesson_id, v_num02.answer_key, 3),
+      ('Luyện phép cộng'::text, v_class_b_id, v_ops02.exercise_id, v_ops02.version_id, v_ops02.lesson_id, v_ops02.answer_key, -2)
+    ) AS x(title, class_id, exercise_id, version_id, lesson_id, answer_key, days_until_due)
+  LOOP
+    SELECT id INTO v_extra_assignment_id FROM aitutor.assignments
+    WHERE teacher_id = v_teacher_id AND classroom_id = v_extra.class_id
+      AND title = v_assignment_prefix || ' ' || v_extra.title;
+    IF v_extra_assignment_id IS NULL THEN
+      INSERT INTO aitutor.assignments(teacher_id, classroom_id, title, description,
+        assignment_type, status, assigned_at, available_from, due_at)
+      VALUES (v_teacher_id, v_extra.class_id, v_assignment_prefix || ' ' || v_extra.title,
+        'Bài luyện tập demo có kết quả và trạng thái đa dạng.', 'PRACTICE', 'PUBLISHED',
+        now() - interval '14 days', now() - interval '14 days', now() + make_interval(days => v_extra.days_until_due))
+      RETURNING id INTO v_extra_assignment_id;
+    END IF;
+    INSERT INTO aitutor.assignment_items(assignment_id, exercise_id, order_index)
+    SELECT v_extra_assignment_id, v_extra.exercise_id, 1
+    WHERE NOT EXISTS (SELECT 1 FROM aitutor.assignment_items WHERE assignment_id = v_extra_assignment_id AND order_index = 1);
+
+    FOR v_extra_student IN
+      SELECT u.id, u.username, row_number() OVER (ORDER BY u.id)::integer student_order
+      FROM aitutor.classroom_students cs JOIN aitutor.users u ON u.id = cs.student_id
+      WHERE cs.classroom_id = v_extra.class_id
+        AND (u.username LIKE 'demo_kha_tp26_%' OR u.username IN ('TuanKha', 'ToNhu'))
+      ORDER BY u.id
+    LOOP
+      INSERT INTO aitutor.assignment_students(assignment_id, student_id, status, completed_at)
+      VALUES (v_extra_assignment_id, v_extra_student.id,
+        CASE WHEN v_extra_student.student_order % 3 = 0 OR v_extra_student.username IN ('TuanKha', 'ToNhu') THEN 'COMPLETED' ELSE 'ASSIGNED' END,
+        CASE WHEN v_extra_student.student_order % 3 = 0 OR v_extra_student.username IN ('TuanKha', 'ToNhu') THEN now() - make_interval(days => 1 + v_extra_student.student_order % 10) ELSE NULL END)
+      ON CONFLICT DO NOTHING;
+      IF v_extra_student.student_order % 3 = 0 OR v_extra_student.username IN ('TuanKha', 'ToNhu') THEN
+        IF NOT EXISTS (SELECT 1 FROM aitutor.attempts WHERE student_id = v_extra_student.id
+          AND assignment_id = v_extra_assignment_id AND answer_data->>'demoSeed' = v_marker) THEN
+          SELECT COALESCE(MAX(attempt_number), 0) + 1 INTO v_attempt_number
+          FROM aitutor.attempts WHERE student_id = v_extra_student.id
+            AND exercise_id = v_extra.exercise_id AND context = 'PRACTICE';
+          INSERT INTO aitutor.attempts(student_id, exercise_id, exercise_version_id, lesson_id,
+            assignment_id, attempt_number, answer_data, is_correct, score, status, started_at, submitted_at, context)
+          VALUES (v_extra_student.id, v_extra.exercise_id, v_extra.version_id, v_extra.lesson_id,
+            v_extra_assignment_id, v_attempt_number,
+            CASE WHEN v_extra_student.student_order % 4 = 0 THEN '{"value":-1}'::jsonb ELSE coalesce(v_extra.answer_key, '{}'::jsonb) END
+              || jsonb_build_object('demoSeed', v_marker, 'demoKey', 'extra-assignment-' || v_extra_assignment_id),
+            v_extra_student.student_order % 4 <> 0,
+            CASE WHEN v_extra_student.student_order % 4 = 0 THEN 0 ELSE 1 END,
+            'SUBMITTED', now() - make_interval(days => 1 + v_extra_student.student_order % 10, mins => 8),
+            now() - make_interval(days => 1 + v_extra_student.student_order % 10), 'PRACTICE');
+        END IF;
+      END IF;
+    END LOOP;
+  END LOOP;
+
   -- Append practice history for TuanKha across 30 days. No existing row is updated.
   FOR v_assessment IN
     SELECT * FROM (VALUES
@@ -382,24 +448,25 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Three demo students repeat the same currently supported NUM-01 error twice.
+  -- NUM-01 is the only skill whose grader currently emits typed error evidence.
   SELECT id INTO v_error_type_id FROM aitutor.error_types WHERE code = 'OBJECT_SELECTION_INCOMPLETE';
   IF v_error_type_id IS NULL THEN RAISE EXCEPTION 'NUM-01 error mapping is unavailable'; END IF;
-  FOR v_error_index IN 1..3 LOOP
+  FOR v_error_index IN 1..7 LOOP
+    v_error_student_id := v_demo_ids[CASE WHEN v_error_index <= 3 THEN v_error_index ELSE v_error_index + 10 END];
     FOR v_error_days IN 1..2 LOOP
       v_error_key := 'demo' || lpad(v_error_index::text, 2, '0') || '-num01-error-' || v_error_days::text;
       IF NOT EXISTS (
         SELECT 1 FROM aitutor.attempts
-        WHERE student_id = v_demo_ids[v_error_index] AND answer_data->>'demoKey' = v_error_key
+        WHERE student_id = v_error_student_id AND answer_data->>'demoKey' = v_error_key
       ) THEN
         SELECT COALESCE(MAX(attempt_number), 0) + 1 INTO v_attempt_number
         FROM aitutor.attempts
-        WHERE student_id = v_demo_ids[v_error_index] AND exercise_id = v_num01.exercise_id AND context = 'PRACTICE';
+        WHERE student_id = v_error_student_id AND exercise_id = v_num01.exercise_id AND context = 'PRACTICE';
         INSERT INTO aitutor.attempts(
           student_id, exercise_id, exercise_version_id, lesson_id, attempt_number,
           answer_data, is_correct, score, status, started_at, submitted_at, context
         ) VALUES (
-          v_demo_ids[v_error_index], v_num01.exercise_id, v_num01.version_id, v_num01.lesson_id,
+          v_error_student_id, v_num01.exercise_id, v_num01.version_id, v_num01.lesson_id,
           v_attempt_number,
           jsonb_build_object('demoSeed', v_marker, 'demoKey', v_error_key,
             'simulatedAnswer', jsonb_build_object('selectedCount', 2, 'expectedCount', 5)),
@@ -409,7 +476,7 @@ BEGIN
         ) RETURNING id INTO v_attempt_id;
       ELSE
         SELECT id INTO v_attempt_id FROM aitutor.attempts
-        WHERE student_id = v_demo_ids[v_error_index] AND answer_data->>'demoKey' = v_error_key;
+        WHERE student_id = v_error_student_id AND answer_data->>'demoKey' = v_error_key;
       END IF;
       INSERT INTO aitutor.error_evidences(attempt_id, error_type_id, description, confidence, detected_at)
       SELECT v_attempt_id, v_error_type_id,
@@ -493,19 +560,26 @@ BEGIN
       'IN_PROGRESS', now() - interval '12 hours', 'PRACTICE');
   END IF;
 
-  -- Insert version-consistent assessment sessions and immutable result snapshots for TuanKha.
+  -- Immutable assessment snapshots for TuanKha and several demo classmates.
   FOR v_assessment IN
     SELECT * FROM (VALUES
-      ('NUM-02'::text, 8, 0, 24),
-      ('NUM-04'::text, 4, 2, 17),
-      ('NUM-05'::text, 3, 0, 11),
-      ('OPS-01'::text, 2, 0, 5)
-    ) AS a(skill_code, correct_count, independent_count, days_ago)
+      (v_tuan_id, 'NUM-02'::text, 8, 0, 24),
+      (v_tuan_id, 'NUM-04'::text, 4, 2, 17),
+      (v_tuan_id, 'NUM-05'::text, 3, 0, 11),
+      (v_tuan_id, 'OPS-01'::text, 2, 0, 5),
+      (v_demo_ids[1], 'NUM-04'::text, 4, 2, 12),
+      (v_demo_ids[2], 'NUM-05'::text, 3, 0, 10),
+      (v_demo_ids[3], 'OPS-01'::text, 2, 0, 8),
+      (v_demo_ids[14], 'NUM-04'::text, 4, 2, 9),
+      (v_demo_ids[15], 'NUM-05'::text, 3, 0, 7),
+      (v_demo_ids[16], 'OPS-01'::text, 2, 0, 6),
+      (v_demo_ids[17], 'NUM-04'::text, 4, 2, 4)
+    ) AS a(student_id, skill_code, correct_count, independent_count, days_ago)
   LOOP
     IF EXISTS (
       SELECT 1 FROM aitutor.assessment_sessions x
       JOIN aitutor.skills s ON s.id = x.skill_id
-      WHERE x.student_id = v_tuan_id
+      WHERE x.student_id = v_assessment.student_id
         AND x.question_set_version = 'demo-kha-tp26:' || lower(v_assessment.skill_code)
         AND s.code = v_assessment.skill_code
     ) THEN
@@ -533,7 +607,7 @@ BEGIN
     END IF;
 
     SELECT COALESCE(MAX(attempt_number), 0) + 1 INTO v_session_attempt_number
-    FROM aitutor.assessment_sessions WHERE assessment_id = v_set.assessment_id AND student_id = v_tuan_id;
+    FROM aitutor.assessment_sessions WHERE assessment_id = v_set.assessment_id AND student_id = v_assessment.student_id;
     v_completed_at := now() - make_interval(days => v_assessment.days_ago);
     v_total := v_set.question_count;
     v_representation_count := v_set.representation_count;
@@ -545,7 +619,7 @@ BEGIN
       attempt_number, status, started_at, completed_at, correct_count, total_count,
       question_set_id, policy_version, max_score, earned_score
     ) VALUES (
-      v_set.assessment_id, v_tuan_id, v_set.skill_id, v_set.lesson_id,
+      v_set.assessment_id, v_assessment.student_id, v_set.skill_id, v_set.lesson_id,
       'demo-kha-tp26:' || lower(v_assessment.skill_code), v_session_attempt_number,
       'COMPLETED', v_completed_at - interval '20 minutes', v_completed_at,
       v_assessment.correct_count, v_total, v_set.question_set_id,
@@ -563,7 +637,7 @@ BEGIN
       assessment_session_id, attempt_number, answer_data, is_correct, score,
       status, started_at, submitted_at, context, counted_evidence, interaction_evidence, representation_id
     )
-    SELECT v_tuan_id, q.exercise_id, q.exercise_version_id, v_set.lesson_id, v_set.assessment_id,
+    SELECT v_assessment.student_id, q.exercise_id, q.exercise_version_id, v_set.lesson_id, v_set.assessment_id,
       v_session_id, 1,
       CASE WHEN q.order_index <= v_assessment.correct_count THEN ev.answer_key
         ELSE CASE e.exercise_type
@@ -589,7 +663,7 @@ BEGIN
       question_count, valid_count, correct_count, independent_correct_count,
       representation_count, normalized_score, evidence_summary, completed_at
     ) VALUES (
-      v_session_id, v_tuan_id, v_set.skill_id, v_assessment.skill_code,
+      v_session_id, v_assessment.student_id, v_set.skill_id, v_assessment.skill_code,
       v_set.policy_version,
       CASE
         WHEN v_assessment.skill_code = 'NUM-04' AND v_assessment.correct_count >= 4 AND v_representation_count >= 2 THEN 'MASTERED'
@@ -612,7 +686,7 @@ BEGIN
       student_id, skill_id, mastery_level, mastery_score, attempt_count,
       independent_correct_count, last_assessed_at
     )
-    SELECT v_tuan_id, v_set.skill_id, r.mastery_level,
+    SELECT v_assessment.student_id, v_set.skill_id, r.mastery_level,
       v_assessment.correct_count::numeric / v_total, v_total,
       v_assessment.independent_count, v_completed_at
     FROM aitutor.assessment_result_snapshots r WHERE r.session_id = v_session_id
