@@ -63,13 +63,22 @@ export const skillTouched = (skill: ParentSkillProgress) =>
 
 export function skillSummary(skill: ParentSkillProgress) {
   const parts: string[] = [];
-  if (skill.practiceAttempts) parts.push(`${skill.practiceCorrect}/${skill.practiceAttempts} luyện tập`);
-  if (skill.latestAssessmentTotal !== null) parts.push(`${skill.latestAssessmentCorrect}/${skill.latestAssessmentTotal} đánh giá`);
+  if (skill.practiceAttempts) parts.push(`Đúng ${skill.practiceCorrect}/${skill.practiceAttempts} lượt luyện tập`);
+  if (skill.latestAssessmentTotal !== null) parts.push(`Bài kiểm tra gần nhất: đúng ${skill.latestAssessmentCorrect}/${skill.latestAssessmentTotal} câu`);
   return parts.join(" · ") || "Chưa có lượt làm trong khoảng này";
 }
 
+export function skillStatus(skill: ParentSkillProgress) {
+  if (skill.practiceAttempts > 0 && skill.completedAssessments === 0)
+    return `Đã luyện ${skill.practiceAttempts} lượt, chưa làm bài kiểm tra`;
+  if (skill.masteryLevel === "NOT_STARTED" && skill.completedAssessments > 0)
+    return "Đã làm bài kiểm tra, chưa xác định mức";
+  return ({ MASTERED: "Đã thành thạo", NEARLY_MASTERED: "Gần thành thạo", DEVELOPING: "Đang phát triển", NOT_STARTED: "Chưa bắt đầu" } as const)[skill.masteryLevel]
+    ?? "Chưa xác định mức";
+}
+
 export function dueInfo(item: Pick<ParentAssignment, "dueAt" | "status">) {
-  if (!item.dueAt) return { month: "", day: "–", text: "Không đặt hạn", late: false };
+  if (!item.dueAt) return { month: "", day: "–", text: "Không đặt hạn", late: false, soon: false };
   const due = new Date(item.dueAt);
   const start = new Date(); start.setHours(0, 0, 0, 0);
   const dueDay = new Date(due); dueDay.setHours(0, 0, 0, 0);
@@ -77,7 +86,7 @@ export function dueInfo(item: Pick<ParentAssignment, "dueAt" | "status">) {
   const done = item.status === "COMPLETED";
   const text = done ? `Hạn ${dayMonth(localDateInput(due))}`
     : days < 0 ? "Đã quá hạn" : days === 0 ? "Hạn hôm nay" : days === 1 ? "Hạn ngày mai" : `Còn ${days} ngày`;
-  return { month: `Th${due.getMonth() + 1}`, day: String(due.getDate()), text, late: !done && days <= 0 };
+  return { month: `Th${due.getMonth() + 1}`, day: String(due.getDate()), text, late: !done && days <= 0, soon: !done && days <= 2 };
 }
 
 export const upcoming = (items: ParentAssignment[]) => items

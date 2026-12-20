@@ -10,15 +10,14 @@ import { ParentSkillsPage } from "./ParentSkillsPage";
 import { ParentAssignmentsPage } from "./ParentAssignmentsPage";
 import { ParentActivityPage } from "./ParentActivityPage";
 import { ParentLinkPage } from "./ParentLinkPage";
-import { activityBars, practiceBreakdown } from "./insights";
+import { activityBars, dueInfo, practiceBreakdown, skillStatus, skillSummary } from "./insights";
 
 vi.mock("../api/parentApi", () => ({ parentApi: {
   children: vi.fn(), issueCode: vi.fn(), link: vi.fn(), unlink: vi.fn(),
   progress: vi.fn(), report: vi.fn(), assignments: vi.fn(), assignmentDetail: vi.fn(), skillHistory: vi.fn(),
 } }));
 
-const now = new Date();
-const at = (daysAgo: number, hour = 18) => { const d = new Date(now); d.setDate(d.getDate() - daysAgo); d.setHours(hour, 0, 0, 0); return d.toISOString(); };
+const at = (daysAgo: number, hour = 18) => { const d = new Date(); d.setDate(d.getDate() - daysAgo); d.setHours(hour, 0, 0, 0); return d.toISOString(); };
 const activity = (over: Partial<ParentActivity>): ParentActivity => ({
   kind: "PRACTICE", activityId: 1, title: "Cùng đếm quả táo", skillCodes: "NUM-01", correct: true, correctCount: null,
   totalCount: null, hintCount: 0, occurredAt: at(1), elapsedMs: 60000, aiSupportCount: 0, ...over,
@@ -61,6 +60,8 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2026-12-20T12:00:00.000Z"));
   window.localStorage.clear();
   vi.mocked(parentApi.children).mockResolvedValue([child]);
   vi.mocked(parentApi.progress).mockResolvedValue(progress());
@@ -83,7 +84,7 @@ describe("Parent home", () => {
   it("summarises the week from real report and activities", async () => {
     renderAt("/parent");
     expect(await screen.findByRole("heading", { name: "Tuần này An học 3/7 ngày" })).toBeInTheDocument();
-    expect(screen.getByText("2/3")).toBeInTheDocument();
+    expect(screen.getByText("1/2 đã nộp")).toBeInTheDocument();
     expect(screen.getByText("9 phút")).toBeInTheDocument();
     const donut = screen.getByRole("img", { name: /đúng\. Tự làm đúng: 1, Đúng nhờ gợi ý: 1, Chưa đúng: 1/ });
     expect(donut).toBeInTheDocument();
@@ -92,6 +93,13 @@ describe("Parent home", () => {
     expect(screen.getByText("Bài tập A")).toBeInTheDocument();
     expect(screen.queryByText("Kiểm tra B")).not.toBeInTheDocument();
     expect(parentApi.progress).toHaveBeenCalledWith(11, expect.any(String), expect.any(String));
+  });
+
+  it("lets a parent tap a banner cat for a data-based message", async () => {
+    renderAt("/parent");
+    await screen.findByRole("heading", { name: "Tuần này An học 3/7 ngày" });
+    fireEvent.click(screen.getByRole("button", { name: "Mèo 1, bấm để nghe lời nhắn" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Tuần này An học 3/7 ngày");
   });
 
   it("does not refetch while a custom range is invalid", async () => {
@@ -114,10 +122,10 @@ describe("Parent home", () => {
     renderAt("/parent/skills?skill=NUM-01");
     const detail = await screen.findByRole("region", { name: "Lịch sử Đếm đến 10" });
     expect(await within(detail).findByRole("img", { name: /60%, Đang phát triển/ })).toBeInTheDocument();
-    expect(within(detail).getByText("3/5 câu")).toBeInTheDocument();
+    expect(within(detail).getByText("Đúng 3/5 câu")).toBeInTheDocument();
     expect(parentApi.skillHistory).toHaveBeenCalledWith(11, "NUM-01", expect.any(String), expect.any(String));
-    fireEvent.click(within(detail).getByRole("button", { name: "Luyện tập" }));
-    expect(within(detail).queryByText("3/5 câu")).not.toBeInTheDocument();
+    fireEvent.click(within(detail).getByRole("button", { name: "Luyện tập · 1" }));
+    expect(within(detail).queryByText("Đúng 3/5 câu")).not.toBeInTheDocument();
   });
 
   it("groups assigned work by status and loads only the opened detail", async () => {
@@ -129,15 +137,21 @@ describe("Parent home", () => {
     expect(parentApi.assignmentDetail).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /Kiểm tra B/ }));
     await waitFor(() => expect(parentApi.assignmentDetail).toHaveBeenCalledWith(11, 10));
-    expect(await screen.findByText("4/5 câu")).toBeInTheDocument();
+    expect(await screen.findByText("Đúng 4/5 câu")).toBeInTheDocument();
     expect(screen.getByText(/Đếm số con mèo/)).toBeInTheDocument();
   });
 
   it("shows the learning log grouped by day with a kind filter", async () => {
     renderAt("/parent/activity");
     expect(await screen.findByText("Hôm nay")).toBeInTheDocument();
+    expect(screen.getByText(/9 phút học/)).toBeInTheDocument();
+    expect(screen.getByText(/3 lượt luyện, 2 đúng/)).toBeInTheDocument();
     expect(screen.getByText("Kiểm tra đếm")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Luyện tập" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "20/12: 1 lượt" }));
+    expect(screen.getByRole("button", { name: "Bỏ lọc ngày 20/12" })).toBeInTheDocument();
+    expect(screen.queryByText("Kiểm tra đếm")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lọc ngày 20/12" }));
+    fireEvent.click(screen.getByRole("button", { name: "Luyện tập · 3" }));
     expect(screen.queryByText("Kiểm tra đếm")).not.toBeInTheDocument();
   });
 
@@ -153,13 +167,20 @@ describe("Parent home", () => {
     expect(parentApi.unlink).not.toHaveBeenCalled();
   });
 
-  it("wakes the sidebar cat on the second tap with a line about the page", async () => {
+  it("shows a sidebar cat immediately and speaks a page-specific line when tapped", async () => {
     renderAt("/parent/assignments");
     await screen.findByRole("button", { name: /Bài tập A/ });
-    fireEvent.click(screen.getByRole("button", { name: "Mèo đang ngủ, bấm để gọi" }));
-    expect(screen.getByText(/Zzz/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Bấm để mèo nói tiếp" }));
+    expect(document.querySelector(".ph-cat-up img")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Bấm để mèo nhắn lời khuyên" }));
     expect(screen.getByText(/đã xong 1\/2 bài/)).toBeInTheDocument();
+  });
+
+  it("changes the sidebar cat every nine seconds", async () => {
+    renderAt("/parent");
+    await screen.findByRole("heading", { name: /Tuần này An/ });
+    const first = document.querySelector(".ph-cat-up img")?.getAttribute("src");
+    act(() => { vi.advanceTimersByTime(9000); });
+    expect(document.querySelector(".ph-cat-up img")?.getAttribute("src")).not.toBe(first);
   });
 
   it("puts on a cap and teaches after 40 seconds without input", async () => {
@@ -179,5 +200,17 @@ describe("Parent insights", () => {
   it("groups long ranges by week", () => {
     expect(activityBars([], "2026-01-01", "2026-01-07")).toHaveLength(7);
     expect(activityBars([], "2026-01-01", "2026-03-01")).toHaveLength(9);
+  });
+
+  it("marks assignments due within two days for a gentle reminder", () => {
+    const dueTomorrow = new Date();
+    dueTomorrow.setDate(dueTomorrow.getDate() + 1);
+    expect(dueInfo({ dueAt: dueTomorrow.toISOString(), status: "ASSIGNED" }).soon).toBe(true);
+  });
+
+  it("labels practice-only skills without calling them not started", () => {
+    const practiceOnly = { ...skill, masteryLevel: "NOT_STARTED", practiceAttempts: 3, completedAssessments: 0, latestAssessmentTotal: null };
+    expect(skillStatus(practiceOnly)).toBe("Đã luyện 3 lượt, chưa làm bài kiểm tra");
+    expect(skillSummary(practiceOnly)).toBe("Đúng 2/3 lượt luyện tập");
   });
 });

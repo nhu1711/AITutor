@@ -4,7 +4,7 @@ import { Link2, Unlink } from "lucide-react";
 import { Sticker } from "../../teacher/campus/Sticker";
 import { ConfirmDialog } from "../../teacher-parent/components";
 import { parentApi } from "../api/parentApi";
-import { dateLabel, errorMessage } from "../pages/parentFormat";
+import { dateLabel, errorMessage, parentGradeName } from "../pages/parentFormat";
 import type { ParentChild } from "../../../types/parent";
 import { useCatLine, useParentHome } from "./ParentHomeContext";
 import { initial } from "./dates";
@@ -65,7 +65,9 @@ export function ParentLinkPage() {
           : children.map((child) => (
             <div className="ph-row" key={child.studentId}>
               <span className="avatar gold" aria-hidden="true">{initial(child.fullName)}</span>
-              <div className="grow"><b>{child.fullName}</b><small>{child.gradeName} · Liên kết ngày {dateLabel(child.linkedAt)}</small></div>
+            <div className="grow"><b>{child.fullName}</b><small>{parentGradeName(child.gradeName)} · Liên kết ngày {dateLabel(child.linkedAt)}</small>
+              {child.gradeName === "Chưa gán khối" && <small className="ph-grade-note">Nếu con đã vào lớp, vui lòng nhờ giáo viên cập nhật khối lớp.</small>}
+            </div>
               <button type="button" className="btn end" onClick={() => setUnlinking(child)} disabled={unlink.isPending}>
                 <Unlink aria-hidden="true" size={16} />Hủy liên kết
               </button>

@@ -1,16 +1,16 @@
-import { useMemo, type MouseEvent } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Sticker } from "../../teacher/campus/Sticker";
 import cat3 from "../../teacher/campus/assets/03-meo-vang.svg";
-import { durationLabel, errorMessage } from "../pages/parentFormat";
+import { durationLabel, errorMessage, parentGradeName, parentTitle } from "../pages/parentFormat";
 import { useCatLine, useChildData } from "./ParentHomeContext";
 import { RangePicker } from "./RangePicker";
-import { DayBars, Donut, MasteryPill, Ring, masteryOf } from "./charts";
+import { DayBars, Donut, MasteryPill } from "./charts";
 import { firstName } from "./dates";
 import { homeScene } from "./homeScene.js";
 import {
-  activeDays, activityBars, bySkillPriority, dueInfo, needsAttention, practiceBreakdown, skillSummary, skillTouched, upcoming,
+  activeDays, activityBars, bySkillPriority, dueInfo, needsAttention, practiceBreakdown, skillStatus, skillSummary, skillTouched, upcoming,
 } from "./insights";
 import { ChildGate } from "./ChildGate";
 
@@ -42,6 +42,8 @@ function headline(name: string, preset: string, days: number, total: number) {
 }
 
 export function ParentOverviewPage() {
+  const [catMessage, setCatMessage] = useState("");
+  const [catMessageIndex, setCatMessageIndex] = useState(0);
   const data = useChildData();
   const { child, progress, report, assignments, preset, from, to } = data;
   const name = child ? firstName(child.fullName) : "";
@@ -54,17 +56,31 @@ export function ParentOverviewPage() {
   const due = upcoming(assignments.data ?? []).slice(0, 3);
   const totalDays = from && to ? Math.round((new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86_400_000) + 1 : 0;
   useCatLine(child && progress.data
-    ? (due[0] && dueInfo(due[0]).late ? `${due[0].title}: ${dueInfo(due[0]).text.toLowerCase()}. Nhắc ${name} giúp mình nhé!`
+    ? (due[0] && dueInfo(due[0]).late ? `${parentTitle(due[0].title)}: ${dueInfo(due[0]).text.toLowerCase()}. Nhắc ${name} giúp mình nhé!`
       : days ? `${headline(name, preset, days, totalDays)} đó!` : `Hôm nay rủ ${name} học một bài ngắn nha!`)
     : null);
   const r = report.data;
 
+  const catMessages = [
+    days ? headline(name, preset, days, totalDays) + " đó, cả nhà cùng vui nhé!" : `Hôm nay rủ ${name} học một bài ngắn nha!`,
+    due.length ? `Con còn ${due.length} bài đang chờ. Mình cùng xem hạn nhé!` : "Con không có bài nào đang chờ nộp.",
+    focus ? `${focus.skillName} là phần con đang luyện thêm. Mỗi ngày một chút nhé!` : "Mở mục Kỹ năng để xem con đang giỏi phần nào nhé!",
+  ];
+  const onHeroClick = (event: MouseEvent<HTMLElement>) => {
+    hopCat(event);
+    if ((event.target as HTMLElement).closest(".kit")) {
+      setCatMessage(catMessages[catMessageIndex % catMessages.length]);
+      setCatMessageIndex((index) => index + 1);
+    }
+  };
+
   return (
     <ChildGate>
-      <section className="hero" onClick={hopCat}>
+      <section className="hero" onClick={onHeroClick}>
         <div dangerouslySetInnerHTML={{ __html: SCENE }} style={{ display: "contents" }} />
+        {catMessage && <p className="ph-hero-bubble" role="status" aria-live="polite">{catMessage}</p>}
         <div className="lessonCopy">
-          <div className="meta flex"><span>{child?.gradeName} · {child?.fullName}</span></div>
+          <div className="meta flex"><span>{child ? `${parentGradeName(child.gradeName)} · ${child.fullName}` : ""}</span></div>
           <h2>{progress.data ? headline(name, preset, days, totalDays) : `Hành trình học của ${name}`}</h2>
           <div className="flex heroBtns"><RangePicker /></div>
         </div>
@@ -73,11 +89,11 @@ export function ParentOverviewPage() {
       {report.error ? <p role="alert">{errorMessage(report.error)}</p> : (
         <div className="ribbon">
           <Metric to="/parent/activity" tone="violet" sticker="plus" label="Luyện tập đúng"
-            value={r ? `${r.practiceCorrect}/${r.practiceAttempts}` : "…"} />
+            value={r ? `${r.practiceCorrect}/${r.practiceAttempts} lượt` : "…"} />
           <Metric to="/parent/skills" tone="gold" sticker="grade" label="Bài đánh giá"
-            value={r ? (r.assessmentAccuracyPercent === null ? String(r.completedAssessments) : `${r.completedAssessments} · ${r.assessmentAccuracyPercent}%`) : "…"} />
+            value={r ? (r.assessmentAccuracyPercent === null ? `${r.completedAssessments} bài` : `${r.completedAssessments} bài · đúng ${r.assessmentAccuracyPercent}%`) : "…"} />
           <Metric to="/parent/assignments" tone="blue" sticker="tasks" label="Bài được giao"
-            value={r ? `${r.completedWork}/${r.assignedWork}` : "…"} />
+            value={r ? `${r.completedWork}/${r.assignedWork} đã nộp` : "…"} />
           <Metric to="/parent/activity" tone="rose" sticker="clock" label="Thời gian học"
             value={r ? durationLabel(r.studyTimeMs).replace(/ \d+ giây$/, "") : "…"} />
         </div>
@@ -114,19 +130,22 @@ export function ParentOverviewPage() {
               <Link className="link" to="/parent/skills">Xem tất cả</Link>
             </div>
             {!skills.length ? <p className="ph-empty">Con chưa luyện kỹ năng nào trong khoảng này.</p>
-              : skills.slice(0, 4).map((skill) => (
-                <Link key={skill.skillCode} className="ph-skill" to={`/parent/skills?skill=${encodeURIComponent(skill.skillCode)}`}>
-                  <Ring value={skill.masteryScore} color={masteryOf(skill.masteryLevel).color} />
-                  <span><h4>{skill.skillName}</h4><small>{skillSummary(skill)}</small></span>
-                  <MasteryPill level={skill.masteryLevel} />
-                </Link>
-              ))}
+              : skills.slice(0, 4).map((skill) => {
+                const practiceOnly = skill.practiceAttempts > 0 && skill.completedAssessments === 0;
+                const hasUnratedAssessment = skill.masteryLevel === "NOT_STARTED" && skill.completedAssessments > 0;
+                return <Link key={skill.skillCode} className="ph-skill" to={`/parent/skills?skill=${encodeURIComponent(skill.skillCode)}`}>
+                  <span className={`ph-skill-dot ${skill.masteryLevel}`} aria-hidden="true" />
+                  <span><h4>{parentTitle(skill.skillName)}</h4><small>{skillSummary(skill)}</small></span>
+                  {practiceOnly || hasUnratedAssessment ? <span className={`ph-pill ${practiceOnly ? "practice-only" : "unrated"}`}>{skillStatus(skill)}</span>
+                    : <MasteryPill level={skill.masteryLevel} />}
+                </Link>;
+              })}
           </section>
           <div className="ph-col">
             <section className="panel ph-attn">
               <div className="panelTitle"><h2><span className="sectionName"><Sticker name="compare" />Cần chú ý</span></h2></div>
               {focus ? <>
-                <h3>{focus.skillName}</h3>
+                <h3>{parentTitle(focus.skillName)}</h3>
                 <div className="ph-meter" role="img" aria-label={`Mức thành thạo ${Math.round(focus.masteryScore * 100)}%`}>
                   <b style={{ width: `${Math.max(4, focus.masteryScore * 100)}%` }} />
                 </div>
@@ -145,8 +164,8 @@ export function ParentOverviewPage() {
                   const info = dueInfo(item);
                   return (
                     <div className="ph-row" key={item.assignmentId}>
-                      <div className={`ph-due${info.late ? " late" : ""}${item.dueAt ? "" : " none"}`}>{info.month}<b>{info.day}</b></div>
-                      <div className="grow"><b>{item.title}</b><small>{info.text}</small></div>
+                      <div className={`ph-due${info.late ? " late" : info.soon ? " soon" : ""}${item.dueAt ? "" : " none"}`}>{info.month}<b>{info.day}</b></div>
+                      <div className="grow"><b>{parentTitle(item.title)}</b><small>{info.text}</small></div>
                       <span className={`ph-pill end ${item.status}`}>{item.status === "IN_PROGRESS" ? "Đang làm" : "Chưa làm"}</span>
                     </div>
                   );

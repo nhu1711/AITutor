@@ -1,12 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Sticker } from "../../teacher/campus/Sticker";
 import { localDateInput } from "../../teacher-parent/components";
 import { parentApi } from "../api/parentApi";
-import { errorMessage } from "../pages/parentFormat";
+import { errorMessage, parentTitle } from "../pages/parentFormat";
 import type { ParentActivity } from "../../../types/parent";
-import { ActivityItem } from "./ActivityItem";
 import { ChildGate } from "./ChildGate";
 import { useCatLine, useChildData } from "./ParentHomeContext";
 import { RangePicker } from "./RangePicker";
@@ -16,16 +15,18 @@ const SCALE = ["#f1eef6", "#ffe0cc", "#ffb98f", "#ff8a4c", "#e2602c"];
 const level = (count: number) => (count === 0 ? 0 : count <= 1 ? 1 : count <= 3 ? 2 : count <= 5 ? 3 : 4);
 const PAGE = 20;
 
-function MonthCalendar({ studentId }: { studentId: number }) {
+function MonthCalendar({ studentId, selectedDay, from: rangeFrom, to: rangeTo, onSelectDay }: {
+  studentId: number; selectedDay: string | null; from: string; to: string; onSelectDay: (day: string) => void;
+}) {
   const [offset, setOffset] = useState(0);
   const today = new Date();
   const first = new Date(today.getFullYear(), today.getMonth() + offset, 1);
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
-  const from = localDateInput(first);
-  const to = localDateInput(last < today ? last : today);
+  const monthFrom = localDateInput(first);
+  const monthTo = localDateInput(last < today ? last : today);
   const month = useQuery({
-    queryKey: ["parent", "progress", studentId, from, to],
-    queryFn: () => parentApi.progress(studentId, from, to),
+    queryKey: ["parent", "progress", studentId, monthFrom, monthTo],
+    queryFn: () => parentApi.progress(studentId, monthFrom, monthTo),
   });
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -54,11 +55,12 @@ function MonthCalendar({ studentId }: { studentId: number }) {
             const count = counts.get(day) ?? 0;
             const future = day > todayKey;
             return (
-              <i key={day} role="gridcell" title={`${weekdayShort(day)} ${dayMonth(day)}: ${count} lượt`}
+              <button type="button" key={day} role="gridcell" aria-pressed={selectedDay === day} title={`${weekdayShort(day)} ${dayMonth(day)}: ${count} lượt`}
                 aria-label={`${dayMonth(day)}: ${count} lượt`}
-                className={`l${level(count)}${day === todayKey ? " today" : ""}${future ? " future" : ""}`}>
+                className={`l${level(count)}${day === todayKey ? " today" : ""}${future ? " future" : ""}`}
+                disabled={future || day < rangeFrom || day > rangeTo} onClick={() => onSelectDay(day)}>
                 {Number(day.slice(8))}
-              </i>
+              </button>
             );
           })}
         </div>
@@ -80,29 +82,37 @@ const dayHeading = (day: string) => {
 };
 
 export function ParentActivityPage() {
-  const { studentId, progress, report } = useChildData();
+  const { studentId, progress, report, from, to } = useChildData();
   const [kind, setKind] = useState<"ALL" | "PRACTICE" | "ASSESSMENT">("ALL");
   const [shown, setShown] = useState(PAGE);
-  const skillNames = useMemo(() => new Map((progress.data?.skills ?? []).map((s) => [s.skillCode, s.skillName])), [progress.data]);
-  const list = useMemo(() => (progress.data?.activities ?? []).filter((item) => kind === "ALL" || item.kind === kind), [progress.data, kind]);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  useEffect(() => { setSelectedDay(null); setShown(PAGE); }, [from, to]);
+  const allActivities = progress.data?.activities ?? [];
+  const list = useMemo(() => (progress.data?.activities ?? []).filter((item) => (kind === "ALL" || item.kind === kind)
+    && (!selectedDay || localDayOf(item.occurredAt) === selectedDay)), [progress.data, kind, selectedDay]);
   const groups = useMemo(() => {
-    const out: { day: string; items: ParentActivity[] }[] = [];
+    const days = new Map<string, Map<string, ParentActivity[]>>();
     for (const item of list.slice(0, shown)) {
       const day = localDayOf(item.occurredAt);
-      if (out[out.length - 1]?.day !== day) out.push({ day, items: [] });
-      out[out.length - 1].items.push(item);
+      const titled = days.get(day) ?? new Map<string, ParentActivity[]>();
+      titled.set(item.title, [...(titled.get(item.title) ?? []), item]);
+      days.set(day, titled);
     }
-    return out;
+    return [...days].map(([day, titles]) => ({ day, titles: [...titles] }));
   }, [list, shown]);
   const practice = (progress.data?.activities ?? []).filter((item) => item.kind === "PRACTICE");
   const hinted = practice.filter((item) => item.hintCount > 0).length;
+  const selectedPractice = list.filter((item) => item.kind === "PRACTICE");
+  const selectedAssessments = list.filter((item) => item.kind === "ASSESSMENT");
+  const selectedCorrect = selectedPractice.filter((item) => item.correct === true).length;
   useCatLine("Ô lịch càng cam đậm là hôm đó con học càng nhiều!");
 
   return (
     <ChildGate>
       <div className="ph-grid side">
         <div className="ph-col">
-          {studentId !== null && <MonthCalendar key={studentId} studentId={studentId} />}
+          {studentId !== null && <MonthCalendar key={studentId} studentId={studentId} selectedDay={selectedDay}
+            from={from} to={to} onSelectDay={(day) => { setSelectedDay((current) => current === day ? null : day); setShown(PAGE); }} />}
           <section className="panel">
             <div className="panelTitle"><h2><span className="sectionName"><Sticker name="support" />Gợi ý và trợ lý AI</span></h2></div>
             <div className="ph-stat"><span>Lượt luyện tập có dùng gợi ý</span><b>{progress.data ? `${hinted}/${practice.length}` : "…"}</b></div>
@@ -114,22 +124,36 @@ export function ParentActivityPage() {
           <div className="panelTitle spread">
             <h2><span className="sectionName"><Sticker name="school" />Nhật ký học</span></h2>
             <div className="ph-tabs" role="group" aria-label="Loại hoạt động">
-              {([["ALL", "Tất cả"], ["PRACTICE", "Luyện tập"], ["ASSESSMENT", "Đánh giá"]] as const).map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={kind === value} onClick={() => { setKind(value); setShown(PAGE); }}>{label}</button>
-              ))}
+              {([["ALL", "Tất cả"], ["PRACTICE", "Luyện tập"], ["ASSESSMENT", "Đánh giá"]] as const).map(([value, label]) => {
+                const count = value === "ALL" ? allActivities.length : allActivities.filter((item) => item.kind === value).length;
+                return <button key={value} type="button" aria-pressed={kind === value} disabled={!count}
+                  onClick={() => { setKind(value); setShown(PAGE); }}>{label} · {count}</button>;
+              })}
             </div>
           </div>
           <div style={{ marginBottom: 6 }}><RangePicker /></div>
+          {report.data && <p className="ph-activity-summary">
+            {selectedDay ? <>Ngày {dayMonth(selectedDay)}: <strong>{list.length} lượt học</strong> · <strong>{selectedCorrect}/{selectedPractice.length} lượt luyện đúng</strong> · <strong>{selectedAssessments.length} bài đánh giá</strong></>
+              : <>Trong khoảng này: <strong>{report.data.studyTimeMs ? `${Math.floor(report.data.studyTimeMs / 60000)} phút học` : "chưa ghi thời gian học"}</strong> · <strong>{report.data.practiceAttempts} lượt luyện, {report.data.practiceCorrect} đúng</strong> · <strong>{report.data.completedAssessments} bài đánh giá</strong></>}
+          </p>}
+          {selectedDay && <button type="button" className="link ph-clear-day" onClick={() => setSelectedDay(null)}>Bỏ lọc ngày {dayMonth(selectedDay)}</button>}
           {progress.isLoading ? <p className="muted">Đang tải…</p> : progress.error ? <p role="alert">{errorMessage(progress.error)}</p>
             : !list.length ? <p className="ph-empty">Chưa có hoạt động trong khoảng này.</p>
             : groups.map((group) => (
-              <div key={group.day}>
-                <h3 className="ph-dayhead">{dayHeading(group.day)}</h3>
-                {group.items.map((item) => (
-                  <ActivityItem key={`${item.kind}-${item.activityId}`} activity={item}
-                    skillName={skillNames.get(item.skillCodes.split(",")[0]?.trim())} />
-                ))}
-              </div>
+              <details className="ph-activity-day" key={group.day}>
+                <summary><strong>{dayHeading(group.day)}</strong><span>{[...new Set([...group.titles].flatMap(([, items]) => items.map((item) => item.activityId)))].length} lượt học</span></summary>
+                {[...group.titles].map(([title, items]) => {
+                  const practiceItems = items.filter((item) => item.kind === "PRACTICE");
+                  const correct = practiceItems.filter((item) => item.correct === true).length;
+                  const wrong = practiceItems.filter((item) => item.correct === false).length;
+                  const assessments = items.filter((item) => item.kind === "ASSESSMENT");
+                  const hints = practiceItems.reduce((sum, item) => sum + item.hintCount, 0);
+                  const result = assessments.length
+                    ? assessments.map((item) => item.totalCount === null ? "chưa có điểm" : `đúng ${item.correctCount}/${item.totalCount} câu`).join(" · ")
+                    : `${practiceItems.length} lượt (${correct} đúng, ${wrong} chưa đúng)`;
+                  return <div className="ph-activity-rollup" key={title}><strong>{parentTitle(title)}</strong><span>{result}{hints > 0 ? ` · ${hints} gợi ý dùng` : ""}</span></div>;
+                })}
+              </details>
             ))}
           {list.length > shown && (
             <div className="ph-more"><button type="button" className="link" onClick={() => setShown(shown + PAGE)}>Xem thêm</button></div>

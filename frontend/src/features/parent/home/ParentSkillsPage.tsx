@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Calculator, Hash, Scale, Sparkles, CircleHelp, BookOpenCheck, Star } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Sticker } from "../../teacher/campus/Sticker";
 import { parentApi } from "../api/parentApi";
-import { errorMessage } from "../pages/parentFormat";
+import { errorMessage, parentTitle } from "../pages/parentFormat";
 import type { ParentSkillProgress } from "../../../types/parent";
 import { ActivityItem } from "./ActivityItem";
 import { ChildGate } from "./ChildGate";
 import { useCatLine, useChildData } from "./ParentHomeContext";
 import { RangePicker } from "./RangePicker";
-import { MASTERY, MasteryLine, MasteryPill, Ring, masteryOf } from "./charts";
-import { bySkillPriority, needsAttention } from "./insights";
+import { MASTERY, MasteryLine, MasteryPill } from "./charts";
+import { bySkillPriority, needsAttention, skillStatus } from "./insights";
 import { dayMonth, localDayOf } from "./dates";
 
 type Filter = "ALL" | "ATTENTION" | keyof typeof MASTERY;
@@ -19,22 +20,63 @@ const FILTERS: [Filter, string][] = [
   ["MASTERED", "Đã thành thạo"], ["NOT_STARTED", "Chưa bắt đầu"],
 ];
 const matches = (skill: ParentSkillProgress, filter: Filter) =>
-  filter === "ALL" || (filter === "ATTENTION" ? needsAttention(skill) : skill.masteryLevel === filter);
+  filter === "ALL" || (filter === "ATTENTION" ? needsAttention(skill) : filter === "NOT_STARTED"
+    ? skill.masteryLevel === "NOT_STARTED" && skill.practiceAttempts === 0 && skill.completedAssessments === 0
+    : skill.masteryLevel === filter);
+
+function skillTopic(name: string) {
+  if (/cộng|trừ|phép tính/i.test(name)) return "Cộng và trừ";
+  if (/so sánh|lớn hơn|bé hơn|bằng nhau/i.test(name)) return "So sánh";
+  if (/đọc|viết/i.test(name)) return "Đọc và viết số";
+  if (/đếm|số|chục|đơn vị/i.test(name)) return "Đếm và làm quen với số";
+  return "Kỹ năng khác";
+}
+
+const TOPIC_ICONS = {
+  "Cộng và trừ": Calculator,
+  "So sánh": Scale,
+  "Đọc và viết số": BookOpenCheck,
+  "Đếm và làm quen với số": Hash,
+  "Kỹ năng khác": Sparkles,
+} as const;
+
+function SkillGroups({ title, skills, onSelect, selectedCode }: {
+  title: string; skills: ParentSkillProgress[]; onSelect: (skillCode: string) => void; selectedCode: string | null;
+}) {
+  const groups = new Map<string, ParentSkillProgress[]>();
+  for (const skill of skills) {
+    const topic = skillTopic(skill.skillName);
+    groups.set(topic, [...(groups.get(topic) ?? []), skill]);
+  }
+  if (!skills.length) return null;
+  return <section className="ph-skill-section" aria-label={title}>
+    <h2>{title}</h2>
+    {[...groups].map(([topic, items]) => {
+      const Icon = TOPIC_ICONS[topic as keyof typeof TOPIC_ICONS] ?? CircleHelp;
+      return <div className="ph-skill-topic" key={topic}>
+        <h3><span><Icon size={20} aria-hidden="true" /></span>{topic}</h3>
+        <div className="ph-skillgrid">{items.map((skill) => <SkillCard key={skill.skillCode} skill={skill} selected={skill.skillCode === selectedCode} onSelect={() => onSelect(skill.skillCode)} />)}</div>
+      </div>;
+    })}
+  </section>;
+}
 
 function SkillCard({ skill, selected, onSelect }: { skill: ParentSkillProgress; selected: boolean; onSelect: () => void }) {
-  const level = masteryOf(skill.masteryLevel);
+  const practiceOnly = skill.practiceAttempts > 0 && skill.completedAssessments === 0;
+  const hasUnratedAssessment = skill.masteryLevel === "NOT_STARTED" && skill.completedAssessments > 0;
+  const stars = skill.masteryLevel === "MASTERED" ? 3 : skill.masteryLevel === "NEARLY_MASTERED" ? 2 : skill.masteryLevel === "DEVELOPING" ? 1 : 0;
   return (
-    <button type="button" className="ph-scard" aria-pressed={selected} onClick={onSelect}>
-      <span className="top">
-        <Ring value={skill.masteryScore} color={level.color}
-          label={skill.masteryLevel === "NOT_STARTED" ? undefined : String(Math.round(skill.masteryScore * 100))} />
-        <h4>{skill.skillName}</h4>
-      </span>
-      <MasteryPill level={skill.masteryLevel} />
+    <button type="button" className="ph-scard" aria-label={`${parentTitle(skill.skillName)}. ${skillStatus(skill)}${stars ? `, ${stars} trên 3 sao` : ""}`} aria-pressed={selected} onClick={onSelect}>
+      <span className="top"><h4>{parentTitle(skill.skillName)}</h4></span>
+      {practiceOnly || hasUnratedAssessment ? <span className={`ph-pill ${practiceOnly ? "practice-only" : "unrated"}`}>{skillStatus(skill)}</span>
+        : <MasteryPill level={skill.masteryLevel} />}
+      {stars > 0 && <span className="ph-stars" role="img" aria-label={`${stars} trên 3 sao`}>
+        {[1, 2, 3].map((star) => <Star key={star} size={17} fill={star <= stars ? "currentColor" : "none"} aria-hidden="true" />)}
+      </span>}
       <span className="ph-nums">
-        <span><b>{skill.practiceCorrect}/{skill.practiceAttempts}</b>luyện tập</span>
-        <span><b>{skill.latestAssessmentTotal === null ? "–" : `${skill.latestAssessmentCorrect}/${skill.latestAssessmentTotal}`}</b>đánh giá</span>
-        <span><b>{skill.hintUses}</b>gợi ý</span>
+        {skill.practiceAttempts > 0 && <span>Đúng {skill.practiceCorrect}/{skill.practiceAttempts} lượt luyện tập</span>}
+        <span>{skill.latestAssessmentTotal === null ? "Chưa có bài kiểm tra" : `Bài kiểm tra gần nhất: đúng ${skill.latestAssessmentCorrect}/${skill.latestAssessmentTotal} câu`}</span>
+        {skill.hintUses > 0 && <span>{skill.hintUses} gợi ý đã dùng</span>}
       </span>
     </button>
   );
@@ -61,12 +103,14 @@ function SkillDetail({ studentId, skill, from, to }: { studentId: number; skill:
       label: dayMonth(localDayOf(point.completedAt)),
       title: `${new Date(point.completedAt).toLocaleDateString("vi-VN")}: ${point.correctCount}/${point.questionCount} câu`,
     }));
+  const practicedWithoutAssessment = skill.practiceAttempts > 0 && skill.completedAssessments === 0;
 
   return (
-    <section className="panel" style={{ marginTop: 20 }} aria-label={`Lịch sử ${skill.skillName}`}>
+    <section className="panel" style={{ marginTop: 20 }} aria-label={`Lịch sử ${parentTitle(skill.skillName)}`}>
       <div className="panelTitle spread">
-        <h2><span className="sectionName"><Sticker name="compare" />{skill.skillName}</span></h2>
-        <MasteryPill level={skill.masteryLevel} />
+        <h2><span className="sectionName"><Sticker name="compare" />{parentTitle(skill.skillName)}</span></h2>
+        {practicedWithoutAssessment ? <span className="ph-pill practice-only">Đã luyện {skill.practiceAttempts} lượt, chưa làm bài kiểm tra</span>
+          : <MasteryPill level={skill.masteryLevel} />}
       </div>
       {history.isLoading ? <p className="muted">Đang tải lịch sử…</p> : history.error ? <p role="alert">{errorMessage(history.error)}</p> : (
         <div className="ph-grid even" style={{ marginTop: 4 }}>
@@ -78,7 +122,11 @@ function SkillDetail({ studentId, skill, from, to }: { studentId: number; skill:
           <div>
             <div className="ph-tabs" role="group" aria-label="Loại lượt làm">
               {([["ALL", "Tất cả"], ["PRACTICE", "Luyện tập"], ["ASSESSMENT", "Đánh giá"]] as const).map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={kind === value} onClick={() => { setKind(value); setShown(8); }}>{label}</button>
+                <button key={value} type="button" aria-pressed={kind === value}
+                  disabled={(value === "ALL" ? (history.data?.practice.length ?? 0) + (history.data?.assessments.length ?? 0)
+                    : value === "PRACTICE" ? (history.data?.practice.length ?? 0) : (history.data?.assessments.length ?? 0)) === 0}
+                  onClick={() => { setKind(value); setShown(8); }}>{label} · {value === "ALL" ? (history.data?.practice.length ?? 0) + (history.data?.assessments.length ?? 0)
+                    : value === "PRACTICE" ? (history.data?.practice.length ?? 0) : (history.data?.assessments.length ?? 0)}</button>
               ))}
             </div>
             {!attempts.length ? <p className="ph-empty">Chưa có lượt làm trong khoảng này.</p>
@@ -99,9 +147,13 @@ export function ParentSkillsPage() {
   const [filter, setFilter] = useState<Filter>("ALL");
   const skills = useMemo(() => (progress.data?.skills ?? []).slice().sort(bySkillPriority), [progress.data]);
   const visible = skills.filter((skill) => matches(skill, filter));
+  const attention = visible.filter(needsAttention);
+  const mastered = visible.filter((skill) => skill.masteryLevel === "MASTERED");
+  const unstarted = visible.filter((skill) => skill.masteryLevel === "NOT_STARTED" && skill.practiceAttempts === 0 && skill.completedAssessments === 0);
+  const moving = visible.filter((skill) => !needsAttention(skill) && skill.masteryLevel !== "MASTERED" && !unstarted.includes(skill));
   const selectedCode = params.get("skill") ?? skills.find(needsAttention)?.skillCode ?? null;
   const selected = skills.find((skill) => skill.skillCode === selectedCode);
-  useCatLine(selected ? `Bấm "Đánh giá" để xem ${selected.skillName.toLowerCase()} tiến bộ ra sao nha!` : "Bấm vào một kỹ năng để xem con tiến bộ thế nào nha!");
+  useCatLine(selected ? `Bấm vào lịch sử để xem ${parentTitle(selected.skillName).toLowerCase()} tiến bộ ra sao nha!` : "Bấm vào một kỹ năng để xem con tiến bộ thế nào nha!");
 
   return (
     <ChildGate>
@@ -116,14 +168,19 @@ export function ParentSkillsPage() {
         <RangePicker />
       </div>
       {progress.isLoading ? <p className="muted">Đang tải kỹ năng…</p> : progress.error ? <p role="alert">{errorMessage(progress.error)}</p> : <>
-        {!visible.length ? <p className="ph-empty">Không có kỹ năng nào ở mức này.</p> : (
-          <div className="ph-skillgrid">
-            {visible.map((skill) => (
-              <SkillCard key={skill.skillCode} skill={skill} selected={skill.skillCode === selected?.skillCode}
-                onSelect={() => setParams({ skill: skill.skillCode }, { replace: true })} />
-            ))}
-          </div>
-        )}
+        {!visible.length ? <p className="ph-empty">Không có kỹ năng nào ở mức này.</p> : <>
+          <SkillGroups title="Cần luyện thêm" skills={attention} selectedCode={selected?.skillCode ?? null}
+            onSelect={(code) => setParams({ skill: code }, { replace: true })} />
+          <SkillGroups title="Đang tiến bộ" skills={moving} selectedCode={selected?.skillCode ?? null}
+            onSelect={(code) => setParams({ skill: code }, { replace: true })} />
+          <SkillGroups title="Con đã giỏi" skills={mastered} selectedCode={selected?.skillCode ?? null}
+            onSelect={(code) => setParams({ skill: code }, { replace: true })} />
+          {!!unstarted.length && <details className="ph-unstarted">
+            <summary>Còn {unstarted.length} kỹ năng con chưa học</summary>
+            <SkillGroups title="Kỹ năng con chưa bắt đầu" skills={unstarted} selectedCode={selected?.skillCode ?? null}
+              onSelect={(code) => setParams({ skill: code }, { replace: true })} />
+          </details>}
+        </>}
         {selected && studentId !== null && <SkillDetail key={selected.skillCode} studentId={studentId} skill={selected} from={from} to={to} />}
       </>}
     </ChildGate>

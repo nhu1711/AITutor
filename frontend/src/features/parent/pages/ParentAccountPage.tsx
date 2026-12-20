@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Sticker } from "../../teacher/campus/Sticker";
 import { authApi } from "../../auth/api/authApi";
 import { parentApi } from "../api/parentApi";
-import { dateLabel, errorMessage } from "./parentFormat";
+import { dateLabel, errorMessage, parentGradeName } from "./parentFormat";
 
 const STATUS: Record<string, string> = { ACTIVE: "Đang hoạt động", LOCKED: "Đã khóa", DISABLED: "Đã vô hiệu hóa" };
 
@@ -29,7 +29,7 @@ export function ParentAccountPage() {
                 <dd>{STATUS[profile.status] ?? profile.status}{profile.emailVerified ? " · Email đã xác minh" : " · Email chưa xác minh"}</dd></div>
             </dl>
           )}
-        <p className="ph-note" style={{ marginTop: 14 }}>Hiện chưa hỗ trợ đổi tên đăng nhập hoặc email trong ứng dụng.</p>
+        <p className="ph-note" style={{ marginTop: 14 }}>Nếu cần đổi email hoặc tên đăng nhập, phụ huynh vui lòng liên hệ nhà trường.</p>
       </section>
 
       <section className="panel" aria-labelledby="ph-account-children">
@@ -44,7 +44,9 @@ export function ParentAccountPage() {
           ) : children.data.map((child) => (
             <div className="ph-row" key={child.studentId}>
               <span className="avatar gold" aria-hidden="true">{child.fullName.trim().split(/\s+/).slice(-1)[0]?.charAt(0)}</span>
-              <div className="grow"><b>{child.fullName}</b><small>{child.gradeName} · Liên kết ngày {dateLabel(child.linkedAt)}</small></div>
+              <div className="grow"><b>{child.fullName}</b><small>{parentGradeName(child.gradeName)} · Liên kết ngày {dateLabel(child.linkedAt)}</small>
+                {child.gradeName === "Chưa gán khối" && <small className="ph-grade-note">Nếu con đã vào lớp, vui lòng nhờ giáo viên cập nhật khối lớp.</small>}
+              </div>
             </div>
           ))}
       </section>

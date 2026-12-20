@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  BookOpen, ChevronDown, History, KeyRound, LayoutDashboard, LogOut, Menu, Target, UserPlus, UserRound,
+  BookOpen, ChevronDown, History, LayoutDashboard, LogOut, Menu, Target, UserPlus, UserRound,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -82,7 +82,6 @@ function ProfileMenu({ name, logout }: { name: string; logout: () => void }) {
       {open && (
         <div className="tc-profile-menu" role="menu" aria-label="Tài khoản phụ huynh">
           <Link role="menuitem" to="/parent/account"><UserRound aria-hidden="true" size={18} />Tài khoản của tôi</Link>
-          <Link role="menuitem" to="/change-password"><KeyRound aria-hidden="true" size={18} />Đổi mật khẩu</Link>
           <button role="menuitem" type="button" className="tc-logout" onClick={logout}>
             <LogOut aria-hidden="true" size={18} />Đăng xuất
           </button>
@@ -154,11 +153,6 @@ function Shell() {
         </nav>
         <div className="spacer" />
         <CatBuddy />
-        <div className="settings">
-          <NavLink to="/parent/account" className={({ isActive }) => `nav${isActive ? " on" : ""}`}>
-            <UserRound aria-hidden="true" size={20} />Tài khoản của tôi
-          </NavLink>
-        </div>
       </aside>
       <main>
         <header id="bar">

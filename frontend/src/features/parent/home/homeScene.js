@@ -1,5 +1,5 @@
 // Parent hero scene: the Teacher V4 campus scene with the school swapped for a family house.
-// Decorative only (aria-hidden); the cats can be tapped to hop.
+// Decorative family scene; the cats are keyboard-accessible buttons.
 import cat1 from "../../teacher/campus/assets/01-meo-chuong.svg";
 import cat2 from "../../teacher/campus/assets/02-meo-tam-the.svg";
 import cat3 from "../../teacher/campus/assets/03-meo-vang.svg";
@@ -107,8 +107,8 @@ export function homeScene() {
       <path d="M23 61H42" stroke-linecap="round" stroke="#ea7151" stroke-width="5"/>
     </svg></div>
   <div class="sunbeam" aria-hidden="true"></div>
-  <span class="companions" aria-hidden="true">
-    ${["02-meo-tam-the", "03-meo-vang", "01-meo-chuong", "05-meo-no"].map((name, k) => `<span class="kit kit-${k}"><img src="${CATS[name]}" draggable="false" alt=""></span>`).join("")}
+  <span class="companions">
+    ${["02-meo-tam-the", "03-meo-vang", "01-meo-chuong", "05-meo-no"].map((name, k) => `<button type="button" class="kit kit-${k}" aria-label="Mèo ${k + 1}, bấm để nghe lời nhắn"><img src="${CATS[name]}" draggable="false" alt=""></button>`).join("")}
   </span>`;
 }
 

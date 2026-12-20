@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Sticker } from "../../teacher/campus/Sticker";
+import { BookOpen } from "lucide-react";
 import { parentApi } from "../api/parentApi";
-import { dateLabel, dateTimeLabel, errorMessage } from "../pages/parentFormat";
+import { dateLabel, dateTimeLabel, errorMessage, parentTitle } from "../pages/parentFormat";
 import type { ParentAssignment } from "../../../types/parent";
 import { ChildGate } from "./ChildGate";
 import { useCatLine, useChildData } from "./ParentHomeContext";
@@ -24,22 +25,25 @@ function Detail({ studentId, item }: { studentId: number; item: ParentAssignment
   });
   const d = detail.data;
   const result = !d ? "…" : d.kind === "ASSESSMENT"
-    ? (d.assessmentTotal === null ? "Chưa có kết quả" : `${d.assessmentCorrect}/${d.assessmentTotal} câu`)
-    : (d.practiceAttempts ? `${d.practiceCorrect}/${d.practiceAttempts} lượt đúng` : "Chưa nộp lượt nào");
+    ? (d.assessmentTotal === null ? "Chưa có kết quả" : `Đúng ${d.assessmentCorrect}/${d.assessmentTotal} câu`)
+    : (d.practiceAttempts ? `Đúng ${d.practiceCorrect}/${d.practiceAttempts} lượt luyện tập` : "Chưa nộp lượt nào");
   return (
-    <section className="panel" style={{ marginTop: 20 }} aria-label={`Chi tiết ${item.title}`}>
+    <section className="panel" style={{ marginTop: 20 }} aria-label={`Chi tiết ${parentTitle(item.title)}`}>
       <div className="panelTitle spread">
-        <h2><span className="sectionName"><Sticker name={item.kind === "ASSESSMENT" ? "grade" : "plus"} />{item.title}</span></h2>
+        <h2><span className="sectionName"><Sticker name={item.kind === "ASSESSMENT" ? "grade" : "plus"} />{parentTitle(item.title)}</span></h2>
         <span className={`ph-pill ${item.status}`}>{COLUMNS.find((c) => c.status === item.status)?.label ?? item.status}</span>
       </div>
       {detail.error ? <p role="alert">{errorMessage(detail.error)}</p> : (
         <>
           <dl className="ph-facts">
             <div><dt>Giao ngày</dt><dd>{dateLabel(item.assignedAt)}</dd></div>
-            <div><dt>Hạn nộp</dt><dd>{item.dueAt ? `${dateTimeLabel(item.dueAt)} · ${dueInfo(item).text.toLowerCase()}` : "Không đặt hạn"}</dd></div>
-            <div><dt>{d?.completedAt ? `Xong lúc ${dateTimeLabel(d.completedAt)}` : "Kết quả hiện tại"}</dt><dd>{result}</dd></div>
+            <div><dt>Hạn</dt><dd>{item.dueAt ? new Date(item.dueAt).toLocaleString("vi-VN", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "Không đặt hạn"}</dd></div>
+            <div><dt>{d?.completedAt ? `Nộp lúc ${dateTimeLabel(d.completedAt)}` : "Kết quả hiện tại"}</dt><dd>{result}</dd></div>
           </dl>
-          {!!d?.contentTitles.length && <p className="ph-note" style={{ marginTop: 14 }}>Nội dung: {d.contentTitles.join(" · ")}</p>}
+          {item.status === "COMPLETED" && <p className="ph-note">“Đã xong” nghĩa là con đã nộp bài, không đồng nghĩa con làm đúng hết.</p>}
+          {!!d?.contentTitles.length && <ul className="ph-content-list" aria-label="Nội dung trong bài">
+            {d.contentTitles.map((title) => <li key={title}><BookOpen size={18} aria-hidden="true" />{parentTitle(title)}</li>)}
+          </ul>}
         </>
       )}
     </section>
@@ -88,10 +92,10 @@ export function ParentAssignmentsPage() {
                       return (
                         <button type="button" key={item.assignmentId} className="ph-acard" aria-expanded={openId === item.assignmentId}
                           onClick={() => setOpenId(openId === item.assignmentId ? null : item.assignmentId)}>
-                          <h4>{item.title}</h4>
+                          <h4>{parentTitle(item.title)}</h4>
                           <span className="ph-pill kind">{KIND[item.kind] ?? item.kind}</span>
                           <span className="meta">
-                            <span className={info.late ? "is-late" : ""}>{info.text}</span>
+                            <span className={info.late ? "is-late" : info.soon ? "is-soon" : ""}>{info.text}</span>
                             <span>{item.contentCount} nội dung</span>
                           </span>
                         </button>

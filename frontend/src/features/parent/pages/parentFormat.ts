@@ -30,6 +30,17 @@ const STATUS: Record<string, string> = {
 export const kindLabel = (kind: string) => KIND[kind] ?? kind;
 export const statusLabel = (status: string) => STATUS[status] ?? status;
 
+/** Parent copy uses friendly titles; technical curriculum codes stay in the data only. */
+export const parentTitle = (title: string) => title
+  .replace(/\s*\((?:NUM|OPS)-?\d+\)/gi, "")
+  .replace(/\b(?:NUM|OPS)-?\d+\s*[:–—-]?\s*/gi, "")
+  .trim();
+
+/** Grade assignment may be empty even when a child is enrolled in a classroom. */
+export const parentGradeName = (gradeName: string) => gradeName === "Chưa gán khối"
+  ? "Chưa cập nhật khối lớp"
+  : gradeName;
+
 export const isOverdue = (dueAt: string | null, status: string) =>
   Boolean(dueAt) && status !== "COMPLETED" && new Date(dueAt as string).getTime() < Date.now();
 
