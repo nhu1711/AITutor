@@ -131,4 +131,39 @@ class GradingDispatcherTest {
     assertTrue(grade(remove,lineKey,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-5\",\"item-6\"],\"cells\":"+cells+",\"position\":6,\"jumps\":0,\"value\":4}").correct());
     invalid(remove,lineKey,"{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-7\"],\"cells\":"+cells+",\"position\":6,\"jumps\":0,\"value\":4}");
   }
+
+  @Test void reportsObservableErrorsForNewQuestionFormsWithoutChangingScores() throws Exception {
+    var fill=Map.<String,Object>of("type","FILL_BLANK");
+    assertEquals(List.of("OFF_BY_ONE"), grade(fill,Map.of("value",5),"{\"type\":\"FILL_BLANK\",\"value\":4}").errorCodes());
+    assertEquals(List.of("FILL_VALUE_MISMATCH"), grade(fill,Map.of("value",5),"{\"type\":\"FILL_BLANK\",\"value\":2}").errorCodes());
+    var order=Map.<String,Object>of("type","ORDERING","orderingNumbers",List.of(3,1,2));
+    assertEquals(List.of("ORDER_WRONG_POSITION"), grade(order,Map.of("numbers",List.of(1,2,3)),
+        "{\"type\":\"ORDERING\",\"numbers\":[2,1,3]}").errorCodes());
+    var place=Map.<String,Object>of("type","PLACE_VALUE");
+    assertEquals(List.of("PLACE_VALUE_SWAPPED"), grade(place,Map.of("tens",2,"units",5),
+        "{\"type\":\"PLACE_VALUE\",\"tens\":5,\"units\":2}").errorCodes());
+    assertEquals(List.of("PLACE_VALUE_MISMATCH"), grade(place,Map.of("tens",2,"units",5),
+        "{\"type\":\"PLACE_VALUE\",\"tens\":2,\"units\":4}").errorCodes());
+    var matching=Map.<String,Object>of("type","MATCHING","leftCards",List.of(Map.of("id","l1"),Map.of("id","l2")),
+        "rightCards",List.of(Map.of("id","r1"),Map.of("id","r2")));
+    var matchingKey=Map.<String,Object>of("pairs",List.of(Map.of("leftId","l1","rightId","r1"),Map.of("leftId","l2","rightId","r2")));
+    assertEquals(List.of("MATCHING_PAIR_MISMATCH"), grade(matching,matchingKey,
+        "{\"type\":\"MATCHING\",\"pairs\":[{\"leftId\":\"l1\",\"rightId\":\"r2\"},{\"leftId\":\"l2\",\"rightId\":\"r1\"}]}").errorCodes());
+    var sorting=Map.<String,Object>of("type","SORTING","objects",List.of(Map.of("id","a"),Map.of("id","b")),
+        "sortingCategories",List.of(Map.of("id","x"),Map.of("id","y")));
+    assertEquals(List.of("SORTING_CATEGORY_MISMATCH"), grade(sorting,Map.of("categoryByObjectId",Map.of("a","x","b","y")),
+        "{\"type\":\"SORTING\",\"categoryByObjectId\":{\"a\":\"y\",\"b\":\"y\"}}").errorCodes());
+
+    var cells="[null,null,null,null,null,null,null,null,null,null]";
+    var operations=Map.<String,Object>of("type","OPS_ACTIVITY","operations",Map.of("mode","ADD_OBJECTS","left",3,"right",2,"operator","+"));
+    var operationKey=Map.<String,Object>of("value",5);
+    assertEquals(List.of("OPERATION_RESULT_WRONG"), grade(operations,operationKey,
+        "{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-1\",\"item-2\"],\"cells\":"+cells+",\"position\":3,\"jumps\":0,\"value\":4}").errorCodes());
+    assertEquals(List.of("OPERATION_MODEL_MISMATCH"), grade(operations,operationKey,
+        "{\"type\":\"OPS_ACTIVITY\",\"selectedIds\":[\"item-1\"],\"cells\":"+cells+",\"position\":3,\"jumps\":0,\"value\":5}").errorCodes());
+    var correct=grade(fill,Map.of("value",5),"{\"type\":\"FILL_BLANK\",\"value\":5}");
+    assertTrue(correct.correct()); assertEquals(1,correct.score()); assertTrue(correct.errorCodes().isEmpty());
+    var wrong=grade(fill,Map.of("value",5),"{\"type\":\"FILL_BLANK\",\"value\":4}");
+    assertFalse(wrong.correct()); assertEquals(0,wrong.score());
+  }
 }

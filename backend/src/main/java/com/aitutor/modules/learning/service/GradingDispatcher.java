@@ -59,7 +59,28 @@ public class GradingDispatcher {
     var detail = new LinkedHashMap<String, Object>();
     detail.put("kind", type);
     if ("SPEAK_NUMBER".equals(type) || "WRITE_NUMBER".equals(type)) detail.put("recognition", "CLIENT_REPORTED_UNVERIFIED");
-    return new Result(correct, correct ? 1 : 0, false, Map.copyOf(detail), List.of());
+    return new Result(correct, correct ? 1 : 0, false, Map.copyOf(detail),
+        correct ? List.of() : observedErrors(type, q, k, answer));
+  }
+
+  private List<String> observedErrors(String type, JsonNode question, JsonNode key, JsonNode answer) {
+    return switch (type) {
+      case "FILL_BLANK" -> List.of(Math.abs(key.path("value").intValue() - answer.path("value").intValue()) == 1
+          ? "OFF_BY_ONE" : "FILL_VALUE_MISMATCH");
+      case "ORDERING" -> List.of("ORDER_WRONG_POSITION");
+      case "PLACE_VALUE" -> List.of(answer.path("tens").intValue() == key.path("units").intValue()
+          && answer.path("units").intValue() == key.path("tens").intValue()
+          ? "PLACE_VALUE_SWAPPED" : "PLACE_VALUE_MISMATCH");
+      case "OPS_ACTIVITY" -> {
+        boolean wrongResult = "CHOICE".equals(question.path("operations").path("mode").asText())
+            ? !key.path("optionId").asText().equals(question.path("options").get(answer.path("value").intValue()).path("id").asText())
+            : answer.path("value").intValue() != key.path("value").intValue();
+        yield List.of(wrongResult ? "OPERATION_RESULT_WRONG" : "OPERATION_MODEL_MISMATCH");
+      }
+      case "MATCHING" -> List.of("MATCHING_PAIR_MISMATCH");
+      case "SORTING" -> List.of("SORTING_CATEGORY_MISMATCH");
+      default -> List.of();
+    };
   }
 
   public void validateDraft(Map<String, Object> question, JsonNode answer) {
