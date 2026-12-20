@@ -134,16 +134,29 @@ public class TeacherInsightsService {
     long teacherId = authorizedTeacher(session, classroomId);
     var signals = new ArrayList<Map<String, Object>>(repo.recommendationSignals(classroomId));
     signals.addAll(repo.relatedSkillRecommendationSignals(classroomId));
+    var repeatedSkills = new java.util.HashSet<String>();
+    for (var signal : signals) {
+      if (number(signal.get("evidence_attempt_count")) >= 2)
+        repeatedSkills.add(signal.get("student_id") + ":" + signal.get("skill_id"));
+    }
     for (var signal : signals) {
       String mastery = text(signal.get("mastery_level"));
       int evidenceAttemptCount = number(signal.get("evidence_attempt_count"));
-      String type = policy.recommendationType(mastery, evidenceAttemptCount);
-      if (type == null || signal.get("exercise_id") == null || signal.get("last_observed_at") == null) continue;
-      String observedAt = instant(signal.get("last_observed_at"));
+      boolean fromMastery = evidenceAttemptCount < 2;
+      String type = policy.recommendationType(mastery, evidenceAttemptCount,
+          signal.get("latest_assessment_id") != null);
+      if (type == null || signal.get("exercise_id") == null
+          || (fromMastery && repeatedSkills.contains(signal.get("student_id") + ":" + signal.get("skill_id")))) continue;
+      Object observation = fromMastery ? signal.get("assessment_completed_at") : signal.get("last_observed_at");
+      if (observation == null) continue;
+      String observedAt = instant(observation);
       long studentId = longValue(signal.get("student_id"));
       long skillId = longValue(signal.get("skill_id"));
       long exerciseId = longValue(signal.get("exercise_id"));
-      String key = teacherId + ":" + classroomId + ":" + studentId + ":" + skillId + ":" + type + ":" + observedAt;
+      String key = fromMastery
+          ? teacherId + ":" + classroomId + ":" + studentId + ":" + skillId + ":" + type
+              + ":ASSESSMENT:" + signal.get("latest_assessment_id")
+          : teacherId + ":" + classroomId + ":" + studentId + ":" + skillId + ":" + type + ":" + observedAt;
       String errorLabel = text(signal.get("error_name")).isBlank()
           ? text(signal.get("error_codes"))
           : text(signal.get("error_name"));
@@ -154,7 +167,10 @@ public class TeacherInsightsService {
       String evidenceContext = relatedSkillCodes.isBlank()
           ? "ở kỹ năng " + skillLabel
           : "trong nhóm kỹ năng " + relatedSkillCodes + " (gợi ý bài thuộc kỹ năng " + skillLabel + ")";
-      String reason = "Ghi nhận cùng loại lỗi " + errorLabel + " ở " + evidenceAttemptCount
+      String reason = fromMastery
+          ? "Kết quả kiểm tra gần nhất " + number(signal.get("assessment_correct")) + "/"
+              + number(signal.get("assessment_total")) + ", mức Đang phát triển"
+          : "Ghi nhận cùng loại lỗi " + errorLabel + " ở " + evidenceAttemptCount
           + " lượt làm riêng biệt " + evidenceContext + "; mức hiện tại: " + masteryLabel(mastery)
           + ". Đây là gợi ý ôn tập từ các bản ghi, không kết luận nguyên nhân hoặc năng lực học sinh.";
       repo.insertRecommendation(key, teacherId, classroomId, studentId, skillId, exerciseId, reason,

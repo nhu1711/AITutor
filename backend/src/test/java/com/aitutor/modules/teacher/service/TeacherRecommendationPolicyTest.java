@@ -9,10 +9,13 @@ class TeacherRecommendationPolicyTest {
   private final TeacherRecommendationPolicy policy = new TeacherRecommendationPolicy();
 
   @Test
-  void doesNotTreatEvidenceFromOneAttemptAsARepeatedSignal() {
-    assertNull(policy.recommendationType("DEVELOPING", 1));
-    assertEquals("REVIEW", policy.recommendationType("DEVELOPING", 2));
-    assertNull(policy.recommendationType("MASTERED", 2));
-    assertNull(policy.recommendationType("DEVELOPING", 0));
+  void reviewsRepeatedErrorsOrCompletedDevelopingAssessment() {
+    assertNull(policy.recommendationType("DEVELOPING", 1, false));
+    assertEquals("REVIEW", policy.recommendationType("DEVELOPING", 2, false));
+    assertEquals("REVIEW", policy.recommendationType("DEVELOPING", 0, true));
+    assertEquals("REVIEW", policy.recommendationType("NEARLY_MASTERED", 2, true));
+    assertNull(policy.recommendationType("NEARLY_MASTERED", 0, true));
+    assertNull(policy.recommendationType("MASTERED", 2, true));
+    assertNull(policy.recommendationType("DEVELOPING", 0, false));
   }
 }
