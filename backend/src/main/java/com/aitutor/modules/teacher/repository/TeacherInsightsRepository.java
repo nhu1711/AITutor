@@ -194,9 +194,17 @@ public class TeacherInsightsRepository {
         + "or (a.context='ASSESSMENT' and x.skill_id=s.id and x.status='COMPLETED')) group by et.code,et.name) pattern "
         + "where pattern.attempt_count>=2 order by pattern.attempt_count desc,pattern.last_observed_at desc,pattern.error_code limit 1) ev on true "
         + "left join lateral (select e.id,e.title from aitutor.exercises e join aitutor.exercise_skills es on es.exercise_id=e.id "
+        + "left join lateral (select v.question_data->>'type' question_type from aitutor.exercise_versions v "
+        + "where v.exercise_id=e.id order by v.version_number desc limit 1) version on true "
+        + "left join lateral (select a.id,a.is_correct from aitutor.attempts a where a.student_id=cs.student_id "
+        + "and a.exercise_id=e.id and a.status='SUBMITTED' order by a.submitted_at desc nulls last,a.id desc limit 1) last_attempt on true "
         + "where es.skill_id=s.id and e.status='APPROVED' and exists(select 1 from aitutor.lesson_exercises le "
         + "join aitutor.lessons l on l.id=le.lesson_id where le.exercise_id=e.id and l.status='PUBLISHED') "
-        + "order by e.id limit 1) ex on true where cs.classroom_id=? "
+        + "order by case when version.question_type=case ev.error_codes "
+        + "when 'OBJECT_SELECTION_INCOMPLETE' then 'TAP_TO_COUNT' "
+        + "when 'QUANTITY_CHOICE_MISMATCH' then 'TAP_TO_COUNT' "
+        + "when 'TARGET_COUNT_MISMATCH' then 'DRAG_DROP' end "
+        + "and (last_attempt.id is null or last_attempt.is_correct=false) then 0 else 1 end,e.id limit 1) ex on true where cs.classroom_id=? "
         + "order by coalesce(nullif(btrim(u.full_name),''),u.username),s.code", classroomId);
   }
 
@@ -269,12 +277,26 @@ public class TeacherInsightsRepository {
         left join lateral (
           select e.id,e.title from aitutor.exercises e
           join aitutor.exercise_skills es on es.exercise_id=e.id and es.skill_id=target_skill.id
+          left join lateral (
+            select v.question_data->>'type' question_type from aitutor.exercise_versions v
+            where v.exercise_id=e.id order by v.version_number desc limit 1
+          ) version on true
+          left join lateral (
+            select a.id,a.is_correct from aitutor.attempts a
+            where a.student_id=q.student_id and a.exercise_id=e.id and a.status='SUBMITTED'
+            order by a.submitted_at desc nulls last,a.id desc limit 1
+          ) last_attempt on true
           where e.status='APPROVED' and exists (
             select 1 from aitutor.lesson_exercises le join aitutor.lessons published_lesson
               on published_lesson.id=le.lesson_id and published_lesson.status='PUBLISHED'
             where le.exercise_id=e.id
           )
-          order by e.id limit 1
+          order by case when version.question_type=case q.error_code
+              when 'OBJECT_SELECTION_INCOMPLETE' then 'TAP_TO_COUNT'
+              when 'QUANTITY_CHOICE_MISMATCH' then 'TAP_TO_COUNT'
+              when 'TARGET_COUNT_MISMATCH' then 'DRAG_DROP' end
+              and (last_attempt.id is null or last_attempt.is_correct=false) then 0 else 1 end,
+            e.id limit 1
         ) ex on true
         order by coalesce(nullif(btrim(u.full_name),''),u.username),target_skill.code,q.last_observed_at desc
         """, classroomId);
