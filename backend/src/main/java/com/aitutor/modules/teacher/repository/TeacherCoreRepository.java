@@ -69,14 +69,33 @@ public class TeacherCoreRepository {
         + "on conflict do nothing", classroomId, studentId);
   }
 
+  /**
+   * True when the student has started (an Attempt or AssessmentSession exists) but not completed
+   * an assignment of this class that is still open for work. Expired, closed and untouched
+   * assignments do not block removal.
+   */
   public boolean hasOpenAssignment(long classroomId, long studentId) {
     return !db.queryForList("select 1 from aitutor.assignments a "
         + "join aitutor.assignment_students s on s.assignment_id=a.id "
         + "where a.classroom_id=? and s.student_id=? and a.status='PUBLISHED' "
-        + "and s.status<>'COMPLETED' limit 1", classroomId, studentId).isEmpty();
+        + "and s.status<>'COMPLETED' and (a.due_at is null or a.due_at>now()) "
+        + "and (exists(select 1 from aitutor.attempts t where t.assignment_id=a.id and t.student_id=s.student_id) "
+        + "or exists(select 1 from aitutor.assessment_sessions x where x.assignment_id=a.id and x.student_id=s.student_id)) "
+        + "limit 1", classroomId, studentId).isEmpty();
   }
 
+  /**
+   * Removes the student from the roster and withdraws only the open assignments of this class the
+   * student never started, so they stop appearing for the student and parent. Started, completed,
+   * closed and expired assignments stay as learning history.
+   */
   public void removeStudent(long classroomId, long studentId) {
+    db.update("delete from aitutor.assignment_students s using aitutor.assignments a "
+        + "where a.id=s.assignment_id and a.classroom_id=? and s.student_id=? and a.status='PUBLISHED' "
+        + "and s.status='ASSIGNED' and (a.due_at is null or a.due_at>now()) "
+        + "and not exists(select 1 from aitutor.attempts t where t.assignment_id=a.id and t.student_id=s.student_id) "
+        + "and not exists(select 1 from aitutor.assessment_sessions x where x.assignment_id=a.id and x.student_id=s.student_id)",
+        classroomId, studentId);
     db.update("delete from aitutor.classroom_students where classroom_id=? and student_id=?",
         classroomId, studentId);
   }

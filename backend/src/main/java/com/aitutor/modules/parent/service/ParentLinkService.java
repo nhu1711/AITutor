@@ -154,7 +154,12 @@ public class ParentLinkService {
         assessmentTotal += activity.totalCount() == null ? 0 : activity.totalCount();
       }
     }
-    List<Map<String, Object>> assigned = repo.assignments(studentId, range.start(), range.end());
+    // Work scheduled to open later is not owed yet, so it is left out of assigned/completed work
+    // (it still shows in the assignment list).
+    Instant now = Instant.now();
+    List<Map<String, Object>> assigned = repo.assignments(studentId, range.start(), range.end()).stream()
+        .filter(row -> !(row.get("available_from") instanceof java.util.Date start) || !start.toInstant().isAfter(now))
+        .toList();
     int completed = (int) assigned.stream().filter(row -> "COMPLETED".equals(row.get("status"))).count();
     long studyTimeMs = activities.stream().map(Activity::elapsedMs).filter(java.util.Objects::nonNull)
         .mapToLong(value -> Math.max(0L, value)).sum();

@@ -40,6 +40,9 @@ public class TeacherInsightsRepository {
         + "work_by_student as (select ast.student_id,count(*) assigned,"
         + "count(*) filter(where ast.status='COMPLETED') completed from aitutor.assignment_students ast "
         + "join aitutor.assignments a on a.id=ast.assignment_id cross join filters f where a.classroom_id=? "
+        // Work that is still a draft or not open yet is not owed by the student, so it does not
+        // count towards assigned/completed work.
+        + "and a.status in ('PUBLISHED','CLOSED') and (a.available_from is null or a.available_from<=now()) "
         + "and (f.activity is null or (f.activity='ASSESSMENT' and a.assignment_type='ASSESSMENT') "
         + "or (f.activity='PRACTICE' and a.assignment_type in ('PRACTICE','REMEDIAL','ENRICHMENT'))) "
         + "and (f.from_at is null or a.assigned_at>=f.from_at) and (f.to_before is null or a.assigned_at<f.to_before) "
@@ -326,7 +329,12 @@ public class TeacherInsightsRepository {
         + "r.source_evidence_count,r.source_mastery_level,r.evidence_observed_at "
         + "from aitutor.recommendations r join aitutor.users u on u.id=r.student_id "
         + "left join aitutor.skills s on s.id=r.skill_id left join aitutor.exercises ex on ex.id=r.exercise_id "
-        + "where r.teacher_id=? and r.classroom_id=? order by case r.status when 'PENDING' then 0 else 1 end,r.created_at desc,r.id desc",
+        + "where r.teacher_id=? and r.classroom_id=? "
+        // A pending suggestion for a student who has left the class cannot be turned into work any
+        // more; reviewed ones stay as history.
+        + "and (r.status<>'PENDING' or exists(select 1 from aitutor.classroom_students cs "
+        + "where cs.classroom_id=r.classroom_id and cs.student_id=r.student_id)) "
+        + "order by case r.status when 'PENDING' then 0 else 1 end,r.created_at desc,r.id desc",
         teacherId, classroomId);
   }
 
