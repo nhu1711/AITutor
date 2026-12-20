@@ -52,3 +52,21 @@
 .tp-dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
 .tp-dialog-body { color: var(--tp-muted); }
 .tp-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+/* Account menu (Teacher and Parent headers) */
+.tp-account-menu { position: relative; display: inline-flex; }
+.tp-account-trigger { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; border-radius: 999px;
+  border: 1px solid var(--tp-line); background: #fff; color: var(--tp-ink); cursor: pointer; }
+.tp-account-trigger:focus-visible { outline: 3px solid color-mix(in srgb, var(--tp-brand) 45%, transparent); outline-offset: 2px; }
+.tp-account-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--tp-brand); color: #fff; font-weight: 800; text-transform: uppercase; }
+.tp-account-options { position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; z-index: 40;
+  display: grid; gap: 2px; padding: 8px; border-radius: 14px; background: #fff; border: 1px solid var(--tp-line);
+  box-shadow: 0 16px 40px rgba(15, 50, 60, 0.16); }
+.tp-account-options a, .tp-account-options button { display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 10px; border: 0; background: none; color: var(--tp-ink); font: inherit; font-weight: 600;
+  text-decoration: none; cursor: pointer; text-align: left; }
+.tp-account-options a:hover, .tp-account-options a:focus-visible,
+.tp-account-options button:hover, .tp-account-options button:focus-visible { background: color-mix(in srgb, var(--tp-brand) 10%, #fff); outline: none; }
+.tp-account-logout { border-top: 1px solid var(--tp-line) !important; border-radius: 0 0 10px 10px !important; color: var(--tp-danger) !important; }
+.tp-headbar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }

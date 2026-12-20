@@ -7,12 +7,14 @@ type DateRangeFilterProps = {
   onChange: (range: { from: string; to: string }) => void;
   maxDays?: number;
   legend?: string;
+  /** Overrides the built-in validation message (null hides it). */
+  error?: string | null;
 };
 
 /** Local calendar dates (YYYY-MM-DD). The caller converts them to API boundaries. */
-export function DateRangeFilter({ from, to, onChange, maxDays, legend = "Khoảng thời gian" }: DateRangeFilterProps) {
+export function DateRangeFilter({ from, to, onChange, maxDays, legend = "Khoảng thời gian", error: override }: DateRangeFilterProps) {
   const id = useId();
-  const error = validateDateRange(from, to, maxDays);
+  const error = override === undefined ? validateDateRange(from, to, maxDays) : override;
   return (
     <fieldset className="tp-date-range" aria-describedby={error ? `${id}-error` : undefined}>
       <legend>{legend}</legend>
