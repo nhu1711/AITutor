@@ -11,6 +11,7 @@ it("hides technical skill codes from parent titles without changing the source d
   expect(parentTitle("NUM05: Cùng đếm quả táo")).toBe("Cùng đếm quả táo");
   expect(parentTitle("OPS-05 — Cộng trừ trong phạm vi 10")).toBe("Cộng trừ trong phạm vi 10");
   expect(parentTitle("Cùng đếm quả táo")).toBe("Cùng đếm quả táo");
+  expect(parentTitle("[DEMO-KHA-TP26] Luyện đọc số sắp tới hạn")).toBe("Luyện đọc số");
 });
 
 it("describes a missing grade without claiming the child is outside every class", () => {

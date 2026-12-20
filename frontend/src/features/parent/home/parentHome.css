@@ -266,3 +266,25 @@
 @keyframes ph-cat-swap { from { opacity: .25; transform: translateX(-50%) scale(.96); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 .parent-home .ph-cat-up img { animation: ph-cat-swap .35s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .parent-home .ph-cat-up img { animation: none; } }
+
+/* Give every skill group the full page width and keep card facts to one glance. */
+.parent-home .ph-skill-section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;margin:26px 0}
+.parent-home .ph-skill-section>h2{grid-column:1/-1;margin:0}
+.parent-home .ph-skill-topic{min-width:0;max-width:none}
+.parent-home .ph-skillgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.parent-home .ph-scard{display:grid;align-content:start;justify-items:start;gap:10px;min-height:168px;padding:19px;text-align:left}
+.parent-home .ph-scard .top{width:100%}
+.parent-home .ph-scard h4{font-size:17px;line-height:1.35}
+.parent-home .ph-skill-summary{color:#625b78;font-size:13px;font-weight:800}
+.parent-home .ph-skill-meter{display:block;width:100%;height:9px;overflow:hidden;border-radius:99px;background:#eeeaf6}
+.parent-home .ph-skill-meter i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ffae54,#f3834d)}
+.parent-home .ph-cat-up{height:190px}
+.parent-home .ph-cat-up img{width:165px;height:185px;object-fit:contain}
+.parent-home .ph-cat-hit{min-height:195px;background:radial-gradient(ellipse at bottom,#fff0df 0%,transparent 68%)}
+.parent-home .ph-acard{display:grid;justify-items:start;gap:10px;min-height:130px}
+.parent-home .ph-acard h4{font-size:16px;line-height:1.35}
+.parent-home .ph-acard .meta{width:100%;align-items:center}
+.parent-home .ph-acard .meta .is-late,.parent-home .ph-acard .meta .is-soon{display:inline-flex;padding:5px 9px;border-radius:99px;font-weight:900}
+.parent-home .ph-acard .meta .is-late{background:#ffe3df;color:#a5372b}
+.parent-home .ph-acard .meta .is-soon{background:#fff1cf;color:#805000}
+@media(max-width:640px){.parent-home .ph-skill-section{grid-template-columns:1fr}.parent-home .ph-cat-hit{min-height:110px}.parent-home .ph-cat-up{height:105px}.parent-home .ph-cat-up img{width:105px;height:105px}}

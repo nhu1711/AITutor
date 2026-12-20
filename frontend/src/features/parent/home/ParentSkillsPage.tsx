@@ -74,12 +74,11 @@ function SkillCard({ skill, selected, onSelect }: { skill: ParentSkillProgress; 
       {stars > 0 && <span className="ph-stars" role="img" aria-label={`${stars} trên 3 sao`}>
         {[1, 2, 3].map((star) => <Star key={star} size={17} fill={star <= stars ? "currentColor" : "none"} aria-hidden="true" />)}
       </span>}
-      {masteryCapped && <small className="ph-skill-note">Bài kiểm tra hiện tại chỉ cho hệ thống xác nhận tối đa mức Gần thành thạo.</small>}
-      <span className="ph-nums">
-        {skill.practiceAttempts > 0 && <span>Đúng {skill.practiceCorrect}/{skill.practiceAttempts} lượt luyện tập</span>}
-        <span>{skill.latestAssessmentTotal === null ? "Chưa có bài kiểm tra" : `Bài kiểm tra gần nhất: đúng ${skill.latestAssessmentCorrect}/${skill.latestAssessmentTotal} câu`}</span>
-        {skill.hintUses > 0 && <span>{skill.hintUses} gợi ý đã dùng</span>}
-      </span>
+      {masteryCapped && <small className="ph-skill-note">Bài kiểm tra hiện tại xác nhận tối đa mức Gần thành thạo.</small>}
+      <span className="ph-skill-summary">{skill.latestAssessmentTotal !== null
+        ? `Bài kiểm tra: ${skill.latestAssessmentCorrect}/${skill.latestAssessmentTotal} câu đúng`
+        : skill.practiceAttempts > 0 ? `Đã luyện ${skill.practiceAttempts} lượt · chưa kiểm tra` : "Con chưa học kỹ năng này"}</span>
+      {skill.practiceAttempts > 0 && <span className="ph-skill-meter" role="img" aria-label={`Đúng ${skill.practiceCorrect} trên ${skill.practiceAttempts} lượt luyện tập`}><i style={{ width: `${Math.round(skill.practiceCorrect / skill.practiceAttempts * 100)}%` }} /></span>}
     </button>
   );
 }

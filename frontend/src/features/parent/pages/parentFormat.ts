@@ -32,6 +32,8 @@ export const statusLabel = (status: string) => STATUS[status] ?? status;
 
 /** Parent copy uses friendly titles; technical curriculum codes stay in the data only. */
 export const parentTitle = (title: string) => title
+  .replace(/^\s*\[DEMO-KHA-TP26\]\s*/i, "")
+  .replace(/\s+(sắp tới hạn|quá hạn)$/i, "")
   .replace(/\s*\((?:NUM|OPS)-?\d+\)/gi, "")
   .replace(/\b(?:NUM|OPS)-?\d+\s*[:–—-]?\s*/gi, "")
   .trim();

@@ -135,7 +135,7 @@ describe("Parent home", () => {
     }] }));
     renderAt("/parent/skills");
     expect(await screen.findByText("Luyện tập giúp con học thêm. Mức thành thạo được xác định từ bài kiểm tra.")).toBeInTheDocument();
-    expect(await screen.findByText("Bài kiểm tra hiện tại chỉ cho hệ thống xác nhận tối đa mức Gần thành thạo.")).toBeInTheDocument();
+    expect(await screen.findByText("Bài kiểm tra hiện tại xác nhận tối đa mức Gần thành thạo.")).toBeInTheDocument();
     expect(screen.queryByText("NUM-12")).not.toBeInTheDocument();
   });
 
