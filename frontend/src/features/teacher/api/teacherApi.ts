@@ -29,6 +29,7 @@ import {
   teacherCurriculumLessonSchema,
   teacherEvidenceGroupSchema,
   teacherEvidenceOccurrenceSchema,
+  teacherAttemptReviewSchema,
   teacherDifficultyGroupSchema,
   teacherGradeSchema,
   teacherLearningSnapshotSchema,
@@ -94,6 +95,9 @@ export const teacherApi = {
   evidenceOccurrences: (classroomId: number, skillCode: string, errorCode: string, studentId: number) =>
     parsed(`${root}/classes/${classroomId}/evidence-groups/${encodeURIComponent(skillCode)}/${encodeURIComponent(errorCode)}/students/${studentId}/occurrences`,
       z.array(teacherEvidenceOccurrenceSchema)),
+  attemptReview: (classroomId: number, studentId: number, attemptId: number) =>
+    parsed(`${root}/classes/${classroomId}/students/${studentId}/attempts/${attemptId}/review`,
+      teacherAttemptReviewSchema),
   recommendations: (id: number) => parsed(`${root}/classes/${id}/recommendations`, z.array(teacherRecommendationSchema)),
   refreshRecommendations: (id: number) => parsed(`${root}/classes/${id}/recommendations/refresh`, z.array(teacherRecommendationSchema), { method: "POST" }),
   reviewRecommendation: async (id: number, body: ReviewTeacherRecommendationRequest, confirmedSimilar = false) =>

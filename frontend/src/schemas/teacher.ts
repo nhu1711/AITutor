@@ -128,6 +128,19 @@ export const teacherEvidenceOccurrenceSchema = z.object({
   startedAt: nullableText,
   submittedAt: nullableText,
 });
+export const teacherAttemptReviewSchema = z.object({
+  attemptId: positiveId,
+  studentId: positiveId,
+  exerciseTitle: z.string(),
+  context: z.enum(["PRACTICE", "ASSESSMENT"]),
+  attemptNumber: positiveId,
+  correct: z.boolean(),
+  submittedAt: nullableText,
+  question: z.unknown(),
+  answer: z.unknown(),
+  correctAnswer: z.unknown(),
+  hints: z.array(z.object({ source: z.string(), content: z.unknown(), requestedAt: z.string() })),
+});
 export const teacherDifficultyGroupSchema = z.object({
   lessonId: positiveId,
   lessonCode: z.string(),

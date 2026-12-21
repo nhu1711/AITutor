@@ -1,11 +1,17 @@
 package com.aitutor.modules.teacher.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.aitutor.modules.auth.exception.AccountAccessDeniedException;
 import com.aitutor.modules.auth.exception.AuthenticationRequiredException;
 import com.aitutor.modules.learning.repository.TeacherLearningRepository;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationReview;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationReviewResult;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.AttemptReview;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ShownHint;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceStudent;
@@ -34,6 +40,7 @@ public class TeacherInsightsService {
   private final TeacherLearningRepository access;
   private final TeacherCoreService assignments;
   private final TeacherRecommendationPolicy policy = new TeacherRecommendationPolicy();
+  private final ObjectMapper json = new ObjectMapper();
 
   public TeacherInsightsService(TeacherInsightsRepository repo, TeacherLearningRepository access,
       TeacherCoreService assignments) {
@@ -49,6 +56,31 @@ public class TeacherInsightsService {
     if (!access.activeTeacher(teacherId) || !repo.ownsClass(teacherId, classroomId))
       throw new AccountAccessDeniedException("Classroom data is unavailable");
     return teacherId;
+  }
+
+  @Transactional(readOnly = true)
+  public AttemptReview attemptReview(HttpSession session, long classroomId, long studentId,
+      long attemptId) {
+    authorizedTeacher(session, classroomId);
+    if (!repo.studentInClass(classroomId, studentId))
+      throw new AccountAccessDeniedException("Student data is unavailable");
+    var rows = repo.attemptReview(studentId, attemptId);
+    if (rows.isEmpty()) throw new AccountAccessDeniedException("Attempt is unavailable");
+    var row = rows.get(0);
+    var hints = repo.attemptHints(attemptId).stream().map(hint ->
+        new ShownHint(text(hint.get("source")), parseJson(hint.get("content_json")),
+            instant(hint.get("requested_at")))).toList();
+    return new AttemptReview(attemptId, studentId, text(row.get("exercise_title")),
+        text(row.get("context")), number(row.get("attempt_number")),
+        Boolean.TRUE.equals(row.get("is_correct")), instant(row.get("submitted_at")),
+        parseJson(row.get("question_json")), parseJson(row.get("answer_json")),
+        parseJson(row.get("correct_answer_json")), hints);
+  }
+
+  private JsonNode parseJson(Object value) {
+    if (value == null) return json.nullNode();
+    try { return json.readTree(String.valueOf(value)); }
+    catch (JsonProcessingException e) { throw new IllegalStateException("Stored question data is invalid", e); }
   }
 
   @Transactional(readOnly = true)

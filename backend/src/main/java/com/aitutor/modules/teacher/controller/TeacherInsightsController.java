@@ -3,6 +3,7 @@ package com.aitutor.modules.teacher.controller;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationReview;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationReviewResult;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.AttemptReview;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyGroup;
@@ -41,6 +42,12 @@ public class TeacherInsightsController {
       @RequestParam(required = false) Instant to,
       HttpSession session) {
     return service.classProgress(session, classroomId, skillCode, activity, from, to);
+  }
+
+  @GetMapping("/classes/{classroomId}/students/{studentId}/attempts/{attemptId}/review")
+  public AttemptReview attemptReview(@PathVariable long classroomId, @PathVariable long studentId,
+      @PathVariable long attemptId, HttpSession session) {
+    return service.attemptReview(session, classroomId, studentId, attemptId);
   }
 
   @GetMapping("/classes/{classroomId}/evidence-groups")

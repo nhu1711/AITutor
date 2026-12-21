@@ -19,6 +19,23 @@ public class TeacherInsightsRepository {
         classroomId, teacherId).isEmpty();
   }
 
+  public List<Map<String, Object>> attemptReview(long studentId, long attemptId) {
+    return db.queryForList("select a.id,a.student_id,e.title exercise_title,a.context,"
+        + "a.attempt_number,a.is_correct,a.submitted_at,"
+        + "v.question_data::text question_json,a.answer_data::text answer_json,"
+        + "v.answer_key::text correct_answer_json "
+        + "from aitutor.attempts a join aitutor.exercises e on e.id=a.exercise_id "
+        + "join aitutor.exercise_versions v on v.id=a.exercise_version_id "
+        + "left join aitutor.assessment_sessions x on x.id=a.assessment_session_id "
+        + "where a.id=? and a.student_id=? and a.status='SUBMITTED' "
+        + "and (a.context='PRACTICE' or x.status='COMPLETED')", attemptId, studentId);
+  }
+
+  public List<Map<String, Object>> attemptHints(long attemptId) {
+    return db.queryForList("select source,displayed_content::text content_json,requested_at "
+        + "from aitutor.hint_usages where attempt_id=? order by level,id", attemptId);
+  }
+
   public boolean hasApprovedSkillInClass(long classroomId, String skillCode) {
     return !db.queryForList("select 1 from aitutor.classrooms c join aitutor.skills s "
         + "on s.grade_id=c.grade_id where c.id=? and s.code=? and s.review_status='APPROVED'",

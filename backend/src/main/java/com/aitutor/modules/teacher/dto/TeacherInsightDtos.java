@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import com.fasterxml.jackson.databind.JsonNode;
 
 public final class TeacherInsightDtos {
   private TeacherInsightDtos() {}
@@ -29,6 +30,13 @@ public final class TeacherInsightDtos {
       String description, java.math.BigDecimal confidence, String observedAt,
       String exerciseCode, String exerciseTitle, int exerciseVersion, String context,
       int attemptNumber, String startedAt, String submittedAt) {}
+
+  /** A submitted question, preserved at the version the child actually saw. */
+  public record AttemptReview(long attemptId, long studentId, String exerciseTitle,
+      String context, int attemptNumber, boolean correct, String submittedAt,
+      JsonNode question, JsonNode answer, JsonNode correctAnswer, List<ShownHint> hints) {}
+
+  public record ShownHint(String source, JsonNode content, String requestedAt) {}
 
   public record DifficultyGroup(
       long lessonId, String lessonCode, String lessonTitle, String errorCode, String errorName,
