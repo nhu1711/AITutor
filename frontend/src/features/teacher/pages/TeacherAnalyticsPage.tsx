@@ -318,7 +318,7 @@ function RecommendationCard({
   const summary = recommendationSummary(item);
 
   return (
-    <article className="teacher-recommendation">
+    <article id={`recommendation-${item.id}`} className="teacher-recommendation" ref={(node) => { if (node && new URLSearchParams(window.location.search).get("recommendation") === String(item.id)) node.scrollIntoView({ block: "center" }); }}>
       <div className="tc-recommendation-row">
         {item.status === "PENDING" && <input type="checkbox" aria-label={`Chọn đề xuất của ${item.studentName}`} checked={selected} onChange={(event) => onSelect(item.id, event.target.checked)} />}
         <span className="tc-recommendation-avatar" aria-hidden="true">{studentInitials(item.studentName)}</span>
@@ -902,7 +902,9 @@ export function TeacherAnalyticsPage({ section }: { section?: AnalyticsSection }
                           {visibleRecommendationGroups.map((group) => {
                             const pendingIds = group.items.filter((item) => item.status === "PENDING").map((item) => item.id);
                             const visibleCount = recommendationVisibleCounts[group.skillCode] ?? 8;
-                            const visibleItems = group.items.slice(0, visibleCount);
+                            const targetId = Number(new URLSearchParams(window.location.search).get("recommendation"));
+                            const targetIndex = group.items.findIndex((item) => item.id === targetId);
+                            const visibleItems = group.items.slice(0, Math.max(visibleCount, targetIndex + 1));
 
                             return (
                               <section className="tc-recommendation-skill-group" key={group.skillCode}>

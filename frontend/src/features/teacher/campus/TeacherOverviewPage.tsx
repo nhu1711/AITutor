@@ -61,7 +61,7 @@ function AssignmentRows({ items }: { items: TeacherAssignment[] }) {
         const percent = done !== undefined && total ? (done / total) * 100 : 0;
         return (
           <div className="workline entry" key={item.id}>
-            <Link className="workname" to="/teacher/assignments">
+            <Link className="workname" to={`/teacher/assignments?assignment=${item.id}`}>
               <span className={`pict ${item.kind === "ASSESSMENT" ? "gold" : "violet"}`}>
                 <Sticker name={item.kind === "ASSESSMENT" ? "grade" : "plus"} />
               </span>
@@ -190,11 +190,11 @@ export function TeacherOverviewPage() {
                 : !difficulty.data ? <p className="muted">Đang tải…</p>
                 : support.length === 0 ? <p className="muted tc-pad">Chưa có đủ bằng chứng lỗi lặp lại để xếp nhóm.</p>
                 : support.slice(0, 5).map((student, index) => (
-                  <div className="row" key={student.id}>
+                  <Link className="row" key={student.id} to={`/teacher/students?student=${student.id}`}>
                     <span className={`avatar ${TONES[index % TONES.length]}`}>{initials(student.name)}</span>
                     <div className="grow"><b>{student.name}</b><small className="block">{student.lesson} · {student.error}</small></div>
-                    <span className="tag late">{student.occurrences} lần</span>
-                  </div>
+                    <span className="tag late">{student.occurrences} lần ghi nhận</span>
+                  </Link>
                 ))}
             </section>
           </div>
@@ -208,7 +208,7 @@ export function TeacherOverviewPage() {
                 : !recommendations.data ? <p className="muted">Đang tải…</p>
                 : pending.length === 0 ? <p className="muted tc-pad">Không có đề xuất nào đang chờ duyệt.</p>
                 : <div className="agenda">{pending.slice(0, 4).map((item) => (
-                  <Link className="slot" key={item.id} to="/teacher/recommendations">
+                  <Link className="slot" key={item.id} to={`/teacher/recommendations?recommendation=${item.id}`}>
                     <span className="grow"><b>{item.studentName}</b><small className="block">{item.skillName} · {item.suggestedExerciseTitle}</small></span>
                     <ChevronRight aria-hidden="true" size={18} />
                   </Link>

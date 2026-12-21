@@ -396,6 +396,25 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   });
 
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const assignmentId = Number(params.get("assignment"));
+    const studentId = Number(params.get("student"));
+    if (section === "students" && studentId && allStudents.length) {
+      const student = allStudents.find((item) => item.id === studentId);
+      if (student) setProfileStudent({ id: student.id, name: student.fullName });
+    }
+    if (section === "assignments" && assignmentId && allAssignments.length) {
+      const item = allAssignments.find((entry) => entry.id === assignmentId);
+      if (!item) return;
+      setAssignedKindFilter("ALL");
+      setAssignedShown(allAssignments.length);
+      if (item.status === "CLOSED") setEndedOpen(true);
+      const timer = window.setTimeout(() => document.getElementById(`assignment-${assignmentId}`)?.scrollIntoView({ block: "center" }), 150);
+      return () => window.clearTimeout(timer);
+    }
+  }, [location.search, section, allStudents, allAssignments]);
+
+  useEffect(() => {
     if (classId === null && data.classes.data?.length) {
       setClassId(data.classes.data[0].id);
     }
@@ -745,7 +764,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     const pastDue = due && due.getTime() < Date.now();
     const dueText = due ? `Hạn ${due.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}` : "Không đặt hạn";
     const actions = item.kind === "PRACTICE" && item.status === "PUBLISHED";
-    return <article key={item.id} className="teacher-assigned-card">
+    return <article id={`assignment-${item.id}`} key={item.id} className="teacher-assigned-card">
       <div className="teacher-assigned-head"><div><span className={`teacher-kind-badge teacher-kind-badge--${item.kind === "PRACTICE" ? "exercise" : "assessment"}`}>{item.kind === "PRACTICE" ? "Luyện tập" : "Đánh giá"}</span><strong>{stripSkillCode(item.title)}</strong>{skillName && <span className="tc-assignment-skill">{stripSkillCode(skillName)}</span>}</div>
         <small className="teacher-muted" title={item.dueAt ?? undefined}>👥 {item.studentIds.length} · {dueText} {pastDue && <span className="tc-assignment-overdue">Quá hạn</span>}</small>
       </div>
