@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { CatemyAvatarSvg } from "../../../components/ui/CatemyMascot";
 
 export type AccountMenuItem = { to: string; label: string; icon: ReactNode };
 
-/** Account dropdown for the Teacher and Parent headers, modelled on the Student avatar menu. */
-export function AccountMenu({ label, initial, items, logout, onOpen }: {
+/** Cat-avatar dropdown for the Teacher and Parent headers; reuses the Student avatar menu styles from studentHeaderV4.css. */
+export function AccountMenu({ label, items, logout, onOpen }: {
   label: string;
-  initial: string;
   items: AccountMenuItem[];
   logout: () => Promise<void> | void;
   onOpen?: () => void;
@@ -61,22 +61,21 @@ export function AccountMenu({ label, initial, items, logout, onOpen }: {
   }
 
   return (
-    <div className="tp-account-menu" ref={root}
+    <div className="student-avatar-menu" ref={root}
       onBlur={(event) => { if (open && !root.current?.contains(event.relatedTarget as Node)) setOpen(false); }}>
-      <button ref={trigger} type="button" className="tp-account-trigger" aria-label={label}
-        aria-haspopup="menu" aria-expanded={open} aria-controls="tp-account-options"
+      <button ref={trigger} type="button" className="student-avatar-trigger" aria-label={label}
+        aria-haspopup="menu" aria-expanded={open} aria-controls="account-options"
         onKeyDown={onTriggerKey} onClick={() => toggle(!open)}>
-        <span className="tp-account-avatar" aria-hidden="true">{initial}</span>
-        <ChevronDown aria-hidden="true" size={16} />
+        <CatemyAvatarSvg className="student-avatar-cat-svg" />
       </button>
       {open && (
-        <div ref={panel} id="tp-account-options" className="tp-account-options" aria-label={label} onKeyDown={onMenuKey}>
+        <div ref={panel} id="account-options" className="student-avatar-options" aria-label={label} onKeyDown={onMenuKey}>
           {items.map((item) => (
             <Link key={item.to} to={item.to} onClick={() => setOpen(false)}>
               {item.icon}<span>{item.label}</span>
             </Link>
           ))}
-          <button type="button" className="tp-account-logout" onClick={() => { setOpen(false); void logout(); }}>
+          <button type="button" className="student-avatar-logout" onClick={() => { setOpen(false); void logout(); }}>
             <LogOut aria-hidden="true" size={18} /><span>Đăng xuất</span>
           </button>
         </div>
