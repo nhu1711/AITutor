@@ -2,8 +2,10 @@ package com.aitutor.modules.teacher.dto;
 
 import java.time.Instant;
 import java.util.List;
+import com.fasterxml.jackson.databind.JsonNode;
 
 public final class TeacherResponses {
+  public record TeacherAccount(String fullName) {}
   private TeacherResponses() {}
 
   public record Grade(long id, String name) {}
@@ -34,6 +36,12 @@ public final class TeacherResponses {
       String storageUrl, String altText, String transcript) {}
   public record MaterialPreview(long id, String code, String title, String materialType,
       String description, List<MaterialComponent> components) {}
+
+  /** Published, read-only question content for the teacher library. Answer keys are never returned. */
+  public record ContentPreview(long id, String kind, String title,
+      List<ExerciseQuestionPreview> questions) {}
+  public record ExerciseQuestionPreview(long id, String code, String title,
+      int versionNumber, JsonNode question) {}
 
   public record Assignment(long id, long classroomId, String title, String description,
       String kind, String status, Instant assignedAt, Instant availableFrom, Instant dueAt,

@@ -8,6 +8,7 @@ import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyGroup;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.SkillMastery;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReview;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReviewResult;
 import com.aitutor.modules.teacher.service.TeacherInsightsService;
@@ -42,6 +43,11 @@ public class TeacherInsightsController {
       @RequestParam(required = false) Instant to,
       HttpSession session) {
     return service.classProgress(session, classroomId, skillCode, activity, from, to);
+  }
+
+  @GetMapping("/classes/{classroomId}/skill-mastery")
+  public List<SkillMastery> skillMastery(@PathVariable long classroomId, HttpSession session) {
+    return service.skillMastery(session, classroomId);
   }
 
   @GetMapping("/classes/{classroomId}/students/{studentId}/attempts/{attemptId}/review")

@@ -19,6 +19,7 @@ import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyGroup;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyStudent;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ExerciseChoice;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.SkillMastery;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReview;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReviewResult;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.StudentProgress;
@@ -104,6 +105,19 @@ public class TeacherInsightsService {
         number(row.get("hint_uses")), number(row.get("ai_support_uses"))))
         .toList();
     return new ClassProgress(classroomId, students);
+  }
+
+  @Transactional(readOnly = true)
+  public List<SkillMastery> skillMastery(HttpSession session, long classroomId) {
+    authorizedTeacher(session, classroomId);
+    return repo.skillMastery(classroomId).stream().map(row -> {
+      int total = number(row.get("total"));
+      int mastered = number(row.get("mastered"));
+      int nearly = number(row.get("nearly"));
+      int developing = number(row.get("developing"));
+      return new SkillMastery(text(row.get("skill_code")), text(row.get("skill_name")), total, mastered, nearly,
+          developing, Math.max(0, total - mastered - nearly - developing));
+    }).toList();
   }
 
   @Transactional(readOnly = true)

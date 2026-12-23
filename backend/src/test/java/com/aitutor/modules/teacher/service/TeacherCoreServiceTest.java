@@ -47,6 +47,14 @@ class TeacherCoreServiceTest {
   }
 
   @Test
+  void accountReturnsOnlyTheAuthenticatedTeachersName() {
+    when(repo.teacherName(7L)).thenReturn("Cô Demo Lan");
+    assertEquals("Cô Demo Lan", service.account(teacher()).fullName());
+    verify(repo).teacherName(7L);
+    assertThrows(AuthenticationRequiredException.class, () -> service.account(new MockHttpSession()));
+  }
+
+  @Test
   void createsOwnedClassAndRejectsUnknownGrade() {
     var session = teacher();
     assertThrows(IllegalArgumentException.class,
@@ -146,5 +154,33 @@ class TeacherCoreServiceTest {
     assertEquals("new_student", enrolled.username());
     org.junit.jupiter.api.Assertions.assertNull(enrolled.gradeId());
     verify(repo).enroll(11L, 55L);
+  }
+
+  @Test
+  void contentPreviewReturnsPublishedQuestionWithoutAnswerKey() {
+    var session = teacher();
+    when(repo.classroom(7L, 11L, false)).thenReturn(Map.of("id", 11L, "grade_id", 1L));
+    when(repo.approvedExercise(22L, 1L)).thenReturn(true);
+    when(repo.exerciseQuestionPreview(22L, 1L)).thenReturn(List.of(Map.of(
+        "id", 22L, "code", "EX-22", "title", "Đếm quả", "content_title", "Đếm quả",
+        "version_number", 3, "question_json", "{\"type\":\"MULTIPLE_CHOICE\",\"instruction\":\"Đếm quả\"}")));
+
+    var preview = service.contentPreview(session, 11L, 22L, "EXERCISE");
+
+    assertEquals("EXERCISE", preview.kind());
+    assertEquals("Đếm quả", preview.title());
+    assertEquals("MULTIPLE_CHOICE", preview.questions().get(0).question().get("type").asText());
+    verify(repo, never()).assessmentQuestionPreviews(22L);
+  }
+
+  @Test
+  void contentPreviewRejectsForeignClassBeforeReadingQuestions() {
+    var session = teacher();
+    when(repo.classroom(7L, 66L, false)).thenReturn(null);
+
+    assertThrows(AccountAccessDeniedException.class,
+        () -> service.contentPreview(session, 66L, 22L, "EXERCISE"));
+
+    verify(repo, never()).exerciseQuestionPreview(any(Long.class), any(Long.class));
   }
 }

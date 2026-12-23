@@ -107,6 +107,18 @@ public class TeacherInsightsRepository {
         skillCode, activity, fromTimestamp, toTimestamp, classroomId, classroomId, classroomId, classroomId, classroomId);
   }
 
+  /** Current Mastery distribution of the class, one row per approved skill of the class grade. */
+  public List<Map<String, Object>> skillMastery(long classroomId) {
+    return db.queryForList("select sk.code skill_code,sk.name skill_name,count(cs.student_id) total,"
+        + "count(*) filter(where m.mastery_level='MASTERED') mastered,"
+        + "count(*) filter(where m.mastery_level='NEARLY_MASTERED') nearly,"
+        + "count(*) filter(where m.mastery_level='DEVELOPING') developing "
+        + "from aitutor.classrooms c join aitutor.skills sk on sk.grade_id=c.grade_id and sk.review_status='APPROVED' "
+        + "join aitutor.classroom_students cs on cs.classroom_id=c.id "
+        + "left join aitutor.mastery m on m.student_id=cs.student_id and m.skill_id=sk.id "
+        + "where c.id=? group by sk.id,sk.code,sk.name order by sk.code", classroomId);
+  }
+
   public List<Map<String, Object>> evidenceGroups(long classroomId) {
     return db.queryForList("select sk.code skill_code,et.code error_code,et.name error_name,"
         + "count(*) occurrences,count(distinct a.student_id) affected_students,"

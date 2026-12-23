@@ -614,4 +614,25 @@ class TeacherInsightsDatabaseTest {
     session.setAttribute("userId", userId);
     return session;
   }
+
+  @Test
+  void skillMasteryCountsEveryStudentOncePerSkillAndStaysInsideTheClass() throws Exception {
+    String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    long gradeId = db.queryForObject("select min(id) from aitutor.grades", Long.class);
+    long teacherId = db.queryForObject("insert into aitutor.users(username,full_name,role,status,email_verified_at,teacher_approval_status) "
+        + "values(?,?,'TEACHER','ACTIVE',now(),'APPROVED') returning id", Long.class, "teacher-skills-" + suffix, "Skills teacher");
+    long otherTeacherId = db.queryForObject("insert into aitutor.users(username,full_name,role,status,email_verified_at,teacher_approval_status) "
+        + "values(?,?,'TEACHER','ACTIVE',now(),'APPROVED') returning id", Long.class, "teacher-skills-other-" + suffix, "Other teacher");
+    long studentId = db.queryForObject("insert into aitutor.users(username,full_name,role,status,grade_id,email_verified_at) "
+        + "values(?,?,'STUDENT','ACTIVE',?,now()) returning id", Long.class, "student-skills-" + suffix, "Skills student", gradeId);
+    long classId = db.queryForObject("insert into aitutor.classrooms(name,class_code,grade_id,teacher_id) "
+        + "values(?,?,?,?) returning id", Long.class, "Skills test", "SKILLS-" + suffix, gradeId, teacherId);
+    db.update("insert into aitutor.classroom_students(classroom_id,student_id) values(?,?)", classId, studentId);
+
+    mvc.perform(get("/api/v1/teacher/classes/{id}/skill-mastery", classId).session(session(teacherId)))
+        .andExpect(status().isOk()).andExpect(jsonPath("$[0].totalStudents").value(1))
+        .andExpect(jsonPath("$[0].notStarted").value(1)).andExpect(jsonPath("$[0].mastered").value(0));
+    mvc.perform(get("/api/v1/teacher/classes/{id}/skill-mastery", classId).session(session(otherTeacherId)))
+        .andExpect(status().isForbidden());
+  }
 }

@@ -10,6 +10,7 @@ import com.aitutor.modules.teacher.dto.TeacherResponses.Assignment;
 import com.aitutor.modules.teacher.dto.TeacherResponses.AssignmentStudentStatus;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Classroom;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Content;
+import com.aitutor.modules.teacher.dto.TeacherResponses.ContentPreview;
 import com.aitutor.modules.teacher.dto.TeacherResponses.CurriculumLesson;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Grade;
 import com.aitutor.modules.teacher.dto.TeacherResponses.MaterialPreview;
@@ -41,6 +42,11 @@ public class TeacherCoreController {
 
   @GetMapping("/grades")
   public List<Grade> grades(HttpSession session) { return service.grades(session); }
+
+  @GetMapping("/account")
+  public com.aitutor.modules.teacher.dto.TeacherResponses.TeacherAccount account(HttpSession session) {
+    return service.account(session);
+  }
 
   @GetMapping("/classes")
   public List<Classroom> classes(HttpSession session) { return service.classes(session); }
@@ -90,6 +96,12 @@ public class TeacherCoreController {
   public MaterialPreview materialPreview(@PathVariable long classId,
       @PathVariable long materialId, HttpSession session) {
     return service.materialPreview(session, classId, materialId);
+  }
+
+  @GetMapping("/classes/{classId}/content/{contentId}/preview")
+  public ContentPreview contentPreview(@PathVariable long classId, @PathVariable long contentId,
+      @RequestParam String kind, HttpSession session) {
+    return service.contentPreview(session, classId, contentId, kind);
   }
 
   @GetMapping("/classes/{classId}/assignments")

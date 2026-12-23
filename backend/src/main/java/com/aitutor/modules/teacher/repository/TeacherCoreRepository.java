@@ -10,9 +10,16 @@ import org.springframework.stereotype.Repository;
 @Repository
 @Profile("database")
 public class TeacherCoreRepository {
+  /** Seed material (V8) whose title only repeats the lesson; Student still loads it by code, so it is hidden from the teacher library instead of deleted. */
+  private static final String HIDDEN_MATERIAL_CODE = "MAT-NUM-COUNT";
   private final JdbcTemplate db;
 
   public TeacherCoreRepository(JdbcTemplate db) { this.db = db; }
+
+  public String teacherName(long teacherId) {
+    var rows = db.queryForList("select nullif(btrim(full_name),'') from aitutor.users where id=?", String.class, teacherId);
+    return rows.isEmpty() ? null : rows.get(0);
+  }
 
   public boolean gradeExists(long gradeId) {
     return !db.queryForList("select 1 from aitutor.grades where id=?", gradeId).isEmpty();
@@ -120,7 +127,7 @@ public class TeacherCoreRepository {
         + "join aitutor.grades g on g.id=t.grade_id "
         + "left join lateral (select s.code,s.name from aitutor.lesson_skills ls "
         + "join aitutor.skills s on s.id=ls.skill_id where ls.lesson_id=l.id order by s.code limit 1) sk on true "
-        + "where m.status='APPROVED' and l.status='PUBLISHED' and g.id=? "
+        + "where m.status='APPROVED' and m.code<>'" + HIDDEN_MATERIAL_CODE + "' and l.status='PUBLISHED' and g.id=? "
         + "union all select e.id,'EXERCISE',e.code,e.title,s.grade_id,"
         + "les.subject_name,les.topic_name,les.lesson_code,les.lesson_title,"
         + "s.code,s.name,ver.exercise_type,"
@@ -173,7 +180,7 @@ public class TeacherCoreRepository {
         + "join aitutor.lesson_materials lm on lm.material_id=m.id "
         + "join aitutor.lessons l on l.id=lm.lesson_id "
         + "join aitutor.topics t on t.id=l.topic_id "
-        + "where m.id=? and m.status='APPROVED' and l.status='PUBLISHED' "
+        + "where m.id=? and m.status='APPROVED' and m.code<>'" + HIDDEN_MATERIAL_CODE + "' and l.status='PUBLISHED' "
         + "and t.grade_id=? and t.status='PUBLISHED'", materialId, gradeId);
     return rows.isEmpty() ? null : rows.get(0);
   }
@@ -184,6 +191,46 @@ public class TeacherCoreRepository {
         + "from aitutor.material_components c "
         + "left join aitutor.media_resources mr on mr.id=c.media_resource_id "
         + "where c.material_id=? order by c.order_index,c.id", materialId);
+  }
+
+  /** Mirrors the current approved exercise version used by Student. The answer key stays server-side. */
+  public List<Map<String, Object>> exerciseQuestionPreview(long exerciseId, long gradeId) {
+    return db.queryForList("select e.id,e.code,e.title,e.title content_title,v.version_number,v.question_data::text question_json "
+        + "from aitutor.exercises e join aitutor.exercise_skills es on es.exercise_id=e.id "
+        + "join aitutor.skills s on s.id=es.skill_id "
+        + "join aitutor.lesson_exercises le on le.exercise_id=e.id "
+        + "join aitutor.lessons l on l.id=le.lesson_id "
+        + "join aitutor.exercise_versions v on v.exercise_id=e.id "
+        + "where e.id=? and s.grade_id=? and e.status='APPROVED' and l.status='PUBLISHED' "
+        + "and v.version_number=(select max(version_number) from aitutor.exercise_versions where exercise_id=e.id) "
+        + "order by l.id,s.code limit 1", exerciseId, gradeId);
+  }
+
+  /** Uses the currently selected published set, falling back to the default published set. */
+  public List<Map<String, Object>> assessmentQuestionPreviews(long assessmentId) {
+    var published = db.queryForList("select e.id,e.code,e.title,a.title content_title,v.version_number,v.question_data::text question_json "
+        + "from aitutor.assessments a join aitutor.assessment_question_sets qs on qs.assessment_id=a.id "
+        + "join aitutor.assessment_set_questions sq on sq.question_set_id=qs.id "
+        + "join aitutor.exercises e on e.id=sq.exercise_id "
+        + "join aitutor.exercise_versions v on v.id=sq.exercise_version_id and v.exercise_id=e.id "
+        + "where qs.id=(select candidate.id from aitutor.assessment_question_sets candidate "
+        + "left join aitutor.assessment_set_selections sel on sel.question_set_id=candidate.id "
+        + "and sel.assessment_id=candidate.assessment_id where candidate.assessment_id=? "
+        + "and candidate.status='PUBLISHED' order by (sel.question_set_id is not null) desc,"
+        + "(candidate.set_code='A' and candidate.version_number=1) desc,candidate.set_code,"
+        + "candidate.version_number desc limit 1) and a.id=? "
+        + "order by case when a.code in ('assessment-skill-num-02','assessment-skill-num-03') then e.code end, sq.order_index", assessmentId, assessmentId);
+    if (!published.isEmpty()) return published;
+    // Older NUM-01/02/03 assessments use assessment_exercises without a versioned set.
+    return db.queryForList("select e.id,e.code,e.title,a.title content_title,v.version_number,v.question_data::text question_json "
+        + "from aitutor.assessments a join aitutor.assessment_exercises ae on ae.assessment_id=a.id "
+        + "join aitutor.exercises e on e.id=ae.exercise_id "
+        + "join aitutor.exercise_versions v on v.exercise_id=e.id "
+        + "where a.id=? and e.status='APPROVED' "
+        + "and (a.code <> 'assessment-num-01-a' or e.code like 'ASMT-N01-0%') "
+        + "and v.version_number=(select max(version_number) "
+        + "from aitutor.exercise_versions where exercise_id=e.id) "
+        + "order by case when a.code in ('assessment-skill-num-02','assessment-skill-num-03') then e.code end, ae.order_index", assessmentId);
   }
 
   public boolean approvedExercise(long exerciseId, long gradeId) {

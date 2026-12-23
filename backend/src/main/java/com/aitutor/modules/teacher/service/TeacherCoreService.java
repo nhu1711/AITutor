@@ -13,7 +13,9 @@ import com.aitutor.modules.teacher.dto.TeacherResponses.Assignment;
 import com.aitutor.modules.teacher.dto.TeacherResponses.AssignmentStudentStatus;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Classroom;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Content;
+import com.aitutor.modules.teacher.dto.TeacherResponses.ContentPreview;
 import com.aitutor.modules.teacher.dto.TeacherResponses.CurriculumLesson;
+import com.aitutor.modules.teacher.dto.TeacherResponses.ExerciseQuestionPreview;
 import com.aitutor.modules.teacher.dto.TeacherResponses.Grade;
 import com.aitutor.modules.teacher.dto.TeacherResponses.MaterialComponent;
 import com.aitutor.modules.teacher.dto.TeacherResponses.MaterialPreview;
@@ -21,6 +23,9 @@ import com.aitutor.modules.teacher.dto.TeacherResponses.Student;
 import com.aitutor.modules.teacher.dto.TeacherResponses.StudentAssignment;
 import com.aitutor.modules.teacher.repository.TeacherCoreRepository;
 import com.aitutor.modules.teacher.repository.AssignmentLearningRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpSession;
 import java.time.Instant;
 import java.time.Duration;
@@ -42,6 +47,7 @@ public class TeacherCoreService {
   private final TeacherLearningRepository access;
   private final CurriculumLearningService studentAccess;
   private final AssignmentLearningRepository assignmentLearning;
+  private final ObjectMapper json = new ObjectMapper();
 
   public TeacherCoreService(TeacherCoreRepository repo, TeacherLearningRepository access,
       CurriculumLearningService studentAccess,
@@ -87,6 +93,11 @@ public class TeacherCoreService {
   @Transactional(readOnly = true)
   public List<Classroom> classes(HttpSession session) {
     return repo.classrooms(teacher(session)).stream().map(this::classroom).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public com.aitutor.modules.teacher.dto.TeacherResponses.TeacherAccount account(HttpSession session) {
+    return new com.aitutor.modules.teacher.dto.TeacherResponses.TeacherAccount(repo.teacherName(teacher(session)));
   }
 
   @Transactional(readOnly = true)
@@ -200,6 +211,39 @@ public class TeacherCoreService {
     return new MaterialPreview(materialId, String.valueOf(material.get("code")),
         String.valueOf(material.get("title")), String.valueOf(material.get("material_type")),
         (String) material.get("description"), components);
+  }
+
+  @Transactional(readOnly = true)
+  public ContentPreview contentPreview(HttpSession session, long classId, long contentId,
+      String kind) {
+    long teacherId = teacher(session);
+    long gradeId = ((Number) ownedClass(teacherId, classId, false).get("grade_id")).longValue();
+    List<Map<String, Object>> rows;
+    if ("EXERCISE".equals(kind)) {
+      if (!repo.approvedExercise(contentId, gradeId))
+        throw new IllegalArgumentException("Bài tập không còn khả dụng cho lớp.");
+      rows = repo.exerciseQuestionPreview(contentId, gradeId);
+    } else if ("ASSESSMENT".equals(kind)) {
+      if (!repo.publishedAssessment(contentId, gradeId, teacherId))
+        throw new IllegalArgumentException("Bài đánh giá không còn khả dụng cho lớp.");
+      rows = repo.assessmentQuestionPreviews(contentId);
+    } else {
+      throw new IllegalArgumentException("Loại nội dung xem trước không hợp lệ.");
+    }
+    if (rows.isEmpty()) throw new IllegalArgumentException("Nội dung chưa có câu hỏi đã xuất bản để xem trước.");
+    var questions = rows.stream().map(row -> new ExerciseQuestionPreview(
+        ((Number) row.get("id")).longValue(), String.valueOf(row.get("code")),
+        String.valueOf(row.get("title")), ((Number) row.get("version_number")).intValue(),
+        parseQuestion(row.get("question_json")))).toList();
+    return new ContentPreview(contentId, kind, String.valueOf(rows.get(0).get("content_title")), questions);
+  }
+
+  private JsonNode parseQuestion(Object value) {
+    try {
+      return json.readTree(String.valueOf(value));
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException("Stored question data is invalid", e);
+    }
   }
 
   @Transactional

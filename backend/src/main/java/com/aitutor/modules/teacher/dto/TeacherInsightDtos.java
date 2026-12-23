@@ -18,6 +18,10 @@ public final class TeacherInsightDtos {
 
   public record ClassProgress(long classroomId, List<StudentProgress> students) {}
 
+  /** How many students of the class are at each current Mastery level for one skill. */
+  public record SkillMastery(String skillCode, String skillName, int totalStudents, int mastered,
+      int nearlyMastered, int developing, int notStarted) {}
+
   public record EvidenceGroup(
       String skillCode, String errorCode, String errorName, int occurrences,
       int affectedStudents, List<EvidenceStudent> students) {}
