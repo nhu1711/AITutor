@@ -1,0 +1,23 @@
+.teacher-campus .profile-shell.is-v4 .profile-result-card {
+  align-items: stretch;
+  justify-content: stretch;
+  justify-items: stretch;
+  text-align: left;
+}
+
+.teacher-campus .profile-shell.is-v4 .profile-detail {
+  position: sticky;
+  inset: auto;
+  top: 84px;
+  z-index: auto;
+  width: auto;
+  min-width: 0;
+  display: grid;
+  overflow: visible;
+  transform: none;
+  transition: none;
+}
+
+@media (max-width: 960px) {
+  .teacher-campus .profile-shell.is-v4 .profile-detail { position: static; transform: none; }
+}

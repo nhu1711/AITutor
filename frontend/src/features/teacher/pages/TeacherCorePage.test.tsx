@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api/client";
 import { teacherApi } from "../api/teacherApi";
@@ -16,6 +16,7 @@ vi.mock("../api/teacherApi", () => ({
     enroll: vi.fn(),
     removeStudent: vi.fn(),
     content: vi.fn(),
+    contentPreview: vi.fn(),
     curriculum: vi.fn(),
     materialPreview: vi.fn(),
     assignments: vi.fn(),
@@ -31,7 +32,7 @@ vi.mock("../api/teacherApi", () => ({
 }));
 
 vi.mock("../campus/TeacherClassContext", () => ({
-  useTeacherCampus: () => ({ classId: 10, setClassId: vi.fn(), pendingApproval: false }),
+  useTeacherCampus: () => ({ classId: 10, classes: [], setClassId: vi.fn(), pendingApproval: false }),
 }));
 
 afterEach(() => {
@@ -62,6 +63,24 @@ function renderCampusStudentsPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+function renderCampusAssignmentsPage(path = "/teacher/assignments") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><TeacherCorePage section="assignments"/></MemoryRouter></QueryClientProvider>);
+}
+
+function CurrentLocation() {
+  const location = useLocation();
+  return <output aria-label="Đường dẫn">{location.pathname}</output>;
+}
+
+function renderCampusClassesPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/teacher/classes"]}>
+    <Routes><Route path="/teacher/classes" element={<TeacherCorePage section="classes" />}/>
+      <Route path="/teacher/students" element={<CurrentLocation/>}/></Routes>
+  </MemoryRouter></QueryClientProvider>);
 }
 
 function mockBaseClassData() {
@@ -156,6 +175,97 @@ function assignedPractice() {
 }
 
 describe("TeacherCorePage", () => {
+  it("filters assignment cards and loads student progress only when a card is opened", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.assignments).mockResolvedValue([
+      { ...assignedPractice(), title: "Luyện tập đếm", availableFrom: "2099-01-01T00:00:00Z" },
+      { ...assignedPractice(), id: 92, kind: "ASSESSMENT", title: "Kiểm tra số", dueAt: "2099-12-01T00:00:00Z" },
+    ]);
+    vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([{ studentId: 42, fullName: "Bé An", status: "COMPLETED", completedAt: null, attemptCount: 1, correctCount: 1 }]);
+    renderCampusAssignmentsPage();
+    expect(await screen.findByText("Luyện tập đếm")).toBeInTheDocument();
+    expect(screen.getByText("Kiểm tra số")).toBeInTheDocument();
+    expect(screen.getAllByText("Đã giao").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ngày giao").length).toBeGreaterThan(0);
+    expect(teacherApi.assignmentStatus).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Sắp mở \/ Hết hạn/ }));
+    expect(screen.getByText("Luyện tập đếm")).toBeInTheDocument();
+    expect(screen.queryByText("Kiểm tra số")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Luyện tập đếm/ }));
+    expect(await screen.findByText("1/1 đã xong")).toBeInTheDocument();
+    expect(teacherApi.assignmentStatus).toHaveBeenCalledWith(91);
+    fireEvent.click(screen.getByRole("button", { name: /Kiểm tra/ }));
+    expect(screen.getByText("Kiểm tra số")).toBeInTheDocument();
+    expect(screen.queryByText("Luyện tập đếm")).not.toBeInTheDocument();
+  });
+
+  it("opens the curriculum in place when starting an assignment and returns to the assigned list after selection", async () => {
+    mockBaseClassData();
+    const created = {
+      ...assignedPractice(),
+      id: 99,
+      title: "Luyện tập: Đếm số từ 0 đến 10",
+      assignedAt: "2026-12-22T09:00:00Z",
+      dueAt: "2026-12-29T09:00:00Z",
+      contentIds: [101, 102, 103, 104, 105, 106],
+    };
+    vi.mocked(teacherApi.assignments).mockResolvedValueOnce([]).mockResolvedValue([created]);
+    vi.mocked(teacherApi.createAssignment).mockResolvedValue(created);
+    vi.mocked(teacherApi.contentPreview).mockImplementation(async (_classId, contentId, kind) => ({
+      id: contentId,
+      kind,
+      title: `Xem trước ${contentId}`,
+      questions: [],
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/teacher/assignments"]}>
+      <TeacherCorePage section="assignments" />
+      <CurrentLocation />
+    </MemoryRouter></QueryClientProvider>);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Giao bài" }));
+    expect(screen.getByRole("heading", { name: "Kho bài tập" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Đường dẫn")).toHaveTextContent("/teacher/assignments");
+    expect(screen.queryByText(/Chọn chủ đề, bài học và hoạt động muốn giao/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Các số từ 0 đến 10/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Vào bài học/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Luyện tập" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Giao bài luyện tập cho lớp" }));
+
+    expect(await screen.findByRole("heading", { name: "Bài luyện tập" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Hạn hoàn thành")).toBeInTheDocument();
+    expect(screen.getByLabelText("Đường dẫn")).toHaveTextContent("/teacher/assignments");
+    fireEvent.change(screen.getByLabelText("Hạn hoàn thành"), { target: { value: "2026-12-29T09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Giao bài cho lớp" }));
+
+    expect(await screen.findByText("Đã giao bài cho lớp.")).toBeInTheDocument();
+    expect(await screen.findByText("Luyện tập: Đếm số từ 0 đến 10")).toBeInTheDocument();
+    expect(screen.getByText("Đã giao")).toBeInTheDocument();
+    expect(screen.getByText("Ngày giao")).toBeInTheDocument();
+  });
+
+  it("uses the only available grade when creating a class", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.createClass).mockResolvedValue({
+      id: 11, name: "Lớp 1B", classCode: "C-1B", gradeId: 1, schoolYear: "2026-2027", studentCount: 0,
+    });
+    renderCampusClassesPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Tạo lớp" }));
+    expect(screen.getByRole("combobox", { name: "Khối lớp" })).toHaveValue("1");
+    fireEvent.change(screen.getByPlaceholderText("Ví dụ: Lớp 1A"), { target: { value: "Lớp 1B" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Tạo lớp" }).at(-1)!);
+    await waitFor(() => expect(teacherApi.createClass).toHaveBeenCalledWith(expect.objectContaining({ name: "Lớp 1B", gradeId: 1 })));
+    expect(await screen.findByLabelText("Đường dẫn")).toHaveTextContent("/teacher/students");
+  });
+
+  it("opens the student list when a teacher selects a class card", async () => {
+    mockBaseClassData();
+    renderCampusClassesPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Lớp 1A/ }));
+    expect(await screen.findByLabelText("Đường dẫn")).toHaveTextContent("/teacher/students");
+  });
+
   it("loads overdue assignment details only after opening the attention filter", async () => {
     mockBaseClassData();
     vi.mocked(teacherApi.assignments).mockResolvedValue([{
@@ -165,7 +275,8 @@ describe("TeacherCorePage", () => {
 
     renderCampusStudentsPage();
 
-    expect(await screen.findByRole("button", { name: /Mở hồ sơ học tập của Bé An/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Mở hồ sơ học tập của Bé An/ }))
+      .toHaveAttribute("href", "/teacher/students/42/learning");
     expect(teacherApi.assignmentStatus).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Cần chú ý" }));
@@ -219,27 +330,20 @@ describe("TeacherCorePage", () => {
     expect(await screen.findByText("Đã thêm học sinh vào lớp.")).toBeInTheDocument();
   });
 
-  it("shows live student progress and opens the learning profile", async () => {
+  it("shows live student progress and links to the full learning profile", async () => {
     mockBaseClassData();
     vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 10, students: [{
       studentId: 42, username: "be_an", fullName: "Bé An", masteredSkills: 2, developingSkills: 1,
       assessedSkills: 3, assignedWork: 2, completedWork: 1, assessmentAccuracyPercent: 72,
       practiceAttempts: 4, practiceCorrect: 3, practiceAccuracyPercent: 75, practiceHintUses: 2, practiceAiSupportUses: 1,
     }] });
-    vi.mocked(teacherApi.studentLearning).mockResolvedValue({ studentId: 42, skills: [{
-      skillCode: "NUM-01", skillName: "Đếm đối tượng trong phạm vi 10 (NUM-01)", masteryLevel: "MASTERED",
-      practiceAttempts: 4, practiceCorrect: 3, practiceHintUses: 2, completedAssessments: 1,
-      latestAssessmentCorrect: 4, latestAssessmentTotal: 5, latestAssessedAt: "2026-12-18T10:00:00Z",
-      evidenceStatus: "NONE", suggestedAction: "NONE", explanation: "", practiceAiSupportUses: 1,
-    }] });
-
     renderCampusStudentsPage();
 
-    expect(await screen.findByText("1/2 bài đã làm")).toBeInTheDocument();
+    expect(await screen.findByText("1/2 bài")).toBeInTheDocument();
     expect(screen.getByText("2 kỹ năng thành thạo")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Mở hồ sơ học tập của Bé An" }));
-    expect(await screen.findByRole("dialog", { name: "Hồ sơ học tập · Bé An" })).toBeInTheDocument();
-    expect(await screen.findByText("Gợi ý AI đã dùng: 1")).toHaveAttribute("title", "Tính theo mức gợi ý trong mỗi lượt làm");
+    expect(screen.getByRole("link", { name: "Mở hồ sơ học tập của Bé An" }))
+      .toHaveAttribute("href", "/teacher/students/42/learning");
+    expect(teacherApi.studentLearning).not.toHaveBeenCalled();
   });
 
   it("groups UC-11 curriculum by topic and guides UC-13 5-question assessment builder by skill", async () => {
@@ -257,7 +361,7 @@ describe("TeacherCorePage", () => {
 
     // UC-12 & UC-13 tab
     fireEvent.click(screen.getByRole("button", { name: /Giao bài/ }));
-    fireEvent.click(screen.getByRole("radio", { name: /Tạo bài đánh giá 5 câu/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Tạo bài kiểm tra 5 câu/ }));
 
     expect(await screen.findByText("0 / 5 câu hỏi")).toBeInTheDocument();
     expect(screen.queryByText(/NUM-01|OPS-01/)).not.toBeInTheDocument();
@@ -271,7 +375,7 @@ describe("TeacherCorePage", () => {
     expect(screen.getByText("5 / 5 câu hỏi")).toBeInTheDocument();
 
     // Existing published assessment displays Admin's active published question set
-    fireEvent.click(screen.getByRole("radio", { name: /Giao bài đánh giá có sẵn/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Giao bài kiểm tra có sẵn/ }));
     expect(await screen.findByText("Kiểm tra đọc số từ 0 đến 10")).toBeInTheDocument();
     expect(screen.getByText(/Bộ đề đang áp dụng: Bộ B · v2/)).toBeInTheDocument();
   });
@@ -325,6 +429,34 @@ describe("TeacherCorePage", () => {
     expect(audio).toHaveAttribute("controls");
     expect(audio).toHaveAttribute("src", "/media/tts-one.mp3");
     expect(screen.getByText("Bản chép lời: Đọc số một")).toBeInTheDocument();
+  });
+
+  it("previews the actual exercise question visually from the library", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.content).mockResolvedValue([{
+      id: 201, kind: "EXERCISE", code: "EX-N01-01", title: "Cùng đếm quả táo",
+      gradeId: 1, subjectName: "Toán", topicName: "Các số từ 0 đến 10",
+      lessonCode: "L-NUM-COUNT", lessonTitle: "Đếm số từ 0 đến 10",
+      skillCode: "NUM-01", skillName: "Đếm đối tượng trong phạm vi 10", exerciseType: "MULTIPLE_CHOICE",
+    }]);
+    vi.mocked(teacherApi.contentPreview).mockResolvedValue({
+      id: 201, kind: "EXERCISE", title: "Cùng đếm quả táo", questions: [{
+        id: 301, code: "Q-NUM-01", title: "Đếm số quả táo", versionNumber: 1,
+        question: { id: "q-1", versionId: "q-1-v1", representationId: "count", code: "Q-NUM-01", title: "Đếm số quả táo", difficulty: "MEDIUM", skillId: "skill-num-01", objects: [], instructionTts: "Có mấy quả táo?", type: "MULTIPLE_CHOICE", instruction: "Có mấy quả táo?", options: [
+          { id: "a", label: "3" }, { id: "b", label: "4" },
+        ] },
+      }],
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Chương trình & Học liệu/ }));
+    fireEvent.click((await screen.findAllByRole("button", { name: /Xem nội dung/ }))[0]);
+    fireEvent.click(screen.getByRole("tab", { name: /Bài tập/ }));
+    fireEvent.click(screen.getByText("Xem trước giao diện câu hỏi"));
+
+    expect(await screen.findByText("Có mấy quả táo?")).toBeInTheDocument();
+    expect(screen.getAllByText("3").length).toBeGreaterThan(0);
+    expect(teacherApi.contentPreview).toHaveBeenCalledWith(10, 201, "EXERCISE");
   });
 
   it("renders text, image, video, audio, TTS, and interactive material previews", async () => {

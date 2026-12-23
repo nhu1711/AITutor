@@ -1,0 +1,43 @@
+.tc-session-preview .exercise-session-grid {
+  display: flex !important;
+  flex-direction: row !important;
+  direction: ltr !important;
+  align-items: flex-start;
+  gap: 22px;
+}
+.tc-session-preview .exercise-session-grid > main { order: 1; flex: 1 1 0; min-width: 0; }
+.tc-session-preview .exercise-session-grid > .exercise-session-sidebar { order: 2; flex: 0 0 228px; min-width: 0; }
+
+/* The legacy campus stylesheet pins every `aside` inside .teacher-campus to the left edge as a fixed sidebar. */
+.teacher-campus .tc-session-preview .exercise-session-sidebar {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  width: auto;
+  transform: none;
+  overflow: visible;
+  display: grid;
+  flex-direction: initial;
+  padding: 22px;
+}
+
+.tc-session-preview .exercise-actions,
+.tc-session-preview .hint-panel,
+.tc-session-preview .exercise-session-flag-button { display: none; }
+.tc-session-preview .exercise-card { text-align: left; }
+.tc-session-preview .exercise-card button,
+.tc-session-preview .exercise-card input,
+.tc-session-preview .exercise-card canvas { pointer-events: none; }
+.tc-session-preview .exercise-instruction button { pointer-events: auto; }
+
+@media (max-width: 900px) {
+  .tc-session-preview .exercise-session-grid { gap: 14px; }
+  .tc-session-preview .exercise-session-grid > .exercise-session-sidebar { flex-basis: 200px; }
+}
+@media (max-width: 640px) {
+  .tc-session-preview .exercise-session-grid {
+    flex-direction: column !important;
+  }
+  .tc-session-preview .exercise-session-grid > main,
+  .tc-session-preview .exercise-session-grid > .exercise-session-sidebar { flex: 1 1 auto; width: 100%; }
+}

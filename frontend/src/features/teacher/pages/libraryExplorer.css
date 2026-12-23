@@ -53,3 +53,9 @@
 .teacher-campus .tc-library-footer button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:640px){.teacher-campus .tc-topic-tiles{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 3px 16px}.teacher-campus .tc-topic-tile{flex:0 0 75%;scroll-snap-align:start}.teacher-campus .tc-lesson-tiles{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.teacher-campus .tc-topic-tile,.teacher-campus .tc-lesson-tile{transition:none}}
+.teacher-campus .tc-exercise-select{display:flex;align-items:center;gap:10px;width:100%;cursor:pointer}
+.teacher-campus .tc-exercise-item{display:grid;gap:8px;align-items:start}
+.teacher-campus .tc-assessment-item{display:grid;gap:10px}.teacher-campus .tc-assessment-item>div:first-child{display:flex;align-items:center;gap:10px}.teacher-campus .tc-assessment-item>div:first-child small{margin-left:auto}
+.teacher-campus .tc-catalog-preview{margin-left:38px}.teacher-campus .tc-catalog-preview>summary{display:inline-flex;min-height:33px;padding:6px 10px;border:1px solid #e1d9f0;border-radius:9px;background:#fff;color:#6745c1;font-size:12px;font-weight:800;cursor:pointer}
+.teacher-campus .tc-catalog-preview-questions{display:grid;gap:12px;margin-top:10px}.teacher-campus .tc-catalog-preview-questions>p{margin:0!important;color:var(--muted)!important;font-size:12px}.teacher-campus .tc-catalog-preview-questions>div{display:grid;gap:6px}.teacher-campus .tc-catalog-question-number{color:var(--purple);font-size:11px;font-weight:900}
+@media(max-width:600px){.teacher-campus .tc-assessment-item>div:first-child{flex-wrap:wrap}.teacher-campus .tc-assessment-item>div:first-child small{margin-left:0}}

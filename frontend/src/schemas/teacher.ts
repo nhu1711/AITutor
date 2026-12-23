@@ -3,6 +3,13 @@ import { z } from "zod";
 const nullableText = z.string().nullable();
 const positiveId = z.number().int().positive();
 
+export const teacherPreviewExerciseSchema = z.object({
+  id: z.string(), versionId: z.string(), representationId: z.string(), code: z.string(),
+  title: z.string(), type: z.enum(["MULTIPLE_CHOICE", "TAP_TO_COUNT", "DRAG_DROP", "FILL_BLANK", "ORDERING", "MATCHING", "SORTING", "PLACE_VALUE", "OPS_ACTIVITY", "SPEAK_NUMBER", "WRITE_NUMBER"]),
+  difficulty: z.enum(["EASY", "MEDIUM", "HARD"]), instruction: z.string(), instructionTts: z.string(),
+  objects: z.array(z.object({ id: z.string(), label: z.string(), symbol: z.string() })), skillId: z.string(),
+}).passthrough();
+
 export const teacherGradeSchema = z.object({ id: positiveId, name: z.string() });
 export const teacherClassSchema = z.object({
   id: positiveId,
@@ -56,6 +63,18 @@ export const teacherMaterialPreviewSchema = z.object({
     transcript: nullableText,
   })),
 });
+export const teacherContentPreviewSchema = z.object({
+  id: positiveId,
+  kind: z.enum(["EXERCISE", "ASSESSMENT"]),
+  title: z.string(),
+  questions: z.array(z.object({
+    id: positiveId,
+    code: z.string(),
+    title: z.string(),
+    versionNumber: positiveId,
+    question: z.unknown(),
+  })),
+});
 export const teacherAssignmentSchema = z.object({
   id: positiveId,
   classroomId: positiveId,
@@ -92,6 +111,15 @@ export const teacherStudentProgressSchema = z.object({
   practiceAccuracyPercent: z.number().nullable().default(null),
   practiceHintUses: z.number().int().nonnegative().default(0),
   practiceAiSupportUses: z.number().int().nonnegative().default(0),
+});
+export const teacherSkillMasterySchema = z.object({
+  skillCode: z.string(),
+  skillName: z.string(),
+  totalStudents: z.number().int().nonnegative(),
+  mastered: z.number().int().nonnegative(),
+  nearlyMastered: z.number().int().nonnegative(),
+  developing: z.number().int().nonnegative(),
+  notStarted: z.number().int().nonnegative(),
 });
 export const teacherClassProgressSchema = z.object({
   classroomId: positiveId,

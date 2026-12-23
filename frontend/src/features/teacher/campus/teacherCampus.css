@@ -32,7 +32,7 @@
 .teacher-campus .teacher-panel h3 { margin: 6px 0; }
 .teacher-campus .teacher-panel p, .teacher-campus .teacher-panel small { color: var(--muted); }
 .teacher-campus .teacher-panel p + *, .teacher-campus .teacher-panel form + * { margin-top: 12px; }
-.teacher-campus .teacher-core, .teacher-campus .teacher-analytics { display: grid; gap: 20px; padding: 0; max-width: none; }
+.teacher-campus .teacher-core { display: grid; gap: 20px; padding: 0; max-width: none; }
 .teacher-campus .teacher-tab-stack { display: grid; gap: 20px; }
 .teacher-campus .button, .teacher-campus .teacher-panel button:not([class]), .teacher-campus .teacher-panel summary {
   border-radius: 12px; padding: 9px 15px; min-height: 40px; font-size: 15px; font-weight: 700; background: #fff;
@@ -55,9 +55,6 @@
 .teacher-campus .teacher-empty { color: var(--muted); }
 .teacher-campus .teacher-progress-table-wrap, .teacher-campus .table { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border); }
 .teacher-campus .teacher-progress-table th, .teacher-campus .teacher-progress-table td { white-space: normal; }
-.teacher-campus .teacher-analytics-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 14px 0; }
-.teacher-campus .teacher-analytics-kpi { display: grid; gap: 2px; padding: 16px 18px; border-radius: 16px; background: var(--lav); }
-.teacher-campus .teacher-analytics-kpi strong { font-size: 26px; color: var(--purple); }
 .teacher-campus .teacher-class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
 .teacher-campus .teacher-class-card { display: grid; justify-items: start; gap: 4px; text-align: left; padding: 16px 18px; border-radius: 16px;
   border: 1px solid var(--border); background: #fff; }
@@ -86,6 +83,8 @@
 .teacher-campus .tc-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #faf9fd; }
 .teacher-campus .tc-facts dt { color: var(--muted); }
 .teacher-campus .tc-facts dd { margin: 0; font-weight: 800; }
+.teacher-campus .dashboard.tc-dashboard-layout { grid-template-columns: minmax(0, 1.18fr) minmax(300px, .92fr); align-items: start; }
+@media (max-width: 860px) { .teacher-campus .dashboard.tc-dashboard-layout { grid-template-columns: 1fr; } }
 /* Filter pills (Tất cả / Luyện tập / Đánh giá …) in the V4 .switch look */
 .teacher-campus .teacher-filter-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: #f3f1f9; }
 .teacher-campus .teacher-filter-pills button { padding: 7px 14px; border-radius: 10px; font-size: 14px; color: #5b5673; background: transparent; border: 0; }

@@ -1,0 +1,47 @@
+.teacher-campus.tc-v4 .tv4-reports { display: grid; gap: 18px; color: #1b2559; }
+.tv4-alert { margin: 0; background: #fff; border: 2.5px solid #1b2559; border-radius: 12px; padding: 10px 16px; font-weight: 800; color: #1b2559; }
+.tv4-filters { background: #fff; border: 2.5px solid #1b2559; border-radius: 14px; padding: 10px 16px; }
+.tv4-filters summary { cursor: pointer; font-weight: 900; list-style: none; display: flex; align-items: center; gap: 8px; }
+.tv4-filters summary::-webkit-details-marker { display: none; }
+.tv4-filters summary b { background: #ffdd1a; border-radius: 999px; padding: 1px 10px; font-size: 12px; }
+.tv4-filter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
+.tv4-filter-fields label { display: grid; gap: 4px; font-size: 13px; font-weight: 800; }
+.tv4-hint { margin: 8px 0 0; font-size: 13px; color: #55608a; }
+
+.tv4-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.tv4-tile { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 12px; background: #fff; border: 2.5px solid #1b2559; border-radius: 16px; padding: 14px 18px; color: #1b2559; text-decoration: none; }
+.tv4-tile > svg, .tv4-tile > .tv4-cat { grid-row: span 2; }
+.tv4-tile > svg { color: #7c00ff; }
+.tv4-tile strong { font-size: 28px; font-weight: 900; line-height: 1; }
+.tv4-tile span { font-size: 13px; font-weight: 800; color: #55608a; }
+.tv4-tile--alert { background: #fff4ec; transition: transform 150ms ease, box-shadow 150ms ease; }
+.tv4-tile--alert:hover { transform: translateY(-3px); box-shadow: 0 6px 0 #1b2559; }
+
+.tv4-skills, .tv4-students-block { background: #fff; border: 2.5px solid #1b2559; border-radius: 16px; padding: 16px 18px; display: grid; gap: 12px; }
+.tv4-skills h2, .tv4-students-block h2 { margin: 0; font-size: 20px; font-weight: 900; color: #1b2559; }
+.tv4-skills ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tv4-skills li button { width: 100%; display: grid; grid-template-columns: minmax(140px, 1.2fr) 2fr auto; align-items: center; gap: 14px; background: #fff; border: 2px solid transparent; border-radius: 12px; padding: 8px 10px; cursor: pointer; text-align: left; color: #1b2559; }
+.tv4-skills li button:hover { background: #f4f2ff; }
+.tv4-skills li button[aria-pressed="true"] { border-color: #1b2559; background: #fff7c2; }
+.tv4-skill-name { font-weight: 900; }
+.tv4-skill-count { font-size: 13px; font-weight: 800; color: #55608a; white-space: nowrap; }
+.tv4-skillbar { display: flex; height: 16px; border: 2px solid #1b2559; border-radius: 999px; overflow: hidden; background: #e6e9f7; }
+.tv4-skillbar i { display: block; }
+.is-mastered { background: #00b86b; } .is-nearly { background: #9be15d; } .is-developing { background: #ffb020; } .is-none { background: #d5d9ec; }
+.tv4-legend { display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center; font-size: 12px; font-weight: 800; color: #55608a; }
+.tv4-legend i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #1b2559; display: inline-block; }
+
+.tv4-block-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tv4-focus { display: inline-flex; align-items: center; gap: 6px; background: #1b2559; color: #fff; border: 0; border-radius: 999px; padding: 4px 12px; font-weight: 800; cursor: pointer; }
+.tv4-report-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.tv4-report-card { display: grid; gap: 10px; height: 100%; background: #fff; border: 2.5px solid #1b2559; border-radius: 14px; padding: 14px; text-decoration: none; color: #1b2559; transition: transform 150ms ease, box-shadow 150ms ease; }
+.tv4-report-card:hover { transform: translateY(-3px); box-shadow: 0 6px 0 #1b2559; }
+.tv4-report-top { display: flex; align-items: center; gap: 10px; }
+.tv4-report-name { font-weight: 900; font-size: 16px; }
+.tv4-status { width: fit-content; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 900; background: #eef0ff; }
+.is-attention .tv4-status { background: #ffe9e0; color: #b3400a; }
+.is-mastered .tv4-status { background: #e2f8ea; color: #0a7a3e; }
+.is-progress .tv4-status { background: #fff4cc; color: #8a6100; }
+.tv4-report-facts { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: #55608a; }
+.tv4-report-facts span { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 700px) { .tv4-skills li button { grid-template-columns: 1fr; gap: 6px; } }

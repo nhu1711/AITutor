@@ -26,6 +26,7 @@ import {
   teacherClassProgressSchema,
   teacherClassSchema,
   teacherContentSchema,
+  teacherContentPreviewSchema,
   teacherCurriculumLessonSchema,
   teacherEvidenceGroupSchema,
   teacherEvidenceOccurrenceSchema,
@@ -34,6 +35,7 @@ import {
   teacherGradeSchema,
   teacherLearningSnapshotSchema,
   teacherMaterialPreviewSchema,
+  teacherSkillMasterySchema,
   teacherRecommendationReviewResultSchema,
   teacherRecommendationSchema,
   teacherSkillHistorySchema,
@@ -52,6 +54,7 @@ async function parsed<T>(path: string, schema: z.ZodType<T, z.ZodTypeDef, unknow
 }
 
 export const teacherApi = {
+  account: () => parsed(`${root}/account`, z.object({ fullName: z.string().nullable() })),
   grades: () => parsed(`${root}/grades`, z.array(teacherGradeSchema)),
   classes: () => parsed(`${root}/classes`, z.array(teacherClassSchema)),
   createClass: async (body: CreateTeacherClassRequest) =>
@@ -67,6 +70,8 @@ export const teacherApi = {
   curriculum: (id: number) => parsed(`${root}/classes/${id}/curriculum`, z.array(teacherCurriculumLessonSchema)),
   materialPreview: (classId: number, materialId: number) =>
     parsed(`${root}/classes/${classId}/materials/${materialId}/preview`, teacherMaterialPreviewSchema),
+  contentPreview: (classId: number, contentId: number, kind: "EXERCISE" | "ASSESSMENT") =>
+    parsed(`${root}/classes/${classId}/content/${contentId}/preview?kind=${kind}`, teacherContentPreviewSchema),
   assignments: (id: number) => parsed(`${root}/classes/${id}/assignments`, z.array(teacherAssignmentSchema)),
   assignmentStatus: (id: number) => parsed(`${root}/assignments/${id}/students`, z.array(assignmentStudentStatusSchema)),
   createAssignment: async (body: CreateTeacherAssignmentRequest, confirmedSimilar = false) =>
@@ -81,6 +86,7 @@ export const teacherApi = {
   createAssessment: async (body: CreateTeacherAssessmentRequest, confirmedSimilar = false) =>
     parsed(`${root}/assessments?confirmedSimilar=${confirmedSimilar}`, teacherAssignmentSchema,
       { method: "POST", body: createTeacherAssessmentSchema.parse(body) }),
+  skillMastery: (id: number) => parsed(`${root}/classes/${id}/skill-mastery`, z.array(teacherSkillMasterySchema)),
   classProgress: (id: number, filters: TeacherProgressFilters = {}) => {
     const params = new URLSearchParams();
     if (filters.skillCode) params.set("skillCode", filters.skillCode);

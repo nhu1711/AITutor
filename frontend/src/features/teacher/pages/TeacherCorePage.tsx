@@ -1,12 +1,13 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
   BookOpen,
+  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
-  Copy,
+  Clock3,
   MoreHorizontal,
   Plus,
   Search,
@@ -15,20 +16,24 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../../app/auth";
-import { Link, useLocation } from "react-router-dom";
+import { CatemyMiniCatSvg, type MiniCatVariant } from "../../../components/ui/CatemyMascot";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TeacherLayout } from "../../../components/layout/Layouts";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { CampusHeading } from "../campus/CampusHeading";
-import { campusScene } from "../campus/campusScene.js";
+import { TeacherCat, TeacherPageHeader } from "../campus/TeacherPageHeader";
 import { Sticker } from "../campus/Sticker";
-import { CatBuddy } from "../campus/CatBuddy";
-import { AvatarStack, Drawer, Paginator, StackedBar, stripSkillCode } from "../campus/TeacherVisuals";
+import { AvatarStack, Paginator, StackedBar, stripSkillCode } from "../campus/TeacherVisuals";
 import { LibraryExplorer } from "./LibraryExplorer";
+import { TeacherLibraryCampus } from "./TeacherLibraryCampus";
+import { InteractiveLessonPlayer } from "../../learning/components/InteractiveLessonPlayer";
+import { getInteractiveLessonByKey } from "../../learning/data/interactiveLessons";
+import { TeacherExerciseSessionPreview } from "./TeacherExerciseSessionPreview";
+import { TeacherLessonAssignment } from "./TeacherLessonAssignment";
 import { teacherApi } from "../api/teacherApi";
 import { confirmSimilarAssignment, SimilarAssignmentConfirmationRequired } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
 import type { TeacherContent } from "../../../types/teacher";
-import { formatMasteryLabel } from "../../learning/domain/mastery";
 import { ConfirmDialog } from "../../teacher-parent/components";
 import teacherCat from "../campus/assets/03-meo-vang.svg";
 import "./teacherCore.css";
@@ -36,22 +41,8 @@ import "./teacherClasses.css";
 import "./teacherStudents.css";
 import "./teacherLibrary.css";
 import "./teacherAssignments.css";
+import "../../assignments/pages/studentAssignmentsV4.css";
 
-const CLASS_SCENE = campusScene();
-
-function studentInitials(name: string) {
-  const parts = name.trim().split(/\s+/);
-  return ((parts.length > 1 ? parts[parts.length - 2][0] : "") + (parts[parts.length - 1]?.[0] ?? "?")).toUpperCase();
-}
-
-function shortClassCode(code: string) {
-  const normalized = code.toLocaleUpperCase("vi-VN");
-  return normalized.length > 12 ? `${normalized.slice(0, 6)}…${normalized.slice(-4)}` : normalized;
-}
-
-function formatShortDate(value: string) {
-  return new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
-}
 
 type WorkspaceTab = "students" | "curriculum" | "assign" | "assigned";
 /** Which part of this page a campus route shows. Without it the page keeps its original tabbed layout. */
@@ -106,6 +97,7 @@ function formatExerciseType(type?: string | null) {
 }
 
 function AssignmentStatus({ id, dueAt }: { id: number; dueAt: string | null }) {
+  const location = useLocation();
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState<"status" | "score">("status");
@@ -137,39 +129,10 @@ function AssignmentStatus({ id, dueAt }: { id: number; dueAt: string | null }) {
       <div className="tc-assignment-meta"><span>{average === null ? "Chưa có lượt làm" : `Đúng trung bình ${average}%`}</span>{attention.length > 0 && <span>Cần chú ý <AvatarStack names={attention.map((row) => row.fullName)} /></span>}</div>
       <button className="tc-assignment-expand" type="button" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>Xem {rows.length} học sinh {expanded ? "▴" : "▾"}</button>
       {expanded && <div className="tc-assignment-table-wrap"><div className="tc-assignment-controls"><input type="search" aria-label="Tìm học sinh trong bài đã giao" placeholder="Tìm học sinh…" value={search} onChange={(event) => { setSearch(event.target.value); setShown(10); }}/><select aria-label="Sắp xếp học sinh" value={order} onChange={(event) => setOrder(event.target.value as "status" | "score")}><option value="status">Theo trạng thái</option><option value="score">Theo tỉ lệ đúng</option></select></div>
-        <table className="tc-assignment-table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Đúng</th><th>Lần làm</th></tr></thead><tbody>{visible.slice(0, shown).map((student) => <tr key={student.studentId}><th scope="row">{student.fullName}</th><td>{STATUS_LABELS[student.status]}</td><td>{student.attemptCount ? `${Math.round(student.correctCount / student.attemptCount * 100)}%` : "—"}</td><td>{student.attemptCount}</td></tr>)}</tbody></table>
-        <Paginator shown={shown} total={visible.length} onMore={() => setShown((count) => count + 10)} /></div>}
+        <table className="tc-assignment-table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Đúng</th><th>Lần làm</th></tr></thead><tbody>{visible.slice(0, shown).map((student) => <tr key={student.studentId}><th scope="row"><Link to={`/teacher/students/${student.studentId}/learning`} state={{ from: `${location.pathname}${location.search}` }}>{student.fullName}</Link></th><td>{STATUS_LABELS[student.status]}</td><td>{student.attemptCount ? `${Math.round(student.correctCount / student.attemptCount * 100)}%` : "—"}</td><td>{student.attemptCount}</td></tr>)}</tbody></table>
+        {visible.length > 10 && shown >= visible.length ? <button type="button" className="tc-table-collapse" onClick={() => setShown(10)}>Thu gọn danh sách</button> : <Paginator shown={shown} total={visible.length} onMore={() => setShown((count) => count + 10)} />}</div>}
     </div>
   );
-}
-
-function StudentLearningDrawer({ studentId, studentName, onClose }: { studentId: number | null; studentName: string; onClose: () => void }) {
-  const snapshot = useQuery({
-    queryKey: ["teacher", "student", studentId, "learning"],
-    queryFn: () => teacherApi.studentLearning(studentId ?? 0),
-    enabled: studentId !== null,
-  });
-  const skills = snapshot.data?.skills ?? [];
-  return <Drawer title={`Hồ sơ học tập · ${studentName}`} open={studentId !== null} onClose={onClose}>
-    {snapshot.isLoading ? <p role="status">Đang tải hồ sơ học tập…</p>
-      : snapshot.error ? <p role="alert">{message(snapshot.error)}</p>
-        : !skills.length ? <div className="tc-student-profile-empty"><img src={teacherCat} alt=""/><p>Chưa có dữ liệu tiến độ.</p></div>
-          : <div className="tc-student-profile-list">{skills.map((skill) => {
-            const latestAt = skill.latestAssessedAt;
-            const latestCorrect = skill.latestAssessmentCorrect;
-            const latestTotal = skill.latestAssessmentTotal;
-            return <article key={skill.skillCode}>
-              <div className="tc-student-profile-heading"><strong>{stripSkillCode(skill.skillName)}</strong><span>{formatMasteryLabel(skill.masteryLevel)}</span></div>
-              <div className="tc-student-profile-stats">
-                <span>✏️ {skill.practiceAttempts} lượt luyện tập · {skill.practiceCorrect} đúng</span>
-                <span title="Tính theo mức gợi ý trong mỗi lượt làm">Gợi ý AI đã dùng: {skill.practiceAiSupportUses}</span>
-                <span title={latestAt ?? undefined}>Đánh giá gần nhất: {latestAt && latestCorrect !== null && latestTotal !== null
-                  ? `${latestCorrect}/${latestTotal} · ${formatShortDate(latestAt)}`
-                  : "Chưa có dữ liệu"}</span>
-              </div>
-            </article>;
-          })}</div>}
-  </Drawer>;
 }
 
 function safePreviewUrl(url: string | null): string | null {
@@ -187,14 +150,14 @@ function displayStudentName(name: string): string {
   return name.replace(/\s*·\s*demo\s*\d+$/i, "");
 }
 
-function MaterialPreviewDetails({ classId, materialId }: { classId: number; materialId: number }) {
-  const [open, setOpen] = useState(false);
+function MaterialPreviewDetails({ classId, materialId, initiallyOpen = false }: { classId: number; materialId: number; initiallyOpen?: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
   const preview = useQuery({
     queryKey: ["teacher", classId, "material-preview", materialId],
     queryFn: () => teacherApi.materialPreview(classId, materialId),
     enabled: open,
   });
-  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+  return <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary>Xem trước học liệu</summary>
     {open && (preview.isLoading ? <p>Đang tải bản xem trước…</p>
       : preview.error ? <p role="alert">{message(preview.error)} <button type="button" onClick={() => void preview.refetch()}>Thử lại</button></p>
@@ -203,6 +166,7 @@ function MaterialPreviewDetails({ classId, materialId }: { classId: number; mate
         {!preview.data.components.length && <p>Học liệu chưa có thành phần để xem trước.</p>}
         {preview.data.components.map((component) => {
           const url = safePreviewUrl(component.storageUrl);
+          const interactive = component.componentType === "INTERACTIVE" ? getInteractiveLessonByKey(url) : undefined;
           return <div key={component.orderIndex} className="teacher-material-component">
             <strong>{({ TEXT: "Nội dung đọc", IMAGE: "Hình minh họa", VIDEO: "Video", AUDIO: "Âm thanh", TTS: "Lời đọc", INTERACTIVE: "Nội dung tương tác", EMBED: "Nội dung nhúng" } as Record<string, string>)[component.componentType] ?? "Nội dung bài học"}</strong>
             {component.text && <p>{component.text}</p>}
@@ -215,7 +179,7 @@ function MaterialPreviewDetails({ classId, materialId }: { classId: number; mate
             {(component.componentType === "AUDIO" || component.componentType === "TTS") && (url
               ? <audio src={url} controls aria-label="Âm thanh học liệu" />
               : <p role="alert">Không thể phát âm thanh học liệu.</p>)}
-            {(component.componentType === "INTERACTIVE" || component.componentType === "EMBED") && (url && !url.startsWith("/interactive/")
+            {interactive ? <InteractiveLessonPlayer lesson={interactive} practiceTo="/teacher/library"/> : (component.componentType === "INTERACTIVE" || component.componentType === "EMBED") && (url && !url.startsWith("/interactive/")
               ? <a href={url} target="_blank" rel="noopener noreferrer">Mở nội dung tương tác</a>
               : <p>Nội dung tương tác này chưa có trang xem trước cho giáo viên.</p>)}
             {component.transcript && <p>Bản chép lời: {component.transcript}</p>}
@@ -225,77 +189,76 @@ function MaterialPreviewDetails({ classId, materialId }: { classId: number; mate
   </details>;
 }
 
+function PracticePreviewDetails({ classId, items }: { classId: number; items: TeacherContent[] }) {
+  const queries = useQueries({ queries: items.map((item) => ({ queryKey: ["teacher", classId, "content-preview", "EXERCISE", item.id], queryFn: () => teacherApi.contentPreview(classId, item.id, "EXERCISE") })) });
+  const failed = queries.find((query) => query.error);
+  const previews = queries.map((query) => query.data);
+  return <div className="tc-catalog-preview tc-catalog-preview--session">
+    {queries.some((query) => query.isLoading) ? <p role="status">Đang tải câu hỏi luyện tập…</p> : failed ? <p role="alert">{message(failed.error)} <button type="button" onClick={() => void failed.refetch()}>Thử lại</button></p> : previews.every(Boolean) ? <TeacherExerciseSessionPreview mode="PRACTICE" preview={{ id: items[0].id, kind: "EXERCISE", title: items[0].lessonTitle ?? "Luyện tập", questions: previews.flatMap((preview) => preview?.questions ?? []) }}/> : null}
+  </div>;
+}
+
+function ContentPreviewDetails({ classId, item, initiallyOpen = false }: { classId: number; item: TeacherContent; initiallyOpen?: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
+  const preview = useQuery({
+    queryKey: ["teacher", classId, "content-preview", item.kind, item.id],
+    queryFn: () => teacherApi.contentPreview(classId, item.id, item.kind as "EXERCISE" | "ASSESSMENT"),
+    enabled: open,
+  });
+  if (initiallyOpen) return <div className="tc-catalog-preview tc-catalog-preview--session">
+    {preview.isLoading ? <p role="status">Đang tải câu hỏi…</p>
+      : preview.error ? <p role="alert">{message(preview.error)} <button type="button" onClick={() => void preview.refetch()}>Thử lại</button></p>
+        : preview.data ? <TeacherExerciseSessionPreview preview={preview.data} mode={item.kind === "ASSESSMENT" ? "ASSESSMENT" : "PRACTICE"}/>
+          : null}
+  </div>;
+  return <div className="tc-catalog-preview tc-catalog-preview--session">
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Xem trước giao diện {item.kind === "ASSESSMENT" ? "bài kiểm tra" : "câu hỏi"}</summary>
+      {open && (preview.isLoading ? <p role="status">Đang tải câu hỏi…</p>
+        : preview.error ? <p role="alert">{message(preview.error)} <button type="button" onClick={() => void preview.refetch()}>Thử lại</button></p>
+          : preview.data ? <TeacherExerciseSessionPreview preview={preview.data} mode={item.kind === "ASSESSMENT" ? "ASSESSMENT" : "PRACTICE"}/>
+            : null)}
+    </details>
+  </div>;
+}
+
 const CORE_HEADINGS: Record<CoreSection, { title: string; sticker: string; text: string }> = {
   classes: { title: "Lớp của tôi", sticker: "school", text: "Tạo lớp, chọn lớp đang làm việc và cập nhật thông tin lớp." },
   students: { title: "Danh sách lớp", sticker: "kids", text: "Thêm học sinh bằng tên đăng nhập hoặc cho học sinh rời lớp." },
   library: { title: "Chương trình và học liệu", sticker: "box", text: "Tra cứu chủ đề, bài học, kỹ năng và học liệu của lớp đang chọn." },
-  assignments: { title: "Quản lý bài tập", sticker: "tasks", text: "Giao bài luyện tập hoặc đánh giá và theo dõi tình trạng làm bài." },
+  assignments: { title: "Quản lý bài tập", sticker: "tasks", text: "Chọn bài trong kho học liệu để giao cho cả lớp và theo dõi tiến độ." },
 };
 
-function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCreate, composing, onToggleCompose }: {
+function CorePageHeading({ section, pendingApproval, showCreateClass, onToggleCreate, composing, onToggleCompose, studentCount }: {
   section: CoreSection; pendingApproval: boolean; showCreateClass: boolean; onToggleCreate: () => void;
-  composing: boolean; onToggleCompose: () => void;
+  composing: boolean; onToggleCompose: () => void; studentCount?: number;
 }) {
   const heading = CORE_HEADINGS[section];
   if (section === "classes") {
-    return <section className="hero tc-classes-hero" aria-labelledby="tc-classes-title">
-      <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
-      <CatBuddy lines={["Bấm 'Thêm học sinh' rồi gõ tên đăng nhập của bé là xong."]} />
-      <div className="tc-classes-hero-copy">
-        <span className="tc-classes-eyebrow">KHÔNG GIAN GIÁO VIÊN</span>
-        <h2 id="tc-classes-title">Lớp của tôi</h2>
-        <p>{heading.text}</p>
-        {!pendingApproval && <button type="button" className="btn yellow" onClick={onToggleCreate}>
-          <Plus aria-hidden="true" size={19} />{showCreateClass ? "Đóng tạo lớp" : "Tạo lớp"}
-        </button>}
-      </div>
-    </section>;
+    return <TeacherPageHeader tag="LỚP HỌC" title="Lớp của tôi" seed={1}
+      action={!pendingApproval && <button type="button" className="tv4-btn" onClick={onToggleCreate}>
+        <Plus aria-hidden="true" size={19} />{showCreateClass ? "Đóng tạo lớp" : "Tạo lớp"}
+      </button>} />;
   }
   if (section === "students") {
-    return <section className="hero tc-students-hero" aria-labelledby="tc-students-title">
-      <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
-      <CatBuddy lines={["Mình cùng xem bạn nào cần giúp hôm nay nhé!"]} />
-      <div className="tc-students-hero-copy">
-        <span className="tc-students-eyebrow">DANH SÁCH LỚP</span>
-        <h2 id="tc-students-title">Học sinh của tôi</h2>
-        <p>{heading.text}</p>
-      </div>
-    </section>;
+    return <TeacherPageHeader tag="DANH SÁCH LỚP" title="Học sinh của tôi" seed={2}
+      count={studentCount === undefined ? undefined : `${studentCount} học sinh`} />;
   }
-  if (section === "library") {
-    return <section className="hero tc-library-hero" aria-labelledby="tc-library-title">
-      <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
-      <CatBuddy lines={["Bấm một chủ đề, rồi chọn bài học để xem nội dung nhé!"]} />
-      <div className="tc-library-hero-copy">
-        <span className="tc-library-eyebrow">CHƯƠNG TRÌNH HỌC</span>
-        <h2 id="tc-library-title">Kho học liệu</h2>
-        <p>{heading.text}</p>
-      </div>
-    </section>;
-  }
+  if (section === "library") return null;
   if (section === "assignments") {
-    return <section className="hero tc-assignments-hero" aria-labelledby="tc-assignments-title">
-      <div dangerouslySetInnerHTML={{ __html: CLASS_SCENE }} style={{ display: "contents" }} />
-      <CatBuddy lines={["Muốn giao nhanh? Vào Kho học liệu, chọn bài rồi bấm 'Giao bài này'."]} />
-      <div className="tc-assignments-hero-copy">
-        <span className="tc-assignments-eyebrow">GIAO VÀ THEO DÕI BÀI</span>
-        <h2 id="tc-assignments-title">{composing ? "Giao bài mới" : heading.title}</h2>
-        <p>{heading.text}</p>
-        {!pendingApproval && <button type="button" className="btn yellow" onClick={onToggleCompose}>
-          {composing ? <ClipboardList aria-hidden="true" size={19} /> : <Plus aria-hidden="true" size={19} />}
-          {composing ? "Xem bài đã giao" : "Giao bài"}
-        </button>}
-      </div>
-    </section>;
+    return <TeacherPageHeader tag="GIAO VÀ THEO DÕI BÀI" title={composing ? "Giao bài mới" : heading.title} seed={3}
+      action={!pendingApproval && <button type="button" className="tv4-btn" onClick={onToggleCompose}>
+        {composing ? <ClipboardList aria-hidden="true" size={19} /> : <Plus aria-hidden="true" size={19} />}
+        {composing ? "Xem bài đã giao" : "Giao bài"}
+      </button>} />;
   }
-  return <CampusHeading title={composing && section === "assignments" ? "Giao bài mới" : heading.title}
-    sticker={heading.sticker} text={heading.text} />;
+  return <CampusHeading title={heading.title} sticker={heading.sticker} text={heading.text} />;
 }
 
 export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const campus = useTeacherCampus();
   const location = useLocation();
-  const appliedPrefill = useRef(false);
+  const navigate = useNavigate();
   const inCampus = Boolean(campus && section);
   const { profile } = useAuth();
   const pendingApproval =
@@ -316,12 +279,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const [showEnrollment, setShowEnrollment] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
   const [studentFilter, setStudentFilter] = useState<"ALL" | "ATTENTION" | "NOT_STARTED">("ALL");
-  const [profileStudent, setProfileStudent] = useState<{ id: number; name: string } | null>(null);
   const [studentToRemove, setStudentToRemove] = useState<{ id: number; name: string } | null>(null);
   const [assignmentToClose, setAssignmentToClose] = useState<number | null>(null);
   const [similarAssignment, setSimilarAssignment] = useState<SimilarAssignmentConfirmationRequired | null>(null);
-  const [classCodeCopied, setClassCodeCopied] = useState(false);
-  const classCodeCopyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [editName, setEditName] = useState("");
   const [editYear, setEditYear] = useState("");
 
@@ -331,6 +291,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [contentIds, setContentIds] = useState<number[]>([]);
+  const [assignmentLessonCode, setAssignmentLessonCode] = useState<string>();
   const [studentIds, setStudentIds] = useState<number[]>([]);
   const [availableFrom, setAvailableFrom] = useState("");
   const [dueAt, setDueAt] = useState("");
@@ -341,6 +302,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
   // Assigned list filter
   const [assignedKindFilter, setAssignedKindFilter] = useState<"ALL" | "PRACTICE" | "ASSESSMENT">("ALL");
+  const [assignedDueFilter, setAssignedDueFilter] = useState<"ALL" | "DUE_SOON" | "OVERDUE" | "NO_DUE">("ALL");
+  const [campusAssignmentFilter, setCampusAssignmentFilter] = useState<"ALL" | "PRACTICE" | "ASSESSMENT" | "UNAVAILABLE">("ALL");
+  const [selectedAssignment, setSelectedAssignment] = useState<number | null>(null);
   const [assignedShown, setAssignedShown] = useState(8);
   const [endedOpen, setEndedOpen] = useState(false);
 
@@ -351,6 +315,12 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const data = useTeacherData(classId, !pendingApproval);
   const Frame = inCampus ? Fragment : TeacherLayout;
   const selectedClass = data.classes.data?.find((item) => item.id === classId);
+
+  useEffect(() => {
+    if (section) setActiveTab(SECTION_TAB[section]);
+  }, [section]);
+  const availableGrades = data.grades.data ?? [];
+  const createGradeId = availableGrades.length === 1 ? availableGrades[0].id : gradeId;
   const allContent = useMemo(() => data.content.data ?? [], [data.content.data]);
   const allCurriculum = useMemo(() => data.curriculum.data ?? [], [data.curriculum.data]);
   const allStudents = useMemo(() => data.students.data ?? [], [data.students.data]);
@@ -401,18 +371,27 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     const studentId = Number(params.get("student"));
     if (section === "students" && studentId && allStudents.length) {
       const student = allStudents.find((item) => item.id === studentId);
-      if (student) setProfileStudent({ id: student.id, name: student.fullName });
+      if (student) {
+        const requestedFrom = (location.state as { from?: unknown } | null)?.from;
+        const from = typeof requestedFrom === "string" && requestedFrom.startsWith("/teacher")
+          ? requestedFrom
+          : "/teacher/students";
+        navigate(`/teacher/students/${student.id}/learning`, { replace: true, state: { from } });
+      }
     }
     if (section === "assignments" && assignmentId && allAssignments.length) {
       const item = allAssignments.find((entry) => entry.id === assignmentId);
       if (!item) return;
       setAssignedKindFilter("ALL");
+      setAssignedDueFilter("ALL");
+      setCampusAssignmentFilter("ALL");
+      setSelectedAssignment(assignmentId);
       setAssignedShown(allAssignments.length);
       if (item.status === "CLOSED") setEndedOpen(true);
       const timer = window.setTimeout(() => document.getElementById(`assignment-${assignmentId}`)?.scrollIntoView({ block: "center" }), 150);
       return () => window.clearTimeout(timer);
     }
-  }, [location.search, section, allStudents, allAssignments]);
+  }, [location.search, location.state, navigate, section, allStudents, allAssignments]);
 
   useEffect(() => {
     if (classId === null && data.classes.data?.length) {
@@ -427,26 +406,28 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     setStudentFilter("ALL");
     setShowEnrollment(false);
     setStudentToRemove(null);
-    setClassCodeCopied(false);
     setContentIds([]);
+    setAssignmentLessonCode(undefined);
     setStudentIds([]);
     setAssessmentSkillCode("");
   }, [selectedClass?.id, selectedClass?.name, selectedClass?.schoolYear]);
 
-  useEffect(() => () => {
-    if (classCodeCopyTimer.current) clearTimeout(classCodeCopyTimer.current);
-  }, []);
-
   useEffect(() => {
-    if (section !== "assignments" || appliedPrefill.current || !data.content.data || !selectedClass) return;
-    const state = location.state as { contentIds?: unknown; classId?: unknown } | null;
+    if (section !== "assignments" || !data.content.data || !selectedClass) return;
+    const state = location.state as { contentIds?: unknown; classId?: unknown; kind?: unknown; lessonCode?: unknown } | null;
     if (!state || !Array.isArray(state.contentIds) || state.classId !== classId) return;
-    appliedPrefill.current = true;
-    const valid = new Set(allContent.filter((item) => item.kind === "EXERCISE").map((item) => item.id));
-    setContentIds(state.contentIds.filter((id): id is number => typeof id === "number" && valid.has(id)));
-    setAssignMode("PRACTICE");
+    const kind = state.kind === "ASSESSMENT" ? "ASSESSMENT" : "PRACTICE";
+    const valid = new Set(allContent.filter((item) => item.kind === (kind === "ASSESSMENT" ? "ASSESSMENT" : "EXERCISE")).map((item) => item.id));
+    const nextIds = state.contentIds.filter((id): id is number => typeof id === "number" && valid.has(id));
+    if (!nextIds.length) return;
+    setContentIds(nextIds);
+    const firstSelected = allContent.find((item) => item.id === nextIds[0]);
+    setAssignmentLessonCode(typeof state.lessonCode === "string" ? state.lessonCode : firstSelected?.lessonCode ?? undefined);
+    setAssignMode(kind === "ASSESSMENT" ? "EXISTING_ASSESSMENT" : "PRACTICE");
     setActiveTab("assign");
-  }, [section, location.state, classId, allContent, data.content.data, selectedClass]);
+    // Consume the hand-over once; otherwise every refetch after assigning would re-select the same content.
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [section, location.state, location.pathname, location.search, classId, allContent, data.content.data, selectedClass, navigate]);
 
   // Derived exercises & assessments for UC-12 & UC-13
   const exercises = useMemo(
@@ -551,16 +532,22 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
       .filter((item): item is TeacherContent => Boolean(item));
   }, [allContent, contentIds]);
 
-  const filteredAssignments = useMemo(
-    () =>
-      allAssignments.filter(
-        (item) => assignedKindFilter === "ALL" || item.kind === assignedKindFilter,
-      ),
-    [allAssignments, assignedKindFilter],
-  );
+  const filteredAssignments = useMemo(() => allAssignments.filter((item) => {
+    if (assignedKindFilter !== "ALL" && item.kind !== assignedKindFilter) return false;
+    if (assignedDueFilter === "ALL") return true;
+    if (assignedDueFilter === "NO_DUE") return item.dueAt === null;
+    if (!item.dueAt) return false;
+    const dueTime = new Date(item.dueAt).getTime();
+    if (assignedDueFilter === "OVERDUE") return dueTime < Date.now();
+    return dueTime >= Date.now() && dueTime - Date.now() <= 3 * 86_400_000;
+  }), [allAssignments, assignedKindFilter, assignedDueFilter]);
   const isEnded = (item: (typeof allAssignments)[number]) => item.status === "CLOSED" || (item.dueAt !== null && new Date(item.dueAt).getTime() < Date.now());
   const openAssignments = filteredAssignments.filter((item) => !isEnded(item));
   const endedAssignments = filteredAssignments.filter(isEnded);
+  const unavailable = (item: (typeof allAssignments)[number]) => Boolean(item.availableFrom && new Date(item.availableFrom).getTime() > Date.now())
+    || Boolean(item.dueAt && new Date(item.dueAt).getTime() <= Date.now());
+  const campusAssignments = allAssignments.filter((item) => campusAssignmentFilter === "ALL"
+    || (campusAssignmentFilter === "UNAVAILABLE" ? unavailable(item) : item.kind === campusAssignmentFilter));
 
   async function action(work: () => Promise<unknown>, successText = "Đã lưu thành công.") {
     setNotice("");
@@ -631,7 +618,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     await action(async () => {
       const created = await teacherApi.createClass({
         name,
-        gradeId,
+        gradeId: createGradeId,
         schoolYear: year || undefined,
       });
       setClassId(created.id);
@@ -639,6 +626,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
       setYear("");
       setShowCreateClass(false);
       setActiveTab("students");
+      if (inCampus) navigate("/teacher/students");
     }, "Đã tạo lớp học mới.");
   }
 
@@ -656,6 +644,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     setTitle("");
     setDescription("");
     setContentIds([]);
+    setAssignmentLessonCode(undefined);
     setStudentIds([]);
     setAvailableFrom("");
     setDueAt("");
@@ -747,7 +736,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
       assignMode === "NEW_ASSESSMENT"
         ? `chọn đủ 5 câu hỏi (hiện ${contentIds.length}/5)`
         : assignMode === "EXISTING_ASSESSMENT"
-          ? "chọn 1 bài đánh giá"
+          ? "chọn 1 bài kiểm tra"
           : "chọn ít nhất 1 bài tập",
     );
   }
@@ -765,13 +754,33 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     const dueText = due ? `Hạn ${due.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}` : "Không đặt hạn";
     const actions = item.kind === "PRACTICE" && item.status === "PUBLISHED";
     return <article id={`assignment-${item.id}`} key={item.id} className="teacher-assigned-card">
-      <div className="teacher-assigned-head"><div><span className={`teacher-kind-badge teacher-kind-badge--${item.kind === "PRACTICE" ? "exercise" : "assessment"}`}>{item.kind === "PRACTICE" ? "Luyện tập" : "Đánh giá"}</span><strong>{stripSkillCode(item.title)}</strong>{skillName && <span className="tc-assignment-skill">{stripSkillCode(skillName)}</span>}</div>
+      <div className="teacher-assigned-head"><div><span className={`teacher-kind-badge teacher-kind-badge--${item.kind === "PRACTICE" ? "exercise" : "assessment"}`}>{item.kind === "PRACTICE" ? "Luyện tập" : "Kiểm tra"}</span><strong>{stripSkillCode(item.title)}</strong>{skillName && <span className="tc-assignment-skill">{stripSkillCode(skillName)}</span>}</div>
         <small className="teacher-muted" title={item.dueAt ?? undefined}>👥 {item.studentIds.length} · {dueText} {pastDue && <span className="tc-assignment-overdue">Quá hạn</span>}</small>
       </div>
-      {item.description?.trim() && <p className="teacher-assigned-desc">{item.description}</p>}
+      {item.description?.trim() && !item.description.trim().startsWith("Con tự làm bài kiểm tra để cô xem mình đã hiểu đến đâu") && <p className="teacher-assigned-desc">{item.description}</p>}
       <AssignmentStatus id={item.id} dueAt={item.dueAt} />
       {actions && <><div className="teacher-assigned-actions"><button className="button button--secondary" type="button" onClick={() => beginPracticeEdit(item)}>Sửa bài</button><button className="button button--secondary" type="button" onClick={() => void closePractice(item)}>Ngừng giao</button></div><details className="tc-assignment-menu"><summary aria-label="Hành động bài đã giao">⋯</summary><button type="button" onClick={() => beginPracticeEdit(item)}>Sửa bài</button><button type="button" onClick={() => void closePractice(item)}>Ngừng giao</button></details></>}
       {item.status === "CLOSED" && <small className="teacher-muted">Đã ngừng giao</small>}
+    </article>;
+  }
+
+  function renderCampusAssignmentCard(item: (typeof allAssignments)[number], index: number) {
+    const cats: MiniCatVariant[] = ["catemy", "orange", "pinkpatch", "yellow", "blue", "black"];
+    const now = Date.now();
+    const upcoming = item.status !== "CLOSED" && Boolean(item.availableFrom && new Date(item.availableFrom).getTime() > now);
+    const expired = Boolean(item.dueAt && new Date(item.dueAt).getTime() <= now);
+    const status = item.status === "CLOSED" ? "Đã ngừng giao" : expired ? "Hết hạn" : upcoming ? "Sắp mở" : "Đang mở";
+    const date = (value: string | null) => value ? new Date(value).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "Không giới hạn";
+    const open = selectedAssignment === item.id;
+    return <article key={item.id} id={`assignment-${item.id}`} className={`sav4-card tc-assignment-v4${unavailable(item) || item.status === "CLOSED" ? " is-unavailable" : ""}`}>
+      <button type="button" className="tc-assignment-v4-main" aria-expanded={open} onClick={() => setSelectedAssignment(open ? null : item.id)}><span className="sav4-card-top"><CatemyMiniCatSvg variant={cats[index % cats.length]} className="sav4-card-cat"/><span className="sav4-card-badges">
+        <span className={`sav4-pill${item.kind === "ASSESSMENT" ? " sav4-pill--assessment" : ""}`}>{item.kind === "PRACTICE" ? <Sparkles aria-hidden="true" size={14}/> : <ClipboardCheck aria-hidden="true" size={14}/>} {item.kind === "PRACTICE" ? "Luyện tập" : "Kiểm tra"}</span>
+        <span className="sav4-pill sav4-pill--class">{selectedClass?.name}</span><span className="sav4-pill sav4-pill--assigned">Đã giao</span><span className={`sav4-pill ${unavailable(item) || item.status === "CLOSED" ? "sav4-pill--muted" : "sav4-pill--done"}`}>{status}</span>
+      </span></span>
+      <span className="sav4-card-title">{stripSkillCode(item.title)}</span>
+      <span className="sav4-meta">{item.kind === "PRACTICE" && <span><span className="tc-assignment-meta-label">Số câu hỏi</span><strong>{item.contentIds.length} câu</strong></span>}<span><span className="tc-assignment-meta-label"><CalendarClock aria-hidden="true" size={14}/> Ngày giao</span><strong>{date(item.assignedAt)}</strong></span>{item.availableFrom && <span><span className="tc-assignment-meta-label"><CalendarClock aria-hidden="true" size={14}/> Mở từ</span><strong>{date(item.availableFrom)}</strong></span>}<span><span className="tc-assignment-meta-label"><Clock3 aria-hidden="true" size={14}/> Hạn nộp</span><strong>{date(item.dueAt)}</strong></span><span><span className="tc-assignment-meta-label"><Users aria-hidden="true" size={14}/> Học sinh</span><strong>{item.studentIds.length} học sinh</strong></span></span>
+      <span className="tc-assignment-v4-button">{open ? "Ẩn tiến độ" : "Xem tiến độ"}</span></button>
+      {open && <div className="tc-assignment-v4-detail"><AssignmentStatus id={item.id} dueAt={item.dueAt}/>{item.kind === "PRACTICE" && item.status === "PUBLISHED" && <div className="teacher-assigned-actions"><button className="button button--secondary" type="button" onClick={() => beginPracticeEdit(item)}>Sửa bài</button><button className="button button--secondary" type="button" onClick={() => void closePractice(item)}>Ngừng giao</button></div>}</div>}
     </article>;
   }
 
@@ -781,12 +790,25 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
         {inCampus && section && (
           <CorePageHeading section={section} pendingApproval={pendingApproval}
             showCreateClass={showCreateClass} onToggleCreate={() => setShowCreateClass((open) => !open)}
-            composing={activeTab === "assign"} onToggleCompose={() => setActiveTab((tab) => (tab === "assign" ? "assigned" : "assign"))} />
+            composing={activeTab === "assign"} studentCount={allStudents.length} onToggleCompose={() => {
+              if (activeTab === "assign") {
+                setContentIds([]);
+                setAssignmentLessonCode(undefined);
+                setActiveTab("assigned");
+              } else {
+                setContentIds([]);
+                setAssignmentLessonCode(undefined);
+                setAssignMode("PRACTICE");
+                setNotice("");
+                setActiveTab("assign");
+                navigate("/teacher/assignments", { replace: true, state: null });
+              }
+            }} />
         )}
         {!inCampus && <section className="hero teacher-hero">
           <div>
             <h1>Lớp học của tôi</h1>
-            <p>Quản lý lớp, tra cứu chương trình theo chủ đề và giao bài luyện tập / đánh giá.</p>
+            <p>Quản lý lớp, tra cứu chương trình theo chủ đề và giao bài luyện tập / kiểm tra.</p>
           </div>
           {!pendingApproval && (
             <button
@@ -842,21 +864,21 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                       onChange={(event) => setName(event.target.value)}
                     />
                   </label>
-                  <label>
+                  {availableGrades.length > 0 && <label>
                     Khối lớp
                     <select
                       required
-                      value={gradeId}
+                      value={createGradeId}
                       onChange={(event) => setGradeId(Number(event.target.value))}
                     >
-                      <option value={0}>Chọn khối lớp</option>
+                      {availableGrades.length > 1 && <option value={0}>Chọn khối lớp</option>}
                       {data.grades.data?.map((grade) => (
                         <option key={grade.id} value={grade.id}>
                           {grade.name}
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </label>}
                   <label>
                     Năm học (không bắt buộc)
                     <input
@@ -866,7 +888,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                       onChange={(event) => setYear(event.target.value)}
                     />
                   </label>
-                  <button className="button" disabled={busy || gradeId === 0} type="submit">
+                  <button className="button" disabled={busy || createGradeId === 0} type="submit">
                     Tạo lớp
                   </button>
                 </form>
@@ -890,12 +912,13 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                         setContentIds([]);
                         setStudentIds([]);
                         setAssessmentSkillCode("");
+                        if (inCampus && section === "classes") navigate("/teacher/students");
                       }}
                     >
-                      {inCampus && section === "classes" && <span className="tc-class-icon"><Sticker name="school" /></span>}
+                      {inCampus && section === "classes" && <TeacherCat seed={item.id} />}
                       <strong>{item.name}</strong>
                       <span>
-                        {item.studentCount} học sinh · {item.schoolYear ?? "Chưa đặt năm học"}
+                        {item.studentCount} học sinh{item.schoolYear ? ` · ${item.schoolYear}` : ""}
                       </span>
                     </button>
                   ))}
@@ -950,21 +973,6 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                   <div className="teacher-tab-stack">
                     {(!inCampus || section === "classes") && <section className={`card teacher-panel${inCampus && section === "classes" ? " tc-classes-details" : ""}`}>
                       <h2>{inCampus && section === "classes" && <Sticker name="tasks" />}Thông tin lớp</h2>
-                      {inCampus && section === "classes" && <div className="tc-class-code-ticket">
-                        <div><small>Mã hệ thống</small><strong title={selectedClass.classCode}>{shortClassCode(selectedClass.classCode)}</strong></div>
-                        <button type="button" aria-label="Sao chép mã lớp" title="Sao chép mã lớp" onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(selectedClass.classCode);
-                            setClassCodeCopied(true);
-                            if (classCodeCopyTimer.current) clearTimeout(classCodeCopyTimer.current);
-                            classCodeCopyTimer.current = setTimeout(() => setClassCodeCopied(false), 2000);
-                          } catch {
-                            setNoticeIsError(true);
-                            setNotice("Không thể sao chép mã lớp trên trình duyệt này.");
-                          }
-                        }}><Copy aria-hidden="true" size={17} /></button>
-                        {classCodeCopied && <span role="status">Đã sao chép</span>}
-                      </div>}
                       <form
                         className="teacher-inline"
                         onSubmit={(event) => {
@@ -1052,7 +1060,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                       ) : (
                         <>
                           {inCampus && section === "students" && <div className="tc-students-controls">
-                            <label className="tc-students-search"><Search aria-hidden="true" size={18}/><input type="search" placeholder="Tìm theo tên hoặc username…" aria-label="Tìm học sinh theo tên hoặc tên đăng nhập" value={studentSearch} onChange={(event) => setStudentSearch(event.target.value)}/></label>
+                            <label className="tc-students-search"><Search aria-hidden="true" size={18}/><input type="search" placeholder="Tìm học sinh…" aria-label="Tìm học sinh theo tên hoặc tên đăng nhập" value={studentSearch} onChange={(event) => setStudentSearch(event.target.value)}/></label>
                             <div className="tc-students-filters" role="group" aria-label="Lọc học sinh">
                               {([ ["ALL", "Tất cả"], ["ATTENTION", "Cần chú ý"], ["NOT_STARTED", "Chưa bắt đầu"] ] as const).map(([key, label]) => <button key={key} type="button" className={studentFilter === key ? "is-active" : ""} aria-pressed={studentFilter === key} onClick={() => setStudentFilter(key)}>{label}</button>)}
                             </div>
@@ -1067,17 +1075,17 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                               const completion = progress && progress.assignedWork > 0 ? Math.round(progress.completedWork / progress.assignedWork * 100) : 0;
                               return <li key={student.id}>
                                 <article className="tc-student-card">
-                                  <button className="tc-student-card-open" type="button" onClick={() => setProfileStudent({ id: student.id, name: student.fullName })} aria-label={`Mở hồ sơ học tập của ${student.fullName}`}>
-                                    <div className="tc-student-identity"><span className="tc-students-avatar" aria-hidden="true">{studentInitials(displayStudentName(student.fullName))}</span><span className="tc-students-person-copy"><strong>{displayStudentName(student.fullName)}</strong><small>Tên đăng nhập: {student.username}</small></span>
+                                  <Link className="tc-student-card-open" to={`/teacher/students/${student.id}/learning`} state={{ from: `${location.pathname}${location.search}` }} aria-label={`Mở hồ sơ học tập của ${student.fullName}`}>
+                                    <div className="tc-student-identity"><TeacherCat seed={student.id} className="tv4-cat tc-students-cat" /><span className="tc-students-person-copy"><strong>{displayStudentName(student.fullName)}</strong></span>
                                       {needsAttention && <span className="tc-student-badge is-attention">Cần chú ý</span>}{!needsAttention && notStarted && <span className="tc-student-badge">Chưa bắt đầu</span>}
                                     </div>
                                     <div className="tc-student-metrics">
-                                      <span><ClipboardCheck aria-hidden="true" size={15}/> {progress ? `${progress.completedWork}/${progress.assignedWork} bài đã làm` : classProgress.isLoading ? "Đang tải dữ liệu…" : "Chưa có dữ liệu"}</span>
+                                      <span><ClipboardCheck aria-hidden="true" size={15}/> {progress ? `${progress.completedWork}/${progress.assignedWork} bài` : classProgress.isLoading ? "Đang tải…" : "—"}</span>
                                       {progress?.assignedWork ? <span className="tc-student-progress" role="img" aria-label={`Hoàn thành ${completion}% bài được giao`}><i style={{ width: `${completion}%` }}/></span> : null}
-                                      <span><Award aria-hidden="true" size={15}/> {progress ? `${progress.masteredSkills} kỹ năng thành thạo` : "Chưa có dữ liệu"}</span>
-                                      <span><Sparkles aria-hidden="true" size={15}/> {progress?.practiceAccuracyPercent !== null && progress?.practiceAccuracyPercent !== undefined ? `Độ chính xác luyện tập ${progress.practiceAccuracyPercent}%` : "Chưa có dữ liệu"}</span>
+                                      <span><Award aria-hidden="true" size={15}/> {progress ? `${progress.masteredSkills} kỹ năng thành thạo` : "—"}</span>
+                                      <span><Sparkles aria-hidden="true" size={15}/> {progress?.practiceAccuracyPercent !== null && progress?.practiceAccuracyPercent !== undefined ? `${progress.practiceAccuracyPercent}% câu đúng` : "—"}</span>
                                     </div>
-                                  </button>
+                                  </Link>
                                   <details className="tc-student-menu"><summary aria-label={`Tùy chọn của ${student.fullName}`}><MoreHorizontal aria-hidden="true" size={20}/></summary><button type="button" disabled={busy} onClick={() => setStudentToRemove({ id: student.id, name: student.fullName })}>Rời lớp</button></details>
                                 </article>
                               </li>;
@@ -1095,9 +1103,29 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                   </div>
                 )}
 
-                {activeTab === "curriculum" && <LibraryExplorer curriculum={allCurriculum} content={allContent} classId={classId ?? 0} loading={data.curriculum.isLoading || data.content.isLoading} error={data.curriculum.error ? message(data.curriculum.error) : data.content.error ? message(data.content.error) : undefined} renderPreview={(id) => <MaterialPreviewDetails classId={classId ?? 0} materialId={id} />} />}
+                {activeTab === "curriculum" && (inCampus && section === "library" ? <TeacherLibraryCampus curriculum={allCurriculum} content={allContent} classId={classId ?? 0} loading={data.curriculum.isLoading || data.content.isLoading} error={data.curriculum.error ? message(data.curriculum.error) : data.content.error ? message(data.content.error) : undefined} renderPreview={(id) => <MaterialPreviewDetails classId={classId ?? 0} materialId={id} initiallyOpen />} renderContentPreview={(item) => <ContentPreviewDetails classId={classId ?? 0} item={item} initiallyOpen />} renderPracticePreview={(items) => <PracticePreviewDetails classId={classId ?? 0} items={items}/>} /> : <LibraryExplorer curriculum={allCurriculum} content={allContent} classId={classId ?? 0} loading={data.curriculum.isLoading || data.content.isLoading} error={data.curriculum.error ? message(data.curriculum.error) : data.content.error ? message(data.content.error) : undefined} renderPreview={(id) => <MaterialPreviewDetails classId={classId ?? 0} materialId={id} />} renderContentPreview={(item) => <ContentPreviewDetails classId={classId ?? 0} item={item} />} />)}
 
-                {activeTab === "assign" && (
+                {activeTab === "assign" && inCampus && section === "assignments" && editingAssignmentId === null && contentIds.length === 0 ? (
+                  <div className="tc-assignments-catalog">
+                    <TeacherLibraryCampus
+                      curriculum={allCurriculum}
+                      content={allContent}
+                      classId={classId ?? 0}
+                      loading={data.curriculum.isLoading || data.content.isLoading}
+                      error={data.curriculum.error ? message(data.curriculum.error) : data.content.error ? message(data.content.error) : undefined}
+                      renderPreview={(id) => <MaterialPreviewDetails classId={classId ?? 0} materialId={id} initiallyOpen />}
+                      renderContentPreview={(item) => <ContentPreviewDetails classId={classId ?? 0} item={item} initiallyOpen />}
+                      renderPracticePreview={(items) => <PracticePreviewDetails classId={classId ?? 0} items={items} />}
+                      assignmentFlow
+                      onSelectAssignmentContent={(kind, lessonCode, ids) => {
+                        setAssignMode(kind === "PRACTICE" ? "PRACTICE" : "EXISTING_ASSESSMENT");
+                        setAssignmentLessonCode(lessonCode);
+                        setContentIds(ids);
+                        setNotice("");
+                      }}
+                    />
+                  </div>
+                ) : activeTab === "assign" && (
                   <section className={`card teacher-panel${inCampus && section === "assignments" ? " tc-assignments-compose" : ""}`}>
                     <h2>{editingAssignmentId === null ? "Tạo và giao bài" : "Chỉnh sửa bài luyện tập"} cho {selectedClass.name}</h2>
 
@@ -1106,7 +1134,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                         Câu hỏi, người nhận và thời gian chỉ có thể thay đổi trước lượt làm đầu tiên. Sau đó hệ thống giữ nguyên nội dung để bảo toàn lịch sử.
                       </p>
                     )}
-                    {editingAssignmentId === null && <div className="teacher-mode-grid" role="radiogroup" aria-label="Chọn hình thức giao bài">
+                    {(!inCampus || editingAssignmentId !== null) && editingAssignmentId === null && <div className="teacher-mode-grid" role="radiogroup" aria-label="Chọn hình thức giao bài">
                       <button
                         type="button"
                         role="radio"
@@ -1126,7 +1154,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                         onClick={() => switchAssignMode("EXISTING_ASSESSMENT")}
                       >
                         <ClipboardCheck aria-hidden="true" size={20} />
-                        <strong>Giao bài đánh giá có sẵn</strong>
+                        <strong>Giao bài kiểm tra có sẵn</strong>
                         <small>Chọn 1 bài kiểm tra đã xuất bản cho khối lớp</small>
                       </button>
                       <button
@@ -1137,12 +1165,18 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                         onClick={() => switchAssignMode("NEW_ASSESSMENT")}
                       >
                         <Plus aria-hidden="true" size={20} />
-                        <strong>Tạo bài đánh giá 5 câu</strong>
+                        <strong>Tạo bài kiểm tra 5 câu</strong>
                         <small>Chọn 1 kỹ năng rồi chọn đúng 5 câu hỏi đã duyệt</small>
                       </button>
                     </div>}
 
-                    <form onSubmit={assign} className="teacher-form">
+                    {inCampus && editingAssignmentId === null ? <TeacherLessonAssignment curriculum={allCurriculum} content={allContent} classes={data.classes.data ?? []} selectedClassId={classId ?? 0} studentCount={allStudents.length} busy={busy} initialLessonCode={assignmentLessonCode ?? selectedContentItems[0]?.lessonCode ?? undefined} initialKind={assignMode === "EXISTING_ASSESSMENT" ? "ASSESSMENT" : "PRACTICE"} initialContentIds={contentIds} onClassChange={(nextClassId) => { setClassId(nextClassId); setAssignmentLessonCode(undefined); setContentIds([]); }} onChooseFromLibrary={() => { setAssignmentLessonCode(undefined); setContentIds([]); setNotice(""); }} onAssign={(kind, generatedTitle, ids, due) => {
+                      if (classId === null) return;
+                      void action(async () => {
+                        await confirmSimilarAssignment((confirmed) => teacherApi.createAssignment({ classroomId: classId, title: generatedTitle, kind, contentIds: ids, studentIds: allStudents.map((student) => student.id), dueAt: new Date(due).toISOString() }, confirmed));
+                        clearAssignmentForm();
+                      }, "Đã giao bài cho lớp.");
+                    }}/> : <form onSubmit={assign} className="teacher-form">
                       <div className="teacher-two-col">
                         <label>
                           Tiêu đề bài giao
@@ -1295,11 +1329,11 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
                       {assignMode === "EXISTING_ASSESSMENT" && (
                         <fieldset className="teacher-picker-box">
-                          <legend>Chọn 1 bài đánh giá đã xuất bản</legend>
+                          <legend>Chọn 1 bài kiểm tra đã xuất bản</legend>
                           {!publishedAssessments.length ? (
                             <p className="teacher-empty">
-                              Chưa có bài đánh giá xuất bản cho khối lớp này. Bạn có thể chuyển sang
-                              chế độ <strong>Tạo bài đánh giá 5 câu</strong>.
+                              Chưa có bài kiểm tra xuất bản cho khối lớp này. Bạn có thể chuyển sang
+                              chế độ <strong>Tạo bài kiểm tra 5 câu</strong>.
                             </p>
                           ) : (
                             <div className="teacher-assessment-cards">
@@ -1319,7 +1353,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                                     <span className="teacher-pick-copy">
                                       <strong>{item.title}</strong>
                                       <small>
-                                        {item.skillName ?? "Bài đánh giá"}
+                                        {item.skillName ?? "Bài kiểm tra"}
                                         {formatActiveSet(item) ? ` · ${formatActiveSet(item)}` : ""}
                                       </small>
                                     </span>
@@ -1333,10 +1367,10 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
 
                       {assignMode === "NEW_ASSESSMENT" && (
                         <fieldset className="teacher-picker-box">
-                          <legend>Tạo bài đánh giá mới từ 5 câu hỏi cùng 1 kỹ năng</legend>
+                          <legend>Tạo bài kiểm tra mới từ 5 câu hỏi cùng 1 kỹ năng</legend>
                           <div className="teacher-assessment-builder-head">
                             <label>
-                              Bước 1 · Chọn kỹ năng của bài đánh giá
+                              Bước 1 · Chọn kỹ năng của bài kiểm tra
                               <select
                                 value={assessmentSkillCode}
                                 onChange={(event) => {
@@ -1381,13 +1415,13 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                                 className="teacher-link-btn"
                                 onClick={() => switchAssignMode("EXISTING_ASSESSMENT")}
                               >
-                                Chuyển sang Giao bài đánh giá có sẵn
+                                Chuyển sang Giao bài kiểm tra có sẵn
                               </button>
                             </div>
                           ) : assessmentSkillExercises.length < 5 ? (
                             <p role="alert" className="teacher-empty">
                               Kỹ năng này mới có {assessmentSkillExercises.length} câu hỏi đã duyệt
-                              (cần tối thiểu 5 câu để tạo bài đánh giá). Hãy chọn kỹ năng khác.
+                              (cần tối thiểu 5 câu để tạo bài kiểm tra). Hãy chọn kỹ năng khác.
                             </p>
                           ) : (
                             <div className="teacher-picker-scroll">
@@ -1536,16 +1570,22 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                           {editingAssignmentId !== null
                             ? "Lưu thay đổi"
                             : assignMode === "NEW_ASSESSMENT"
-                            ? "Tạo và giao bài đánh giá"
+                            ? "Tạo và giao bài kiểm tra"
                             : "Giao bài ngay"}
                         </button>
                       </div>
-                    </form>
+                    </form>}
                   </section>
                 )}
 
                 {activeTab === "assigned" && (
                   <section className={`card teacher-panel${inCampus && section === "assignments" ? " tc-assignments-list" : ""}`}>
+                    {inCampus && section === "assignments" ? <>
+                      <div className="tc-assignment-v4-heading"><h2>Bài đã giao ({allAssignments.length})</h2><div className="tc-assignment-v4-filters" role="group" aria-label="Lọc bài đã giao">
+                        {([ ["ALL", "Tất cả"], ["PRACTICE", "Luyện tập"], ["ASSESSMENT", "Kiểm tra"], ["UNAVAILABLE", "Sắp mở / Hết hạn"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={campusAssignmentFilter === key} onClick={() => { setCampusAssignmentFilter(key); setAssignedShown(8); setSelectedAssignment(null); }}>{label}<span>{key === "ALL" ? allAssignments.length : key === "UNAVAILABLE" ? allAssignments.filter(unavailable).length : allAssignments.filter((item) => item.kind === key).length}</span></button>)}
+                      </div></div>
+                      {data.assignments.error ? <p role="alert">{message(data.assignments.error)}</p> : data.assignments.isLoading ? <p role="status">Đang tải bài giao…</p> : !campusAssignments.length ? <p className="teacher-empty">Chưa có bài đã giao nào trong mục này.</p> : <><div className="tc-assignment-v4-grid">{campusAssignments.slice(0, assignedShown).map(renderCampusAssignmentCard)}</div><Paginator shown={assignedShown} total={campusAssignments.length} step={8} onMore={() => setAssignedShown((count) => count + 8)}/></>}
+                    </> : <>
                     <div className="teacher-panel-header">
                       <h2>Bài đã giao ({allAssignments.length})</h2>
                       <div className="teacher-filter-pills" role="group" aria-label="Lọc bài đã giao">
@@ -1553,7 +1593,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                           [
                             ["ALL", "Tất cả"],
                             ["PRACTICE", "Luyện tập"],
-                            ["ASSESSMENT", "Đánh giá"],
+                            ["ASSESSMENT", "Kiểm tra"],
                           ] as Array<["ALL" | "PRACTICE" | "ASSESSMENT", string]>
                         ).map(([key, label]) => (
                           <button
@@ -1567,6 +1607,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                           </button>
                         ))}
                       </div>
+                      <label className="tc-assignment-due-filter">Hạn hoàn thành<select aria-label="Lọc bài theo hạn hoàn thành" value={assignedDueFilter} onChange={(event) => { setAssignedDueFilter(event.target.value as typeof assignedDueFilter); if (event.target.value === "OVERDUE") setEndedOpen(true); }}>
+                        <option value="ALL">Mọi hạn</option><option value="DUE_SOON">Sắp đến hạn · 3 ngày</option><option value="OVERDUE">Quá hạn</option><option value="NO_DUE">Không đặt hạn</option>
+                      </select></label>
                     </div>
 
                     {data.assignments.error && (
@@ -1579,16 +1622,16 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                     ) : (
                       <div className="teacher-assigned-list">
                         <div className="tc-assignment-group"><h3>Đang mở ({openAssignments.length})</h3>{openAssignments.slice(0, assignedShown).map(renderAssignmentCard)}<Paginator shown={assignedShown} total={openAssignments.length} step={8} onMore={() => setAssignedShown((count) => count + 8)} /></div>
-                        {endedAssignments.length > 0 && <div className="tc-assignment-group"><button type="button" className="tc-ended-toggle" aria-expanded={endedOpen} onClick={() => setEndedOpen((open) => !open)}>Đã kết thúc ({endedAssignments.length}) {endedOpen ? "▴" : "▾"}</button>{endedOpen && <>{endedAssignments.slice(0, assignedShown).map(renderAssignmentCard)}<Paginator shown={assignedShown} total={endedAssignments.length} step={8} onMore={() => setAssignedShown((count) => count + 8)} /></>}</div>}
+                        {endedAssignments.length > 0 && <div className="tc-assignment-group">{assignedDueFilter === "OVERDUE" ? <h3>Quá hạn ({endedAssignments.length})</h3> : <button type="button" className="tc-ended-toggle" aria-expanded={endedOpen} onClick={() => setEndedOpen((open) => !open)}>Đã kết thúc ({endedAssignments.length}) {endedOpen ? "▴" : "▾"}</button>}{(endedOpen || assignedDueFilter === "OVERDUE") && <>{endedAssignments.slice(0, assignedShown).map(renderAssignmentCard)}<Paginator shown={assignedShown} total={endedAssignments.length} step={8} onMore={() => setAssignedShown((count) => count + 8)} /></>}</div>}
                       </div>
                     )}
+                    </>}
                   </section>
                 )}
               </>
             )}
           </>
         )}
-        {profileStudent && <StudentLearningDrawer studentId={profileStudent.id} studentName={profileStudent.name} onClose={() => setProfileStudent(null)} />}
         <ConfirmDialog open={studentToRemove !== null} title="Rời lớp?" confirmLabel="Rời lớp" cancelLabel="Hủy" tone="danger" busy={busy}
           onCancel={() => setStudentToRemove(null)} onConfirm={() => {
             if (!studentToRemove || classId === null) return;

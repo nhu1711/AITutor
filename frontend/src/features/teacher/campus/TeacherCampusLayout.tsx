@@ -1,67 +1,97 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  BookOpen, ChartNoAxesCombined, ChevronDown, KeyRound, LayoutDashboard, LibraryBig, Lightbulb, LogOut,
-  Menu, School, SearchCheck, Users,
+  BarChart3, BookOpen, ChevronDown, ChevronRight, HeartHandshake, LayoutDashboard, LogOut, Menu, KeyRound, School, UserRound, X,
 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../app/auth";
 import { authApi } from "../../auth/api/authApi";
+import { CatemyAvatarSvg } from "../../../components/ui/CatemyMascot";
+import { AccountMenu } from "../../teacher-parent/components";
+import { teacherApi } from "../api/teacherApi";
 import { TeacherClassProvider, useTeacherCampus } from "./TeacherClassContext";
-import { CatBuddy } from "./CatBuddy";
+// Student header look (Như). Imported only, never edited, so the Student side is untouched.
+import "../../../components/layout/studentHeaderV4.css";
 import "./assets/style.scoped.css";
 import "./assets/ui.scoped.css";
 import "./assets/motion.scoped.css";
 import "./assets/campus.scoped.css";
 import "./teacherCampus.css";
+import "./teacherHeader.css";
 
-type NavItem = { to: string; label: string; icon: ReactNode; end?: boolean };
+type TabKey = "overview" | "classes" | "teaching" | "support" | "reports";
+type Tab = {
+  label: string; to: string; color: string; tone: string; icon: ReactNode;
+  match: (pathname: string) => boolean;
+  subLinks: Array<{ label: string; to: string; match: (pathname: string) => boolean }>;
+};
 
-const MAIN: NavItem[] = [
-  { to: "/teacher", label: "Tổng quan", icon: <LayoutDashboard aria-hidden="true" size={20} />, end: true },
-  { to: "/teacher/classes", label: "Lớp học", icon: <School aria-hidden="true" size={20} /> },
-  { to: "/teacher/students", label: "Học sinh", icon: <Users aria-hidden="true" size={20} /> },
+const icon = (Component: typeof BookOpen) => <Component aria-hidden="true" size={17} />;
+const starts = (...prefixes: string[]) => (pathname: string) => prefixes.some((prefix) => pathname.startsWith(prefix));
+
+export const TEACHER_TABS: Record<TabKey, Tab> = {
+  overview: {
+    label: "Tổng quan", to: "/teacher", color: "#00b86b", tone: "is-yellow", icon: icon(LayoutDashboard),
+    match: (pathname) => pathname === "/teacher" || pathname === "/teacher/",
+    subLinks: [{ label: "Trang chủ", to: "/teacher", match: (pathname) => pathname === "/teacher" || pathname === "/teacher/" }],
+  },
+  classes: {
+    label: "Lớp học", to: "/teacher/classes", color: "#ff6b00", tone: "is-sky", icon: icon(School),
+    match: starts("/teacher/classes", "/teacher/students"),
+    subLinks: [
+      { label: "Lớp học", to: "/teacher/classes", match: starts("/teacher/classes") },
+      { label: "Học sinh", to: "/teacher/students", match: starts("/teacher/students") },
+    ],
+  },
+  teaching: {
+    label: "Giảng dạy", to: "/teacher/library", color: "#2563eb", tone: "is-emerald", icon: icon(BookOpen),
+    match: starts("/teacher/library", "/teacher/assignments"),
+    subLinks: [
+      { label: "Kho học liệu", to: "/teacher/library", match: starts("/teacher/library") },
+      { label: "Bài tập đã giao", to: "/teacher/assignments", match: starts("/teacher/assignments") },
+    ],
+  },
+  support: {
+    label: "Hỗ trợ học sinh", to: "/teacher/errors", color: "#7c00ff", tone: "is-coral", icon: icon(HeartHandshake),
+    match: starts("/teacher/errors"),
+    subLinks: [{ label: "Cần hỗ trợ", to: "/teacher/errors", match: starts("/teacher/errors") }],
+  },
+  reports: {
+    label: "Báo cáo", to: "/teacher/reports", color: "#e11d8f", tone: "is-sky", icon: icon(BarChart3),
+    match: starts("/teacher/reports"),
+    subLinks: [{ label: "Báo cáo tiến độ", to: "/teacher/reports", match: starts("/teacher/reports") }],
+  },
+};
+const ORDER = Object.keys(TEACHER_TABS) as TabKey[];
+const ACCOUNT_ITEMS = [
+  { to: "/teacher/account", label: "Thông tin cá nhân", icon: <UserRound aria-hidden="true" size={18} /> },
+  { to: "/teacher/reports", label: "Tiến độ của lớp", icon: <BarChart3 aria-hidden="true" size={18} /> },
+  { to: "/change-password", label: "Đổi mật khẩu", icon: <KeyRound aria-hidden="true" size={18} /> },
 ];
-const TEACHING: NavItem[] = [
-  { to: "/teacher/assignments", label: "Bài tập", icon: <BookOpen aria-hidden="true" size={20} /> },
-  { to: "/teacher/library", label: "Kho học liệu", icon: <LibraryBig aria-hidden="true" size={20} /> },
-  { to: "/teacher/reports", label: "Báo cáo", icon: <ChartNoAxesCombined aria-hidden="true" size={20} /> },
-];
-const SUPPORT: NavItem[] = [
-  { to: "/teacher/errors", label: "Phân tích lỗi", icon: <SearchCheck aria-hidden="true" size={20} /> },
-  { to: "/teacher/recommendations", label: "Đề xuất ôn tập", icon: <Lightbulb aria-hidden="true" size={20} /> },
-];
-const ALL = [...MAIN, ...TEACHING, ...SUPPORT];
+
+export function resolveTeacherTab(pathname: string): TabKey {
+  return ORDER.find((key) => TEACHER_TABS[key].match(pathname)) ?? "overview";
+}
 
 export function teacherPageTitle(pathname: string) {
-  const match = [...ALL].sort((a, b) => b.to.length - a.to.length)
-    .find((item) => (item.end ? pathname === item.to || pathname === `${item.to}/` : pathname.startsWith(item.to)));
-  return match?.label ?? "Giáo viên";
+  if (pathname === "/teacher/account") return "Thông tin cá nhân";
+  const tab = TEACHER_TABS[resolveTeacherTab(pathname)];
+  return tab.subLinks.find((item) => item.match(pathname))?.label ?? tab.label;
 }
 
-function initials(name: string) {
-  const parts = name.replace(/[^\p{L}\p{N} ._-]/gu, "").split(/[ ._-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "G") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
-}
-
-const today = () => new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
-
-function ClassPicker() {
+/** Khối lớp → Lớp: the Teacher version of Student's "Khối lớp & Môn học" dropdown. */
+function ClassMenu({ closeSignal }: { closeSignal: string }) {
   const campus = useTeacherCampus();
-  if (!campus || campus.pendingApproval || campus.classes.length === 0) return null;
-  return (
-    <select id="choose" aria-label="Chọn lớp" value={campus.classId ?? ""}
-      onChange={(event) => campus.setClassId(Number(event.target.value))}>
-      {campus.classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select>
-  );
-}
-
-function ProfileMenu({ name, logout }: { name: string; logout: () => void }) {
   const [open, setOpen] = useState(false);
+  const [gradeId, setGradeId] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const location = useLocation();
-  useEffect(() => { setOpen(false); }, [location.pathname]);
+  const grades = useQuery({ queryKey: ["teacher", "grades"], queryFn: teacherApi.grades, enabled: open, retry: false });
+  const curriculum = useQuery({
+    queryKey: ["teacher", campus?.classId, "curriculum"], queryFn: () => teacherApi.curriculum(campus?.classId ?? 0),
+    enabled: open && Boolean(campus?.classId), retry: false,
+  });
+
+  useEffect(() => { setOpen(false); setGradeId(null); }, [closeSignal]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
@@ -70,20 +100,59 @@ function ProfileMenu({ name, logout }: { name: string; logout: () => void }) {
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [open]);
+
+  const classes = useMemo(() => campus?.classes ?? [], [campus?.classes]);
+  const selected = classes.find((item) => item.id === campus?.classId);
+  const gradeName = (id: number) => grades.data?.find((grade) => grade.id === id)?.name ?? `Khối ${id}`;
+  const gradeIds = useMemo(() => [...new Set(classes.map((item) => item.gradeId))].sort((a, b) => a - b), [classes]);
+  if (!campus || campus.pendingApproval) return null;
+  const activeGrade = gradeId ?? selected?.gradeId ?? null;
+  const subjects = [...new Set((curriculum.data ?? []).map((item) => item.subjectName))];
+  const showSubjects = selected !== undefined && activeGrade === selected.gradeId;
+
   return (
-    <div className="tc-profile" ref={root}>
-      <button type="button" className="profile" aria-haspopup="menu" aria-expanded={open}
-        aria-label="Tài khoản giáo viên" onClick={() => setOpen((value) => !value)}>
-        <span className="avatar teacher" aria-hidden="true">{initials(name)}</span>
-        <span className="tc-profile-name">{name}<small>Giáo viên</small></span>
-        <ChevronDown aria-hidden="true" size={18} />
+    <div className="student-v4-dropdown" ref={root}>
+      <button type="button" className={`student-v4-dropdown-trigger${open ? " is-open" : ""}`} aria-expanded={open}
+        aria-controls="teacher-class-menu" aria-label="Chọn lớp" onClick={() => setOpen((value) => !value)}>
+        <span>{selected ? `${gradeName(selected.gradeId)} · ${selected.name}` : "Khối lớp & Lớp"}</span>
+        <ChevronDown aria-hidden="true" size={16} />
       </button>
       {open && (
-        <div className="tc-profile-menu" role="menu" aria-label="Tài khoản giáo viên">
-          <Link role="menuitem" to="/change-password"><KeyRound aria-hidden="true" size={18} />Đổi mật khẩu</Link>
-          <button role="menuitem" type="button" className="tc-logout" onClick={logout}>
-            <LogOut aria-hidden="true" size={18} />Đăng xuất
-          </button>
+        <div id="teacher-class-menu" className={`student-v4-dropdown-panel${activeGrade !== null ? " is-expanded" : ""}${showSubjects ? " tc-v4-three" : ""}`}
+          role="region" aria-label="Chọn khối lớp và lớp">
+          <div className="student-v4-dropdown-col">
+            <p className="student-v4-dropdown-heading">Khối lớp</p>
+            {gradeIds.length === 0 ? <p className="student-v4-dropdown-empty">Bạn chưa có lớp nào.</p>
+              : gradeIds.map((id) => (
+                <button key={id} type="button" aria-expanded={id === activeGrade}
+                  className={`student-v4-dropdown-item${id === activeGrade ? " is-selected" : ""}`} onClick={() => setGradeId(id)}>
+                  <span><strong>{gradeName(id)}</strong></span><ChevronRight aria-hidden="true" size={16} />
+                </button>
+              ))}
+          </div>
+          {activeGrade !== null && (
+            <div className="student-v4-dropdown-col">
+              <p className="student-v4-dropdown-heading">Lớp · {gradeName(activeGrade)}</p>
+              {classes.filter((item) => item.gradeId === activeGrade).map((item) => (
+                <button key={item.id} type="button" className={`student-v4-dropdown-item${item.id === campus.classId ? " is-selected" : ""}`}
+                  onClick={() => campus.setClassId(item.id)}>
+                  <span><strong>{item.name}</strong><small>{item.studentCount} học sinh</small></span><ChevronRight aria-hidden="true" size={16} />
+                </button>
+              ))}
+            </div>
+          )}
+          {showSubjects && (
+            <div className="student-v4-dropdown-col">
+              <p className="student-v4-dropdown-heading">Môn học · {selected?.name}</p>
+              {curriculum.isLoading ? <p className="student-v4-dropdown-empty">Đang tải môn học…</p>
+                : subjects.length === 0 ? <p className="student-v4-dropdown-empty">Chưa có môn học.</p>
+                : subjects.map((name) => (
+                  <Link key={name} to="/teacher/library" className="student-v4-dropdown-item" onClick={() => setOpen(false)}>
+                    <span><strong>{name}</strong></span><ChevronRight aria-hidden="true" size={16} />
+                  </Link>
+                ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -91,7 +160,7 @@ function ProfileMenu({ name, logout }: { name: string; logout: () => void }) {
 }
 
 function Shell() {
-  const { profile, setRole } = useAuth();
+  const { setRole } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
@@ -105,66 +174,63 @@ function Shell() {
     navigate("/login");
   }
 
-  const name = profile?.username || profile?.email || "Giáo viên";
-  const link = (item: NavItem) => (
-    <NavLink key={item.to} to={item.to} end={item.end}
-      className={({ isActive }) => `nav${isActive ? " on" : ""}`}>
-      {item.icon}{item.label}
-    </NavLink>
-  );
+  const activeKey = resolveTeacherTab(pathname);
+  const active = TEACHER_TABS[activeKey];
 
   return (
-    <div className={`teacher-campus${menuOpen ? " open" : ""}`}>
-      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
-        <defs>
-          <clipPath id="catLogo" clipPathUnits="objectBoundingBox">
-            <path d="M.006 .62 Q.07 -.26 .34 .09 L.41 .15 L.58 .15 Q.87 -.23 .93 .3 Q1.23 1.01 .51 .98 Q0 .98 .006 .62" />
-          </clipPath>
-          <clipPath id="nap" clipPathUnits="objectBoundingBox">
-            <path transform="scale(.0047619 .00625)"
-              d="M29 85Q17 65 38 41Q62 -14 72 25L99 26Q165 5 177 64Q201 80 178 102Q153 117 125 109Q86 123 69 111L58 109Q17 113 29 85" />
-          </clipPath>
-        </defs>
-      </svg>
-      <div className="horizon" aria-hidden="true" />
-      <div id="shade" aria-hidden="true" onClick={() => setMenuOpen(false)} />
-      <aside id="sidebar" aria-label="Điều hướng giáo viên">
-        <Link className="logo" to="/teacher"><span className="mark" aria-hidden="true" />Catemy</Link>
-        <nav aria-label="Điều hướng giáo viên" className="tc-nav">
-          {MAIN.map(link)}
-          <p className="navtitle">Giảng dạy</p>
-          {TEACHING.map(link)}
-          <p className="navtitle">Hỗ trợ học sinh</p>
-          {SUPPORT.map(link)}
-        </nav>
-        <div className="spacer" />
-        <CatBuddy variant="sidebar" lines={[]} page={pathname} />
-        <div className="settings">
-          <NavLink to="/change-password" className="nav"><KeyRound aria-hidden="true" size={20} />Đổi mật khẩu</NavLink>
-        </div>
-      </aside>
-      <main>
-        <header id="bar">
-          <div className="heading">
-            <button type="button" className="round menuBtn" aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
-              aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>
-              <Menu aria-hidden="true" size={20} />
+    <div className="tc-v4-root">
+      <header className="student-v4-header">
+        <div className="student-v4-top">
+          <div className="student-v4-left">
+            <Link className="student-v4-brand" to="/teacher"><CatemyAvatarSvg className="student-v4-brand-avatar" /><span className="student-v4-brand-name">CATEMY</span></Link>
+            <nav className="student-v4-tabs" aria-label="Điều hướng giáo viên">
+              {ORDER.map((key) => {
+                const tab = TEACHER_TABS[key];
+                const isActive = key === activeKey;
+                return (
+                  <Link key={key} to={tab.to} className={`student-v4-tab${isActive ? " is-active" : ""}`}
+                    style={isActive ? { backgroundColor: tab.color } : undefined} aria-current={isActive ? "page" : undefined}>
+                    {tab.icon}<span>{tab.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+          <div className="student-v4-right">
+            <div className="student-headbar-actions">
+              <AccountMenu label="Tài khoản giáo viên" items={ACCOUNT_ITEMS} logout={logout} onOpen={() => setMenuOpen(false)} />
+              <button className="headbar-logout" type="button" onClick={() => void logout()}><LogOut aria-hidden="true" size={18} /><span>Đăng xuất</span></button>
+            </div>
+            <button className="student-v4-menu-btn" type="button" aria-label={menuOpen ? "Đóng menu" : "Mở menu"} aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((value) => !value)}>
+              {menuOpen ? <X aria-hidden="true" size={22} /> : <Menu aria-hidden="true" size={22} />}
             </button>
-            <h1>{teacherPageTitle(pathname)}</h1>
-            <ClassPicker />
           </div>
-          <div className="tools">
-            <span className="date">{today()}</span>
-            <ProfileMenu name={name} logout={() => void logout()} />
+        </div>
+        <nav className="student-v4-subnav" style={{ backgroundColor: active.color }} aria-label="Mục con giáo viên">
+          <div className="student-v4-subnav-inner">
+            {active.subLinks.map((item) => (
+              <Link key={item.to} to={item.to} className={`student-v4-sublink${item.match(pathname) ? " is-current" : ""}`}>{item.label}</Link>
+            ))}
+            <ClassMenu closeSignal={pathname} />
           </div>
-        </header>
-        <div id="page"><Outlet /></div>
-      </main>
+        </nav>
+        <div className={`student-v4-mobile-drawer${menuOpen ? " is-open" : ""}`}>
+          {ORDER.map((key) => (
+            <Link key={key} to={TEACHER_TABS[key].to} className={`student-v4-mobile-tab ${TEACHER_TABS[key].tone}`} onClick={() => setMenuOpen(false)}>
+              {TEACHER_TABS[key].icon}<span>{TEACHER_TABS[key].label}</span>
+            </Link>
+          ))}
+        </div>
+      </header>
+      <div className="teacher-campus tc-v4" data-tab={activeKey}>
+        <main><div id="page"><Outlet /></div></main>
+      </div>
     </div>
   );
 }
 
-/** Teacher workspace from Kha's V4 "Sân trường" design. Routes render inside the Outlet. */
+/** Teacher workspace. Header copies the Student V4 two-tier tab header; routes render inside the Outlet. */
 export function TeacherCampusLayout() {
   return <TeacherClassProvider><Shell /></TeacherClassProvider>;
 }

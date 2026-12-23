@@ -11,7 +11,7 @@ type Tab = "MATERIAL" | "EXERCISE" | "ASSESSMENT";
 const kinds: { key: Tab; label: string; icon: ReactNode }[] = [
   { key: "MATERIAL", label: "Học liệu", icon: <FileText size={15} /> },
   { key: "EXERCISE", label: "Bài tập", icon: <ClipboardList size={15} /> },
-  { key: "ASSESSMENT", label: "Đánh giá", icon: <ClipboardCheck size={15} /> },
+  { key: "ASSESSMENT", label: "Kiểm tra", icon: <ClipboardCheck size={15} /> },
 ];
 const typeName: Record<string, string> = {
   MULTIPLE_CHOICE: "Trắc nghiệm", TAP_TO_COUNT: "Chạm đếm", DRAG_DROP: "Kéo thả", FILL_BLANK: "Điền số",
@@ -27,9 +27,10 @@ function illustration(title: string) {
   return <img src={cat} alt="" />;
 }
 
-export function LibraryExplorer({ curriculum, content, classId, renderPreview, loading, error }: {
+export function LibraryExplorer({ curriculum, content, classId, renderPreview, renderContentPreview, loading, error }: {
   curriculum: TeacherCurriculumLesson[]; content: TeacherContent[]; classId: number;
   renderPreview: (materialId: number) => ReactNode; loading: boolean; error?: string;
+  renderContentPreview: (item: TeacherContent) => ReactNode;
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -79,10 +80,10 @@ export function LibraryExplorer({ curriculum, content, classId, renderPreview, l
         const [materials, exercises, assessments] = counts(topic.lessons);
         return <button key={topic.key} type="button" className={`tc-topic-tile${activeTopic?.key === topic.key ? " is-active" : ""}`} aria-pressed={activeTopic?.key === topic.key} onClick={() => setTopicKey(topic.key)}>
           <span className="tc-topic-art">{illustration(topic.title)}</span><strong title={stripSkillCode(topic.title)}>{stripSkillCode(topic.title)}</strong><small>{topic.lessons.length} bài học</small>
-          <span className="tc-topic-counts" aria-label={`${materials} học liệu · ${exercises} bài tập · ${assessments} đánh giá`}>
+          <span className="tc-topic-counts" aria-label={`${materials} học liệu · ${exercises} bài tập · ${assessments} kiểm tra`}>
             <span title={`${materials} học liệu`} aria-label={`${materials} học liệu`}><FileText aria-hidden="true" size={14}/>{materials}</span>
             <span title={`${exercises} bài tập`} aria-label={`${exercises} bài tập`}><PencilLine aria-hidden="true" size={14}/>{exercises}</span>
-            <span title={`${assessments} đánh giá`} aria-label={`${assessments} đánh giá`}><Award aria-hidden="true" size={14}/>{assessments}</span>
+            <span title={`${assessments} kiểm tra`} aria-label={`${assessments} kiểm tra`}><Award aria-hidden="true" size={14}/>{assessments}</span>
           </span>
         </button>;
       })}</div>
@@ -94,7 +95,7 @@ export function LibraryExplorer({ curriculum, content, classId, renderPreview, l
           <div className="tc-lesson-counts">
             <span title={`${materials} học liệu`} aria-label={`${materials} học liệu`}><FileText aria-hidden="true" size={14}/>{materials}</span>
             <span title={`${exercises} bài tập`} aria-label={`${exercises} bài tập`}><PencilLine aria-hidden="true" size={14}/>{exercises}</span>
-            <span title={`${assessments} đánh giá`} aria-label={`${assessments} đánh giá`}><Award aria-hidden="true" size={14}/>{assessments}</span>
+            <span title={`${assessments} kiểm tra`} aria-label={`${assessments} kiểm tra`}><Award aria-hidden="true" size={14}/>{assessments}</span>
           </div>
           <button type="button" onClick={() => openLesson(item)}>Xem nội dung →</button>
         </article>;
@@ -105,15 +106,16 @@ export function LibraryExplorer({ curriculum, content, classId, renderPreview, l
         const count = lessonContent.filter((item) => item.kind === kind.key).length;
         return <button key={kind.key} type="button" role="tab" aria-selected={tab === kind.key} className={tab === kind.key ? "is-active" : ""} onClick={() => setTab(kind.key)}>{kind.icon}{kind.label} ({count})</button>;
       })}</div>
-      <p className="tc-library-tab-intro">{tab === "EXERCISE" ? `${tabContent.length} câu luyện tập riêng biệt. Chọn từng câu để giao cho lớp.` : tab === "ASSESSMENT" ? "Bộ đánh giá dùng để kiểm tra độc lập và cập nhật mức thành thạo của học sinh." : "Nội dung giúp giáo viên xem trước bài học. Học liệu không được giao như bài tập."}</p>
+      <p className="tc-library-tab-intro">{tab === "EXERCISE" ? `${tabContent.length} câu luyện tập riêng biệt. Chọn từng câu để giao cho lớp.` : tab === "ASSESSMENT" ? "Bộ kiểm tra dùng để kiểm tra độc lập và cập nhật mức thành thạo của học sinh." : "Nội dung giúp giáo viên xem trước bài học. Học liệu không được giao như bài tập."}</p>
       {!tabContent.length && <p className="teacher-empty">Bài học này chưa có {kinds.find((kind) => kind.key === tab)?.label.toLocaleLowerCase("vi-VN")}.</p>}
       {tab === "MATERIAL" && tabContent.map((item) => <article className="tc-drawer-item" key={item.id}><div className="tc-material-thumb"><FileText size={30}/></div><strong>{item.title}</strong>{renderPreview(item.id)}</article>)}
-      {tab === "EXERCISE" && tabContent.map((item, index) => <label className="tc-drawer-item tc-exercise-item" key={item.id}>
-        <input type="checkbox" checked={selected.includes(item.id)} onChange={() => setSelected((old) => old.includes(item.id) ? old.filter((id) => id !== item.id) : [...old, item.id])}/>
-        <span className="tc-exercise-number" aria-hidden="true">{index + 1}</span>
-        <span className="tc-exercise-copy"><strong>{stripSkillCode(item.title)}</strong><em>{typeName[item.exerciseType ?? ""] ?? "Bài tập"}</em></span>
-      </label>)}
-      {tab === "ASSESSMENT" && tabContent.map((item) => <article className="tc-drawer-item" key={item.id}><ClipboardCheck size={22}/><strong>{stripSkillCode(item.title)}</strong><small>{item.activeSetCode ? `Bộ ${item.activeSetCode} · v${item.activeSetVersion ?? 1}` : "Đánh giá"}</small></article>)}
+      {tab === "EXERCISE" && tabContent.map((item, index) => <article className="tc-drawer-item tc-exercise-item" key={item.id}>
+        <label className="tc-exercise-select"><input type="checkbox" checked={selected.includes(item.id)} onChange={() => setSelected((old) => old.includes(item.id) ? old.filter((id) => id !== item.id) : [...old, item.id])}/>
+          <span className="tc-exercise-number" aria-hidden="true">{index + 1}</span>
+          <span className="tc-exercise-copy"><strong>{stripSkillCode(item.title)}</strong><em>{typeName[item.exerciseType ?? ""] ?? "Bài tập"}</em></span>
+        </label>{renderContentPreview(item)}
+      </article>)}
+      {tab === "ASSESSMENT" && tabContent.map((item) => <article className="tc-drawer-item tc-assessment-item" key={item.id}><div><ClipboardCheck size={22}/><strong>{stripSkillCode(item.title)}</strong><small>{item.activeSetCode ? `Bộ ${item.activeSetCode} · v${item.activeSetVersion ?? 1}` : "Kiểm tra"}</small></div>{renderContentPreview(item)}</article>)}
     </Drawer>
   </section>;
 }

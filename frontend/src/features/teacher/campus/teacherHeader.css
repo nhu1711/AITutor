@@ -1,0 +1,76 @@
+/* Teacher shell on top of the Student V4 header (studentHeaderV4.css). Only teacher-specific bits live here. */
+.tc-v4-root { min-height: 100vh; display: flex; flex-direction: column; background: #fff; color: #1b2559; }
+.tc-v4-avatar { width: 42px; height: 42px; border-radius: 999px; border: 2.5px solid #1b2559; display: grid; place-items: center;
+  background: linear-gradient(150deg, #ffe08a, #ffab91); color: #1b2559; font-weight: 900; font-size: 15px; text-decoration: none; }
+.tc-v4-avatar:focus-visible { outline: 3px solid #ffe01b; outline-offset: 2px; }
+.student-v4-dropdown-panel.tc-v4-three { grid-template-columns: minmax(130px, 1fr) minmax(170px, 1.1fr) minmax(150px, 1fr); min-width: 520px; max-width: calc(100vw - 32px); }
+.student-v4-dropdown-item small { display: block; font-weight: 600; opacity: .7; }
+
+/* Page area: no sidebar any more */
+.teacher-campus.tc-v4 { --side: 0px; flex: 1; min-height: 0; background: linear-gradient(180deg, #f4f2ff 0, #fafaff 420px); }
+.teacher-campus.tc-v4 main { margin: 0 auto; max-width: 1320px; padding: 24px clamp(16px, 2.3vw, 32px) 48px; }
+.teacher-campus.tc-v4 #page { max-width: none; margin: 0; }
+.teacher-campus.tc-v4 .horizon { display: none; }
+
+/* ===== Student-style theme for every Teacher page (loaded with the layout; 3-class selectors win over page CSS) ===== */
+.teacher-campus.tc-v4 { --ink: #1b2559; --purple: #7c00ff; --lav: #f1ebff; --border: #1b2559; --muted: #55608a; font-weight: 600; }
+.teacher-campus.tc-v4[data-tab="overview"] { background: linear-gradient(135deg, #c21fff 0%, #7a3bff 100%); }
+.teacher-campus.tc-v4[data-tab="classes"]  { background: linear-gradient(135deg, #00d2ff 0%, #00e8a5 100%); }
+.teacher-campus.tc-v4[data-tab="teaching"] { background: linear-gradient(135deg, #c21fff 0%, #7a3bff 100%); }
+.teacher-campus.tc-v4[data-tab="support"]  { background: linear-gradient(135deg, #7c00ff 0%, #b44dff 100%); }
+.teacher-campus.tc-v4[data-tab="reports"]  { background: linear-gradient(135deg, #ffe01b 0%, #ffd000 100%); }
+.teacher-campus.tc-v4 main { display: block; }
+.teacher-campus.tc-v4 #page { display: grid; gap: 18px; align-content: start; }
+
+/* Title bar */
+.tv4-header { display: flex; align-items: center; gap: 14px; background: #fff; border: 2.5px solid #1b2559; border-radius: 16px;
+  box-shadow: 0 5px 0 #1b2559; padding: 12px 18px; color: #1b2559; }
+.tv4-header h1 { margin: 0; font-size: clamp(20px, 2.4vw, 26px); font-weight: 900; line-height: 1.15; color: #1b2559; }
+.tv4-header-copy { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.tv4-tag { width: fit-content; background: #ffe14d; border-radius: 8px; padding: 2px 9px; font-size: 11px; font-weight: 900; letter-spacing: .06em; }
+.tv4-count { background: #1b2559; color: #fff; border-radius: 999px; padding: 5px 14px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.tv4-header-action { display: flex; gap: 10px; flex-wrap: wrap; }
+.tv4-cat { width: 48px; height: 48px; border-radius: 12px; border: 2px solid #1b2559; flex: none; }
+.tv4-cat--lg { width: 56px; height: 56px; }
+.tv4-sub { margin: -6px 4px 0; color: #fff; font-weight: 700; }
+.teacher-campus.tc-v4[data-tab="reports"] .tv4-sub { color: #1b2559; }
+
+/* Buttons: yellow with the navy bottom edge */
+.tv4-btn, .teacher-campus.tc-v4 .button, .teacher-campus.tc-v4 .btn.primary, .teacher-campus.tc-v4 a.btn.primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 8px 18px; cursor: pointer;
+  background: #ffdd1a; color: #1b2559; border: 2px solid #1b2559; border-radius: 10px; box-shadow: 0 4px 0 #1b2559;
+  font-weight: 900; font-size: 15px; text-decoration: none; filter: none; }
+.tv4-btn:hover, .teacher-campus.tc-v4 .button:hover:not(:disabled) { transform: translateY(-1px); color: #1b2559; filter: none; }
+.tv4-btn:active, .teacher-campus.tc-v4 .button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #1b2559; }
+.teacher-campus.tc-v4 .button:disabled { opacity: .55; }
+
+/* Panels and cards: white with a navy outline like Student cards */
+.teacher-campus.tc-v4 .card.teacher-panel, .teacher-campus.tc-v4 .panel, .teacher-campus.tc-v4 .tc-today,
+.teacher-campus.tc-v4 .ribbon, .teacher-campus.tc-v4 .metric, .teacher-campus.tc-v4 .tc-empty {
+  background: #fff; border: 2.5px solid #1b2559; border-radius: 16px; box-shadow: none; }
+.teacher-campus.tc-v4 .ribbon { border: 0; background: transparent; padding: 0; gap: 14px; }
+.teacher-campus.tc-v4 .metric { transition: transform 150ms ease, box-shadow 150ms ease; }
+.teacher-campus.tc-v4 .metric:hover { transform: translateY(-3px); box-shadow: 0 6px 0 #1b2559; }
+.teacher-campus.tc-v4 .teacher-panel h2, .teacher-campus.tc-v4 .panel h2 { color: #1b2559; font-weight: 900; }
+.teacher-campus.tc-v4 .teacher-panel summary, .teacher-campus.tc-v4 .teacher-panel button:not([class]) { border: 2px solid #1b2559; border-radius: 10px; font-weight: 800; }
+.teacher-campus.tc-v4 input, .teacher-campus.tc-v4 select, .teacher-campus.tc-v4 textarea { border: 2px solid #1b2559; border-radius: 10px; background: #fff; }
+.teacher-campus.tc-v4 .teacher-filter-pills { background: #eef0ff; border: 2px solid #1b2559; }
+.teacher-campus.tc-v4 .teacher-filter-pills button.is-active, .teacher-campus.tc-v4 .teacher-filter-pills button[aria-pressed="true"] { background: #1b2559; color: #fff; box-shadow: none; }
+
+/* Class cards */
+.teacher-campus.tc-v4 .teacher-class-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.teacher-campus.tc-v4 .teacher-class-card { grid-template-columns: auto 1fr; align-items: center; gap: 4px 14px; padding: 14px 16px; background: #fff;
+  border: 2.5px solid #1b2559; border-radius: 14px; transition: transform 150ms ease, box-shadow 150ms ease; }
+.teacher-campus.tc-v4 .teacher-class-card .tv4-cat { grid-row: span 2; }
+.teacher-campus.tc-v4 .teacher-class-card:hover { transform: translateY(-3px); box-shadow: 0 6px 0 #1b2559; }
+.teacher-campus.tc-v4 .teacher-class-card.is-selected { background: #fff7c2; box-shadow: 0 5px 0 #1b2559; }
+.teacher-campus.tc-v4 .teacher-class-card strong { font-size: 18px; font-weight: 900; color: #1b2559; }
+
+/* Student cards */
+.teacher-campus.tc-v4 .tc-student-card { background: #fff; border: 2.5px solid #1b2559; border-radius: 14px; box-shadow: none; transition: transform 150ms ease, box-shadow 150ms ease; }
+.teacher-campus.tc-v4 .tc-student-card:hover { transform: translateY(-3px); box-shadow: 0 6px 0 #1b2559; }
+.teacher-campus.tc-v4 .tc-students-cat { width: 52px; height: 52px; }
+.teacher-campus.tc-v4 .tc-student-badge.is-attention { background: #ffece0; color: #b3400a; border: 2px solid #b3400a; font-weight: 900; }
+.teacher-campus.tc-v4 .tc-student-progress { background: #e6e9f7; border: 2px solid #1b2559; }
+.teacher-campus.tc-v4 .tc-student-progress i { background: #00b86b; }
+.teacher-campus.tc-v4 .tc-student-class-summary { background: #fff; border: 2.5px solid #1b2559; border-radius: 14px; }

@@ -1,17 +1,16 @@
 import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, BarChart3, ChevronRight, Lightbulb, Plus } from "lucide-react";
+import { ArrowUpRight, BarChart3, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { teacherApi } from "../api/teacherApi";
 import type { TeacherAssignment } from "../../../types/teacher";
-import { campusScene } from "./campusScene.js";
 import { Sticker } from "./Sticker";
+import { isRecogniserError } from "./supportErrors";
+import { TeacherPageHeader } from "./TeacherPageHeader";
 import { useTeacherCampus } from "./TeacherClassContext";
-import { CatBuddy } from "./CatBuddy";
 import { StackedBar, stripSkillCode } from "./TeacherVisuals";
 import teacherCat from "./assets/03-meo-vang.svg";
 
-const SCENE = campusScene();
 const errorText = (error: unknown) => (error instanceof Error ? error.message : "Không tải được dữ liệu.");
 
 function dueLabel(value: string | null) {
@@ -61,7 +60,7 @@ function AssignmentRows({ items }: { items: TeacherAssignment[] }) {
         const percent = done !== undefined && total ? (done / total) * 100 : 0;
         return (
           <div className="workline entry" key={item.id}>
-            <Link className="workname" to={`/teacher/assignments?assignment=${item.id}`}>
+            <Link className="workname" to={`/teacher/assignments?assignment=${item.id}`} state={{ from: "/teacher" }}>
               <span className={`pict ${item.kind === "ASSESSMENT" ? "gold" : "violet"}`}>
                 <Sticker name={item.kind === "ASSESSMENT" ? "grade" : "plus"} />
               </span>
@@ -72,7 +71,7 @@ function AssignmentRows({ items }: { items: TeacherAssignment[] }) {
               {done === undefined ? <small>Đang tải…</small> : <><b>{done}</b> / {total}</>}
               <div><i className={percent >= 100 ? "full" : ""} style={{ width: `${percent}%` }} /></div>
             </div>
-            <span className="tag">{item.kind === "ASSESSMENT" ? "Đánh giá" : "Luyện tập"}</span>
+            <span className="tag">{item.kind === "ASSESSMENT" ? "Kiểm tra" : "Luyện tập"}</span>
           </div>
         );
       })}
@@ -88,33 +87,23 @@ export function TeacherOverviewPage() {
   const selected = campus?.classes.find((item) => item.id === classId);
 
   const assignments = useQuery({ queryKey: ["teacher", classId, "assignments"], queryFn: () => teacherApi.assignments(classId ?? 0), enabled });
-  const recommendations = useQuery({ queryKey: ["teacher", "recommendations", classId], queryFn: () => teacherApi.recommendations(classId ?? 0), enabled });
   const difficulty = useQuery({ queryKey: ["teacher", "difficulty-groups", classId], queryFn: () => teacherApi.difficultyGroups(classId ?? 0), enabled });
-  const progress = useQuery({ queryKey: ["teacher", "class-progress", classId, {}], queryFn: () => teacherApi.classProgress(classId ?? 0, {}), enabled });
 
   const open = useMemo(() => (assignments.data ?? []).filter((item) => item.status !== "CLOSED"), [assignments.data]);
   const openStatuses = useQueries({ queries: open.map((item) => ({ queryKey: ["teacher", "assignment-status", item.id], queryFn: () => teacherApi.assignmentStatus(item.id) })) });
-  const pending = useMemo(() => (recommendations.data ?? []).filter((item) => item.status === "PENDING"), [recommendations.data]);
   const support = useMemo(() => {
-    const byStudent = new Map<number, { name: string; lesson: string; error: string; occurrences: number }>();
+    const byStudent = new Map<number, { name: string; lessonId: number; lesson: string; error: string; occurrences: number }>();
     for (const group of difficulty.data ?? []) {
+      if (isRecogniserError(group.errorCode)) continue;
       for (const student of group.students) {
         const known = byStudent.get(student.studentId);
         if (!known || student.occurrences > known.occurrences) {
-          byStudent.set(student.studentId, { name: student.fullName, lesson: group.lessonTitle, error: group.errorName, occurrences: student.occurrences });
+          byStudent.set(student.studentId, { name: student.fullName, lessonId: group.lessonId, lesson: group.lessonTitle, error: group.errorName, occurrences: student.occurrences });
         }
       }
     }
     return [...byStudent.entries()].map(([id, value]) => ({ id, ...value })).sort((a, b) => b.occurrences - a.occurrences);
   }, [difficulty.data]);
-  const summary = useMemo(() => {
-    const students = progress.data?.students ?? [];
-    const assigned = students.reduce((sum, item) => sum + item.assignedWork, 0);
-    const completed = students.reduce((sum, item) => sum + item.completedWork, 0);
-    const mastered = students.reduce((sum, item) => sum + item.masteredSkills, 0);
-    const developing = students.reduce((sum, item) => sum + item.developingSkills, 0);
-    return { assigned, completed, mastered, developing };
-  }, [progress.data]);
   const workProgress = openStatuses.reduce((totals, query) => {
     for (const row of query.data ?? []) {
       if (row.status === "COMPLETED") totals.done++;
@@ -140,96 +129,49 @@ export function TeacherOverviewPage() {
 
   return (
     <>
-      <section className="hero">
-        <div dangerouslySetInnerHTML={{ __html: SCENE }} style={{ display: "contents" }} />
-        <CatBuddy lines={[`Hôm nay có ${open.length} bài đang chờ học sinh làm nè!`]} />
-        <div className="lessonCopy">
-          <div className="meta flex">
-            <span>{selected ? `Mã lớp ${selected.classCode}` : "Chào mừng đến Catemy"}</span>
-            {selected?.schoolYear && <>Năm học {selected.schoolYear}</>}
-          </div>
-          <h2>{selected ? selected.name : "Tạo lớp học đầu tiên"}</h2>
-          <div className="flex heroBtns">
-            {selected ? <>
-              <Link className="btn yellow" to="/teacher/assignments"><Plus aria-hidden="true" size={19} />Giao bài</Link>
-              <Link className="btn" to="/teacher/reports"><BarChart3 aria-hidden="true" size={19} />Xem tiến độ</Link>
-              <Link className="btn callBtn" to="/teacher/recommendations"><Lightbulb aria-hidden="true" size={19} />Đề xuất ôn tập</Link>
-            </> : <Link className="btn yellow" to="/teacher/classes"><Plus aria-hidden="true" size={19} />Tạo lớp</Link>}
-          </div>
-        </div>
-      </section>
+      <TeacherPageHeader tag="TỔNG QUAN" title={selected ? selected.name : "Tạo lớp học đầu tiên"} seed={selected?.id ?? 0}
+        count={selected ? `${selected.studentCount} học sinh` : undefined}
+        action={selected ? <>
+          <Link className="tv4-btn" to="/teacher/assignments"><Plus aria-hidden="true" size={19} />Giao bài</Link>
+          <Link className="tv4-btn" to="/teacher/reports"><BarChart3 aria-hidden="true" size={19} />Xem tiến độ</Link>
+        </> : <Link className="tv4-btn" to="/teacher/classes"><Plus aria-hidden="true" size={19} />Tạo lớp</Link>} />
 
       {selected && <>
-        <section className="panel tc-today"><div><h2><Sticker name="clock"/>Cần làm hôm nay</h2><p><strong>{recommendations.data ? pending.length : "…"}</strong> đề xuất chờ duyệt · <strong>{assignments.data ? soon : "…"}</strong> bài sắp hết hạn</p><Link className="link" to="/teacher/recommendations">Xem đề xuất →</Link></div>{open.length && workProgress.done + workProgress.working + workProgress.assigned ? <div className="tc-today-progress"><strong>Tiến độ bài đang mở</strong><StackedBar label="Tiến độ tất cả bài đang mở" rows={[{ label: "Đã xong", value: workProgress.done, color: "#4eba8a" }, { label: "Đang làm", value: workProgress.working, color: "#f2bc4c" }, { label: "Chưa làm", value: workProgress.assigned, color: "#c4c2d0" }]}/></div> : <div className="tc-today-empty"><img src={teacherCat} alt=""/>{openStatuses.some((query) => query.error) ? "Không tải được tiến độ bài tập." : openStatuses.some((query) => query.isLoading) ? "Đang tải tiến độ…" : "Chưa có bài đang mở để xem tiến độ."}</div>}</section>
+        <section className="panel tc-today"><div><h2><Sticker name="clock"/>Cần làm hôm nay</h2><p><strong>{difficulty.data ? support.length : "…"}</strong> em cần hỗ trợ · <strong>{assignments.data ? soon : "…"}</strong> bài sắp hết hạn</p><Link className="link" to="/teacher/errors">Xem em cần hỗ trợ →</Link></div>{open.length && workProgress.done + workProgress.working + workProgress.assigned ? <div className="tc-today-progress"><strong>Tiến độ bài đang mở</strong><StackedBar label="Tiến độ tất cả bài đang mở" rows={[{ label: "Đã xong", value: workProgress.done, color: "#4eba8a" }, { label: "Đang làm", value: workProgress.working, color: "#f2bc4c" }, { label: "Chưa làm", value: workProgress.assigned, color: "#c4c2d0" }]}/></div> : <div className="tc-today-empty"><img src={teacherCat} alt=""/>{openStatuses.some((query) => query.error) ? "Không tải được tiến độ bài tập." : openStatuses.some((query) => query.isLoading) ? "Đang tải tiến độ…" : "Chưa có bài đang mở để xem tiến độ."}</div>}</section>
         <div className="ribbon">
           <Metric to="/teacher/students" tone="violet" sticker="kids" label="Học sinh" value={selected.studentCount} go="Danh sách lớp" />
           <Metric to="/teacher/assignments" tone="blue" sticker="tasks" label="Bài đang giao" value={assignments.data ? open.length : "…"} go="Xem bài tập" />
-          <Metric to="/teacher/recommendations" tone="gold" sticker="grade" label="Đề xuất chờ duyệt" value={recommendations.data ? pending.length : "…"} go="Duyệt đề xuất" />
-          <Metric to="/teacher/errors" tone="rose" sticker="support" label="Cần hỗ trợ" value={difficulty.data ? support.length : "…"} go="Xem nhóm khó khăn" />
+          <Metric to="/teacher/errors" tone="rose" sticker="support" label="Cần hỗ trợ" value={difficulty.data ? support.length : "…"} go="Xem em cần hỗ trợ" />
         </div>
 
-        <div className="grid dashboard">
-          <div className="stack">
-            <section className="panel">
-              <div className="panelTitle spread">
-                <h2><span className="sectionName"><Sticker name="tasks" />Bài tập đang giao</span></h2>
-                <Link className="btn primary" to="/teacher/assignments"><Plus aria-hidden="true" size={19} />Giao bài</Link>
-              </div>
-              {assignments.error ? <p role="alert">{errorText(assignments.error)}</p>
-                : !assignments.data ? <p className="muted">Đang tải bài tập…</p>
-                : open.length === 0 ? <p className="muted tc-pad">Lớp chưa có bài đang giao.</p>
-                : <AssignmentRows items={open.slice(0, 5)} />}
-              <div className="afterTable"><Link className="link" to="/teacher/assignments">Tất cả bài tập</Link></div>
-            </section>
-            <section className="panel">
-              <div className="panelTitle spread">
-                <h2><span className="sectionName"><Sticker name="leaf" />Học sinh cần hỗ trợ</span></h2>
-                <Link className="link" to="/teacher/errors">Xem cả nhóm</Link>
-              </div>
-              {difficulty.error ? <p role="alert">{errorText(difficulty.error)}</p>
-                : !difficulty.data ? <p className="muted">Đang tải…</p>
-                : support.length === 0 ? <p className="muted tc-pad">Chưa có đủ bằng chứng lỗi lặp lại để xếp nhóm.</p>
-                : support.slice(0, 5).map((student, index) => (
-                  <Link className="row" key={student.id} to={`/teacher/students?student=${student.id}`}>
-                    <span className={`avatar ${TONES[index % TONES.length]}`}>{initials(student.name)}</span>
-                    <div className="grow"><b>{student.name}</b><small className="block">{student.lesson} · {student.error}</small></div>
-                    <span className="tag late">{student.occurrences} lần ghi nhận</span>
-                  </Link>
-                ))}
-            </section>
-          </div>
-          <div className="stack">
-            <section className="panel">
-              <div className="panelTitle spread">
-                <h2><span className="sectionName"><Sticker name="grade" />Đề xuất chờ duyệt</span></h2>
-                <Link className="link" to="/teacher/recommendations">Mở đề xuất</Link>
-              </div>
-              {recommendations.error ? <p role="alert">{errorText(recommendations.error)}</p>
-                : !recommendations.data ? <p className="muted">Đang tải…</p>
-                : pending.length === 0 ? <p className="muted tc-pad">Không có đề xuất nào đang chờ duyệt.</p>
-                : <div className="agenda">{pending.slice(0, 4).map((item) => (
-                  <Link className="slot" key={item.id} to={`/teacher/recommendations?recommendation=${item.id}`}>
-                    <span className="grow"><b>{item.studentName}</b><small className="block">{item.skillName} · {item.suggestedExerciseTitle}</small></span>
-                    <ChevronRight aria-hidden="true" size={18} />
-                  </Link>
-                ))}</div>}
-            </section>
-            <section className="panel">
-              <div className="panelTitle spread">
-                <h2><span className="sectionName"><Sticker name="school" />Tiến độ lớp</span></h2>
-                <Link className="link" to="/teacher/reports">Báo cáo</Link>
-              </div>
-              {progress.error ? <p role="alert">{errorText(progress.error)}</p>
-                : !progress.data ? <p className="muted">Đang tải…</p>
-                : (
-                  <dl className="tc-facts">
-                    <div><dt>Bài giao đã hoàn thành</dt><dd>{summary.completed}/{summary.assigned}</dd></div>
-                    <div><dt>Lượt kỹ năng đã thành thạo</dt><dd>{summary.mastered}</dd></div>
-                    <div><dt>Lượt kỹ năng đang phát triển</dt><dd>{summary.developing}</dd></div>
-                  </dl>
-                )}
-            </section>
-          </div>
+        <div className="grid dashboard tc-dashboard-layout">
+          <section className="panel">
+            <div className="panelTitle spread">
+              <h2><span className="sectionName"><Sticker name="tasks" />Bài tập đang giao</span></h2>
+              <Link className="btn primary" to="/teacher/assignments"><Plus aria-hidden="true" size={19} />Giao bài</Link>
+            </div>
+            {assignments.error ? <p role="alert">{errorText(assignments.error)}</p>
+              : !assignments.data ? <p className="muted">Đang tải bài tập…</p>
+              : open.length === 0 ? <p className="muted tc-pad">Lớp chưa có bài đang giao.</p>
+              : <AssignmentRows items={open.slice(0, 5)} />}
+            <div className="afterTable"><Link className="link" to="/teacher/assignments">Tất cả bài tập</Link></div>
+          </section>
+          <section className="panel">
+            <div className="panelTitle spread">
+              <h2><span className="sectionName"><Sticker name="leaf" />Học sinh cần hỗ trợ</span></h2>
+              <Link className="link" to="/teacher/errors">Xem tất cả</Link>
+            </div>
+            {difficulty.error ? <p role="alert">{errorText(difficulty.error)}</p>
+              : !difficulty.data ? <p className="muted">Đang tải…</p>
+              : support.length === 0 ? <p className="muted tc-pad">Chưa có đủ bằng chứng lỗi cần theo dõi.</p>
+              : support.slice(0, 5).map((student, index) => (
+                <Link className="row" key={student.id} to={`/teacher/errors/students/${student.id}`} state={{ from: "/teacher" }}>
+                  <span className={`avatar ${TONES[index % TONES.length]}`}>{initials(student.name)}</span>
+                  <div className="grow"><b>{student.name}</b><small className="block">{student.lesson} · {student.error}</small></div>
+                  <span className="tag late">{student.occurrences} lần sai</span>
+                </Link>
+              ))}
+          </section>
         </div>
       </>}
     </>

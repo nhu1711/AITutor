@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 import { RoleGuard } from "./Guard";
 import { StudentLayout } from "../components/layout/Layouts";
 import { TeacherCorePage } from "../features/teacher/pages/TeacherCorePage";
-import { TeacherAnalyticsPage } from "../features/teacher/pages/TeacherAnalyticsPage";
+import { TeacherSupportPage } from "../features/teacher/pages/TeacherSupportPage";
+import { TeacherSupportStudentPage } from "../features/teacher/pages/TeacherSupportStudentPage";
+import { TeacherReportsPage } from "../features/teacher/pages/TeacherReportsPage";
+import { TeacherStudentProfilePage } from "../features/teacher/pages/TeacherStudentProfilePage";
+import { TeacherAccountPage } from "../features/teacher/pages/TeacherAccountPage";
 import { ParentAccountPage, StudentParentLinkPage } from "../features/parent/pages/ParentPages";
 import { ParentHomeLayout } from "../features/parent/home/ParentHomeLayout";
 import { ParentOverviewPage } from "../features/parent/home/ParentOverviewPage";
@@ -208,9 +212,12 @@ export function AppRoutes() {
         <Route path="students" element={<TeacherCorePage key="students" section="students" />} />
         <Route path="assignments" element={<TeacherCorePage key="assignments" section="assignments" />} />
         <Route path="library" element={<TeacherCorePage key="library" section="library" />} />
-        <Route path="reports" element={<TeacherAnalyticsPage key="reports" section="reports" />} />
-        <Route path="errors" element={<TeacherAnalyticsPage key="errors" section="errors" />} />
-        <Route path="recommendations" element={<TeacherAnalyticsPage key="recommendations" section="recommendations" />} />
+        <Route path="reports" element={<TeacherReportsPage />} />
+        <Route path="errors" element={<TeacherSupportPage />} />
+        <Route path="errors/students/:studentId" element={<TeacherSupportStudentPage />} />
+        <Route path="recommendations" element={<Navigate to="/teacher/errors" replace />} />
+        <Route path="students/:studentId/learning" element={<TeacherStudentProfilePage />} />
+        <Route path="account" element={<TeacherAccountPage />} />
         <Route path="analytics" element={<Navigate to="/teacher/reports" replace />} />
       </Route>
       <Route path="*" element={<NotFound />} />

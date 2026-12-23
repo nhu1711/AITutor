@@ -7,8 +7,10 @@ import type {
   enrollTeacherStudentSchema,
   teacherAssignmentSchema,
   teacherClassProgressSchema,
+  teacherSkillMasterySchema,
   teacherClassSchema,
   teacherContentSchema,
+  teacherContentPreviewSchema,
   teacherCurriculumLessonSchema,
   teacherEvidenceGroupSchema,
   teacherEvidenceOccurrenceSchema,
@@ -32,11 +34,13 @@ export type TeacherGrade = Infer<typeof teacherGradeSchema>;
 export type TeacherClass = Infer<typeof teacherClassSchema>;
 export type TeacherStudent = Infer<typeof teacherStudentSchema>;
 export type TeacherContent = Infer<typeof teacherContentSchema>;
+export type TeacherContentPreview = Infer<typeof teacherContentPreviewSchema>;
 export type TeacherCurriculumLesson = Infer<typeof teacherCurriculumLessonSchema>;
 export type TeacherMaterialPreview = Infer<typeof teacherMaterialPreviewSchema>;
 export type TeacherAssignment = Infer<typeof teacherAssignmentSchema>;
 export type AssignmentStudentStatus = Infer<typeof assignmentStudentStatusSchema>;
 export type TeacherClassProgress = Infer<typeof teacherClassProgressSchema>;
+export type TeacherSkillMastery = Infer<typeof teacherSkillMasterySchema>;
 export type TeacherStudentProgress = TeacherClassProgress["students"][number];
 export type TeacherProgressFilters = {
   skillCode?: string;
