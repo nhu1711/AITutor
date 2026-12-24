@@ -19,7 +19,7 @@ export function ActivityItem({ activity, withDate = false, skillName }: {
   const result = practice
     ? (activity.correct === null ? "Chưa chấm" : activity.correct ? "Đúng" : "Chưa đúng")
     : activity.totalCount === null ? "Chưa có kết quả" : `Đúng ${activity.correctCount}/${activity.totalCount} câu`;
-  const meta = [practice ? "Luyện tập" : "Đánh giá", withDate ? `${day(activity.occurredAt)} ${time(activity.occurredAt)}` : time(activity.occurredAt),
+  const meta = [practice ? "Luyện tập" : "Kiểm tra", withDate ? `${day(activity.occurredAt)} ${time(activity.occurredAt)}` : time(activity.occurredAt),
     skillName, support].filter(Boolean).join(" · ");
   return (
     <div className="ph-ev">

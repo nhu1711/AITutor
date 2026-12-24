@@ -11,7 +11,9 @@ import { TeacherAccountPage } from "../features/teacher/pages/TeacherAccountPage
 import { ParentAccountPage, StudentParentLinkPage } from "../features/parent/pages/ParentPages";
 import { ParentHomeLayout } from "../features/parent/home/ParentHomeLayout";
 import { ParentOverviewPage } from "../features/parent/home/ParentOverviewPage";
-import { ParentSkillsPage } from "../features/parent/home/ParentSkillsPage";
+import { ParentLearningPage } from "../features/parent/home/ParentLearningPage";
+import { ParentLessonPage } from "../features/parent/home/ParentLessonPage";
+import { ParentAssignmentPage } from "../features/parent/home/ParentAssignmentPage";
 import { ParentAssignmentsPage } from "../features/parent/home/ParentAssignmentsPage";
 import { ParentActivityPage } from "../features/parent/home/ParentActivityPage";
 import { ParentLinkPage } from "../features/parent/home/ParentLinkPage";
@@ -122,8 +124,11 @@ export function AppRoutes() {
       </Route>
       <Route path="/parent" element={<RoleGuard role="PARENT"><ParentHomeLayout /></RoleGuard>}>
         <Route index element={<ParentOverviewPage />} />
-        <Route path="skills" element={<ParentSkillsPage />} />
+        <Route path="learning" element={<ParentLearningPage />} />
+        <Route path="learning/:skillCode" element={<ParentLessonPage />} />
+        <Route path="skills" element={<Navigate to="/parent/learning" replace />} />
         <Route path="assignments" element={<ParentAssignmentsPage />} />
+        <Route path="assignments/:assignmentId" element={<ParentAssignmentPage />} />
         <Route path="activity" element={<ParentActivityPage />} />
         <Route path="link" element={<ParentLinkPage />} />
         <Route path="account" element={<ParentAccountPage />} />
@@ -210,14 +215,14 @@ export function AppRoutes() {
         <Route index element={<TeacherOverviewPage />} />
         <Route path="classes" element={<TeacherCorePage key="classes" section="classes" />} />
         <Route path="students" element={<TeacherCorePage key="students" section="students" />} />
+        <Route path="students/:studentId/learning" element={<TeacherStudentProfilePage />} />
+        <Route path="account" element={<TeacherAccountPage />} />
         <Route path="assignments" element={<TeacherCorePage key="assignments" section="assignments" />} />
         <Route path="library" element={<TeacherCorePage key="library" section="library" />} />
         <Route path="reports" element={<TeacherReportsPage />} />
         <Route path="errors" element={<TeacherSupportPage />} />
         <Route path="errors/students/:studentId" element={<TeacherSupportStudentPage />} />
         <Route path="recommendations" element={<Navigate to="/teacher/errors" replace />} />
-        <Route path="students/:studentId/learning" element={<TeacherStudentProfilePage />} />
-        <Route path="account" element={<TeacherAccountPage />} />
         <Route path="analytics" element={<Navigate to="/teacher/reports" replace />} />
       </Route>
       <Route path="*" element={<NotFound />} />

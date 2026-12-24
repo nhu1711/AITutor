@@ -35,6 +35,18 @@ _18/12/2026. Dành cho mọi agent (Codex, Claude) làm phần Teacher/Parent c�
 - Route: `frontend/src/routes/AppRoutes.tsx`, `/teacher/*` lồng trong `TeacherCampusLayout`.
 - **Việc tiếp theo:** restyle các trang ngoài Tổng quan cho khớp phong cách Tổng quan (màu tím `--teacher-accent:#6b48cc`, mèo, sticker), giữ nguyên dữ liệu và hành vi.
 
+## 4b. Bản đồ code Parent (giao diện V4, 23/12/2026)
+- `frontend/src/features/parent/home/`
+  - `ParentHomeLayout.tsx`: header hai tầng của Student (`studentHeaderV4.css`), 5 tab: Tổng quan, Việc học, Bài được giao, Hoạt động, Gia đình (Liên kết con, Tài khoản của tôi). Chọn con nằm ở thanh con (`ChildMenu`). Không còn sidebar.
+  - `ParentPageHeader.tsx`: thanh tiêu đề trắng (cùng class `tv4-*` với Teacher), có link quay lại cho trang chi tiết.
+  - `ParentOverviewPage.tsx`: "con học thế nào / cần chú ý gì / sắp đến hạn gì / con đang học bài nào".
+  - `ParentLearningPage.tsx` (`/parent/learning`): bài học gom theo Chủ đề như Student, mỗi bài là thẻ có tranh (`LessonArt.tsx`) + số sao. Bấm thẻ mở trang riêng `ParentLessonPage.tsx` (`/parent/learning/:skillCode`). `/parent/skills` tự chuyển sang `/parent/learning`.
+  - `ParentAssignmentsPage.tsx` (`/parent/assignments`): thẻ "Cần làm" có tranh + hạn, "Đã xong" dạng hàng gọn. Bấm vào mở trang riêng `ParentAssignmentPage.tsx` (`/parent/assignments/:assignmentId`).
+  - `learning.ts`: ngôn ngữ cho phụ huynh (Chưa học / Đang luyện tập / Cần luyện thêm / Sắp giỏi rồi / Con làm rất tốt), gom chủ đề, chọn tranh theo tên bài.
+  - `parentHome.css`: nền màu theo tab (`data-ptab`), viền navy, nút vàng. Dựa vào `teacherHeader.css` và `assets/*.scoped.css` của Teacher.
+- Backend: `GET /parent/children/{id}/skills` (`SkillProgress`) có thêm `topicName`, `topicOrder`, `lessonTitle`, `lessonOrder` (lấy từ `lesson_skills` → `lessons` PUBLISHED → `topics`, ưu tiên role PRIMARY) để Parent thấy đúng tên Chủ đề/Bài học con thấy bên Student. Kỹ năng chưa gắn bài thì các trường này là null. Không đổi schema DB.
+- Phụ huynh vẫn chỉ xem. Không đổi RBAC.
+
 ## 5. Sự thật nghiệp vụ hay bị hiểu sai
 Chi tiết: `TEACHER_FLOW_GUIDE.md`. Tóm tắt:
 - Chấm đúng/sai tuyệt đối, không có điểm từng phần.

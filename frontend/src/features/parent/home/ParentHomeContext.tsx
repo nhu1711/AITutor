@@ -19,8 +19,6 @@ type ParentHome = {
   from: string;
   to: string;
   rangeError: string | null;
-  catLine: string;
-  setCatLine: (line: string) => void;
 };
 
 const Context = createContext<ParentHome | null>(null);
@@ -34,7 +32,6 @@ export function ParentHomeProvider({ children: content }: PropsWithChildren) {
   });
   const [preset, setPreset] = useState<RangePreset>("7");
   const [custom, setCustom] = useState({ from: "", to: "" });
-  const [catLine, setCatLine] = useState("");
 
   const children = useMemo(() => list.data ?? [], [list.data]);
   useEffect(() => {
@@ -56,7 +53,6 @@ export function ParentHomeProvider({ children: content }: PropsWithChildren) {
     selectChild: (id) => { setStudentId(id); window.localStorage.setItem(STORAGE_KEY, String(id)); },
     preset, setPreset, custom, setCustom,
     from: range.from, to: range.to, rangeError,
-    catLine, setCatLine,
   };
   return <Context.Provider value={value}>{content}</Context.Provider>;
 }
@@ -84,12 +80,4 @@ export function useChildData() {
     queryFn: () => parentApi.assignments(home.studentId ?? 0), enabled: home.studentId !== null,
   });
   return { ...home, progress, report, assignments };
-}
-
-/** Lets a page give the sidebar cat a line about what is on screen. */
-export function useCatLine(line: string | null) {
-  const { setCatLine } = useParentHome();
-  useEffect(() => {
-    if (line) setCatLine(line);
-  }, [line, setCatLine]);
 }

@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.annotation.Profile;
@@ -220,13 +221,23 @@ public class ParentLinkService {
   }
 
   private List<SkillProgress> skills(long studentId, DateRange range) {
-    return repo.skills(studentId, range.start(), range.end()).stream().map(row -> new SkillProgress(
+    // Rows are ordered PRIMARY first, so the first lesson found for a skill is its main lesson.
+    var lessons = new HashMap<String, Map<String, Object>>();
+    for (var lesson : repo.skillLessons()) lessons.putIfAbsent(text(lesson.get("skill_code")), lesson);
+    return repo.skills(studentId, range.start(), range.end()).stream().map(row -> {
+      Map<String, Object> lesson = lessons.getOrDefault(text(row.get("skill_code")), Map.of());
+      return new SkillProgress(
         text(row.get("skill_code")), text(row.get("skill_name")), text(row.get("mastery_level")),
         decimal(row.get("mastery_score")), number(row.get("practice_attempts")),
         number(row.get("practice_correct")), number(row.get("hint_uses")),
         number(row.get("completed_assessments")), nullableNumber(row.get("latest_correct")),
         nullableNumber(row.get("latest_total")), instant(row.get("latest_at")),
-        number(row.get("ai_support_uses")))).toList();
+        number(row.get("ai_support_uses")),
+        lesson.get("topic_name") == null ? null : text(lesson.get("topic_name")),
+        lesson.get("topic_order") == null ? null : number(lesson.get("topic_order")),
+        lesson.get("lesson_title") == null ? null : text(lesson.get("lesson_title")),
+        lesson.get("lesson_order") == null ? null : number(lesson.get("lesson_order")));
+    }).toList();
   }
 
   private List<Activity> activities(long studentId, DateRange range) {

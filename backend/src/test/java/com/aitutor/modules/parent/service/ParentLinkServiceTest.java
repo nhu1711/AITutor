@@ -58,4 +58,28 @@ class ParentLinkServiceTest {
         () -> service.redeemCode(session, "a".repeat(43)));
     Mockito.verify(repo, Mockito.never()).redeemLinkCode(anyLong(), anyString());
   }
+
+  @Test
+  void skillsCarryTheTopicAndLessonTheChildSeesInTheStudentArea() {
+    var session = new MockHttpSession();
+    session.setAttribute("userId", 22L);
+    when(repo.activeParent(22L)).thenReturn(true);
+    when(repo.linked(22L, 7L)).thenReturn(true);
+    when(repo.child(7L)).thenReturn(java.util.Map.of("id", 7L));
+    when(repo.skills(eq(7L), any(Instant.class), any(Instant.class))).thenReturn(java.util.List.of(
+        java.util.Map.<String, Object>of("skill_code", "NUM-01", "skill_name", "Đếm đồ vật", "mastery_level", "DEVELOPING"),
+        java.util.Map.<String, Object>of("skill_code", "NUM-99", "skill_name", "Chưa có bài", "mastery_level", "NOT_STARTED")));
+    when(repo.skillLessons()).thenReturn(java.util.List.of(
+        java.util.Map.<String, Object>of("skill_code", "NUM-01", "lesson_title", "Đếm đến 10", "lesson_order", 1,
+            "topic_name", "Các số từ 0 đến 10", "topic_order", 1, "role", "PRIMARY"),
+        java.util.Map.<String, Object>of("skill_code", "NUM-01", "lesson_title", "Bài khác", "lesson_order", 2,
+            "topic_name", "Chủ đề khác", "topic_order", 2, "role", "SECONDARY")));
+
+    var skills = service.report(session, 7L, null, null).skills();
+
+    org.junit.jupiter.api.Assertions.assertEquals("Các số từ 0 đến 10", skills.get(0).topicName());
+    org.junit.jupiter.api.Assertions.assertEquals("Đếm đến 10", skills.get(0).lessonTitle());
+    org.junit.jupiter.api.Assertions.assertNull(skills.get(1).topicName());
+    org.junit.jupiter.api.Assertions.assertNull(skills.get(1).lessonOrder());
+  }
 }

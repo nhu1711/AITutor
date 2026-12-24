@@ -110,6 +110,16 @@ public class ParentRepository {
         fromTimestamp, toTimestamp, fromTimestamp, toTimestamp, studentId);
   }
 
+  /** Published lesson and topic of every skill, the same names the child sees in the Student area. */
+  public List<Map<String, Object>> skillLessons() {
+    return db.queryForList("select s.code skill_code,l.title lesson_title,l.order_index lesson_order,"
+        + "t.name topic_name,t.order_index topic_order,ls.role "
+        + "from aitutor.lesson_skills ls join aitutor.skills s on s.id=ls.skill_id "
+        + "join aitutor.lessons l on l.id=ls.lesson_id and l.status='PUBLISHED' "
+        + "join aitutor.topics t on t.id=l.topic_id "
+        + "order by case ls.role when 'PRIMARY' then 0 else 1 end,t.order_index,l.order_index,l.id");
+  }
+
   public List<Map<String, Object>> practiceActivities(long studentId, Instant from, Instant to) {
     return db.queryForList("select a.id activity_id,e.title,coalesce(string_agg(distinct s.code,', ' order by s.code),'') skill_codes,"
         + "a.is_correct,a.hint_count,a.started_at,a.submitted_at,"

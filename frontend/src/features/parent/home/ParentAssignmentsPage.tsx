@@ -1,116 +1,78 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Sticker } from "../../teacher/campus/Sticker";
-import { BookOpen } from "lucide-react";
-import { parentApi } from "../api/parentApi";
-import { dateLabel, dateTimeLabel, errorMessage, parentTitle } from "../pages/parentFormat";
+import { CheckCircle2, ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CatemyMiniCatSvg } from "../../../components/ui/CatemyMascot";
 import type { ParentAssignment } from "../../../types/parent";
+import { dateLabel, errorMessage, parentTitle } from "../pages/parentFormat";
 import { ChildGate } from "./ChildGate";
-import { useCatLine, useChildData } from "./ParentHomeContext";
-import { Donut } from "./charts";
+import { ArtTile } from "./LessonArt";
+import { useChildData } from "./ParentHomeContext";
+import { ParentPageHeader } from "./ParentPageHeader";
+import { firstName } from "./dates";
 import { dueInfo } from "./insights";
 
-const COLUMNS = [
-  { status: "ASSIGNED", label: "Chưa làm", color: "#ff7a66" },
-  { status: "IN_PROGRESS", label: "Đang làm", color: "#ffc53d" },
-  { status: "COMPLETED", label: "Đã xong", color: "#2fb47c" },
-] as const;
-const KIND: Record<string, string> = { PRACTICE: "Luyện tập", ASSESSMENT: "Đánh giá" };
-const PAGE = 5;
+export const KIND_LABEL: Record<string, string> = { PRACTICE: "Luyện tập", ASSESSMENT: "Bài kiểm tra" };
+export const STATUS_LABEL: Record<string, string> = { ASSIGNED: "Chưa làm", IN_PROGRESS: "Đang làm", COMPLETED: "Đã xong" };
+const DONE_PAGE = 6;
 
-function Detail({ studentId, item }: { studentId: number; item: ParentAssignment }) {
-  const detail = useQuery({
-    queryKey: ["parent", "assignment-detail", studentId, item.assignmentId],
-    queryFn: () => parentApi.assignmentDetail(studentId, item.assignmentId),
-  });
-  const d = detail.data;
-  const result = !d ? "…" : d.kind === "ASSESSMENT"
-    ? (d.assessmentTotal === null ? "Chưa có kết quả" : `Đúng ${d.assessmentCorrect}/${d.assessmentTotal} câu`)
-    : (d.practiceAttempts ? `Đúng ${d.practiceCorrect}/${d.practiceAttempts} lượt luyện tập` : "Chưa nộp lượt nào");
+function TodoCard({ item }: { item: ParentAssignment }) {
+  const info = dueInfo(item);
+  const title = parentTitle(item.title);
   return (
-    <section className="panel" style={{ marginTop: 20 }} aria-label={`Chi tiết ${parentTitle(item.title)}`}>
-      <div className="panelTitle spread">
-        <h2><span className="sectionName"><Sticker name={item.kind === "ASSESSMENT" ? "grade" : "plus"} />{parentTitle(item.title)}</span></h2>
-        <span className={`ph-pill ${item.status}`}>{COLUMNS.find((c) => c.status === item.status)?.label ?? item.status}</span>
-      </div>
-      {detail.error ? <p role="alert">{errorMessage(detail.error)}</p> : (
-        <>
-          <dl className="ph-facts">
-            <div><dt>Giao ngày</dt><dd>{dateLabel(item.assignedAt)}</dd></div>
-            <div><dt>Hạn</dt><dd>{item.dueAt ? new Date(item.dueAt).toLocaleString("vi-VN", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "Không đặt hạn"}</dd></div>
-            <div><dt>{d?.completedAt ? `Nộp lúc ${dateTimeLabel(d.completedAt)}` : "Kết quả hiện tại"}</dt><dd>{result}</dd></div>
-          </dl>
-          {item.status === "COMPLETED" && <p className="ph-note">“Đã xong” nghĩa là con đã nộp bài, không đồng nghĩa con làm đúng hết.</p>}
-          {!!d?.contentTitles.length && <ul className="ph-content-list" aria-label="Nội dung trong bài">
-            {d.contentTitles.map((title) => <li key={title}><BookOpen size={18} aria-hidden="true" />{parentTitle(title)}</li>)}
-          </ul>}
-        </>
-      )}
-    </section>
+    <Link className={`ph-lcard todo${info.late ? " late" : ""}`} to={`/parent/assignments/${item.assignmentId}`}
+      aria-label={`${title}. ${KIND_LABEL[item.kind] ?? item.kind}. ${info.text}`}>
+      <ArtTile title={title} chip={info.text} tone={info.late ? "help" : info.soon ? "soon" : "practice"} />
+      <span className="ph-lbody">
+        <b>{title}</b>
+        <span className="ph-badges">
+          <span className="ph-pill kind">{KIND_LABEL[item.kind] ?? item.kind}</span>
+          <span className={`ph-pill ${item.status}`}>{STATUS_LABEL[item.status] ?? item.status}</span>
+        </span>
+        <small>{item.contentCount} bài tập bên trong</small>
+      </span>
+    </Link>
   );
 }
 
+/** Work the teacher assigned: what is still to do first, finished work below. Each item opens its own page. */
 export function ParentAssignmentsPage() {
-  const { studentId, assignments, child } = useChildData();
-  const [openId, setOpenId] = useState<number | null>(null);
-  const [shown, setShown] = useState<Record<string, number>>({});
+  const { child, assignments } = useChildData();
+  const [doneShown, setDoneShown] = useState(DONE_PAGE);
   const items = useMemo(() => assignments.data ?? [], [assignments.data]);
-  const byStatus = (status: string) => items.filter((item) => item.status === status)
-    .sort((a, b) => status === "COMPLETED"
-      ? b.assignedAt.localeCompare(a.assignedAt)
-      : (a.dueAt ? Date.parse(a.dueAt) : Infinity) - (b.dueAt ? Date.parse(b.dueAt) : Infinity));
-  const done = byStatus("COMPLETED").length;
-  const late = items.filter((item) => item.status !== "COMPLETED" && dueInfo(item).late);
-  const open = items.find((item) => item.assignmentId === openId);
-  const name = child?.fullName.trim().split(/\s+/).slice(-1)[0] ?? "con";
-  useCatLine(assignments.data ? (late.length ? `Có ${late.length} bài đến hạn. Nhắc ${name} làm giúp mình nhé!`
-    : items.length ? `${name} đã xong ${done}/${items.length} bài, giỏi quá!` : "Chưa có bài nào được giao.") : null);
+  const name = child ? firstName(child.fullName) : "con";
+  const todo = items.filter((item) => item.status !== "COMPLETED")
+    .sort((a, b) => (a.dueAt ? Date.parse(a.dueAt) : Infinity) - (b.dueAt ? Date.parse(b.dueAt) : Infinity));
+  const done = items.filter((item) => item.status === "COMPLETED").sort((a, b) => b.assignedAt.localeCompare(a.assignedAt));
+  const late = todo.filter((item) => dueInfo(item).late);
 
   return (
     <ChildGate>
+      <ParentPageHeader tag="BÀI ĐƯỢC GIAO" title={`Bài giáo viên giao cho ${name}`} seed={(child?.studentId ?? 0) + 2}
+        count={items.length ? `${done.length}/${items.length} đã xong` : undefined} />
       {assignments.isLoading ? <p className="muted">Đang tải bài được giao…</p>
         : assignments.error ? <p role="alert">{errorMessage(assignments.error)}</p>
-        : !items.length ? <section className="panel tc-empty"><Sticker name="tasks" /><h2>Giáo viên chưa giao bài nào cho con</h2></section>
+        : !items.length ? <section className="panel tc-empty"><CatemyMiniCatSvg variant="yellow" className="ph-empty-cat" aria-hidden="true" />
+            <h2>Giáo viên chưa giao bài nào cho {name}</h2></section>
         : <>
-          <div className="ph-grid side">
-            <section className="panel">
-              <div className="panelTitle"><h2><span className="sectionName"><Sticker name="tasks" />Tổng hợp</span></h2></div>
-              <Donut center={`${done}/${items.length}`} caption="đã xong" size={150}
-                slices={COLUMNS.slice().reverse().map((col) => ({ label: col.label, value: byStatus(col.status).length, color: col.color }))}
-                footer={late.length ? `${late.length} bài đã đến hạn mà chưa xong` : undefined} />
+          {late.length > 0 && <p className="ph-notice ph-late-banner" role="status">Có {late.length} bài đã đến hạn mà {name} chưa xong. Nhắc con làm giúp mình nhé.</p>}
+          <section className="panel" aria-label="Bài cần làm">
+            <div className="panelTitle spread"><h2><span className="sectionName">Cần làm</span></h2><span className="tv4-count">{todo.length}</span></div>
+            {todo.length ? <div className="ph-lgrid">{todo.map((item) => <TodoCard key={item.assignmentId} item={item} />)}</div>
+              : <p className="ph-ok"><CheckCircle2 aria-hidden="true" size={22} />{name} đã làm xong hết các bài được giao. Giỏi quá!</p>}
+          </section>
+          {done.length > 0 && (
+            <section className="panel" aria-label="Bài đã xong">
+              <div className="panelTitle spread"><h2><span className="sectionName">Đã xong</span></h2><span className="tv4-count">{done.length}</span></div>
+              {done.slice(0, doneShown).map((item) => (
+                <Link key={item.assignmentId} className="ph-row ph-donerow" to={`/parent/assignments/${item.assignmentId}`}>
+                  <span className="ph-tick" aria-hidden="true"><CheckCircle2 size={20} /></span>
+                  <div className="grow"><b>{parentTitle(item.title)}</b><small>{KIND_LABEL[item.kind] ?? item.kind} · giao ngày {dateLabel(item.assignedAt)}</small></div>
+                  <ChevronRight aria-hidden="true" size={18} />
+                </Link>
+              ))}
+              {done.length > doneShown && <div className="ph-more"><button type="button" className="link" onClick={() => setDoneShown(doneShown + DONE_PAGE)}>Xem thêm {done.length - doneShown} bài</button></div>}
             </section>
-            <div className="ph-kanban">
-              {COLUMNS.map((col) => {
-                const list = byStatus(col.status);
-                const limit = shown[col.status] ?? PAGE;
-                return (
-                  <div className="ph-colbox" key={col.status}>
-                    <h3><span className={`ph-pill ${col.status}`}>{col.label}</span><em>{list.length}</em></h3>
-                    {!list.length && <p className="ph-note" style={{ padding: "10px 2px" }}>Không có bài.</p>}
-                    {list.slice(0, limit).map((item) => {
-                      const info = dueInfo(item);
-                      return (
-                        <button type="button" key={item.assignmentId} className="ph-acard" aria-expanded={openId === item.assignmentId}
-                          onClick={() => setOpenId(openId === item.assignmentId ? null : item.assignmentId)}>
-                          <h4>{parentTitle(item.title)}</h4>
-                          <span className="ph-pill kind">{KIND[item.kind] ?? item.kind}</span>
-                          <span className="meta">
-                            <span className={info.late ? "is-late" : info.soon ? "is-soon" : ""}>{info.text}</span>
-                            <span>{item.contentCount} nội dung</span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                    {list.length > limit && (
-                      <div className="ph-more"><button type="button" className="link"
-                        onClick={() => setShown({ ...shown, [col.status]: limit + PAGE })}>Xem thêm {list.length - limit}</button></div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          {open && studentId !== null && <Detail key={open.assignmentId} studentId={studentId} item={open} />}
+          )}
         </>}
     </ChildGate>
   );

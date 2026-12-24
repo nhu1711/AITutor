@@ -27,6 +27,11 @@ export const parentSkillProgressSchema = z.object({
   latestAssessmentTotal: nullableCount,
   latestAssessmentAt: nullableText,
   aiSupportUses: z.number().int().nonnegative().default(0),
+  // The topic and lesson the child sees in the Student area; null when the skill is not in a published lesson.
+  topicName: z.string().nullable().default(null),
+  topicOrder: z.number().int().nullable().default(null),
+  lessonTitle: z.string().nullable().default(null),
+  lessonOrder: z.number().int().nullable().default(null),
 });
 export const parentActivitySchema = z.object({
   kind: z.enum(["PRACTICE", "ASSESSMENT"]),

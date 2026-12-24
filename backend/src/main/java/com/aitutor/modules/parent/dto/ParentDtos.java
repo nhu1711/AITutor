@@ -10,7 +10,8 @@ public final class ParentDtos {
   public record SkillProgress(String skillCode, String skillName, String masteryLevel,
       double masteryScore, int practiceAttempts, int practiceCorrect, int hintUses,
       int completedAssessments, Integer latestAssessmentCorrect, Integer latestAssessmentTotal,
-      String latestAssessmentAt, int aiSupportUses) {}
+      String latestAssessmentAt, int aiSupportUses,
+      String topicName, Integer topicOrder, String lessonTitle, Integer lessonOrder) {}
   public record Activity(String kind, long activityId, String title, String skillCodes,
       Boolean correct, Integer correctCount, Integer totalCount, int hintCount,
       String occurredAt, Long elapsedMs, int aiSupportCount) {}

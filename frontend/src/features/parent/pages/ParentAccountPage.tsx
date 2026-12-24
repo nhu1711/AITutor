@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Sticker } from "../../teacher/campus/Sticker";
 import { authApi } from "../../auth/api/authApi";
 import { parentApi } from "../api/parentApi";
+import { ParentPageHeader } from "../home/ParentPageHeader";
 import { dateLabel, errorMessage, parentGradeName } from "./parentFormat";
 
 const STATUS: Record<string, string> = { ACTIVE: "Đang hoạt động", LOCKED: "Đã khóa", DISABLED: "Đã vô hiệu hóa" };
@@ -16,6 +17,7 @@ export function ParentAccountPage() {
 
   return (
     <div className="tc-stack">
+      <ParentPageHeader tag="GIA ĐÌNH" title="Tài khoản của tôi" seed={5} />
       <section className="panel" aria-labelledby="ph-account-info">
         <div className="panelTitle"><h2 id="ph-account-info"><span className="sectionName"><UserRound aria-hidden="true" size={22} />Thông tin tài khoản</span></h2></div>
         {me.isPending ? <p className="muted">Đang tải thông tin…</p>

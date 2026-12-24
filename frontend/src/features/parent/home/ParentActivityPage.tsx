@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Sticker } from "../../teacher/campus/Sticker";
 import { localDateInput } from "../../teacher-parent/components";
 import { parentApi } from "../api/parentApi";
 import { errorMessage, parentTitle } from "../pages/parentFormat";
 import type { ParentActivity } from "../../../types/parent";
 import { ChildGate } from "./ChildGate";
-import { useCatLine, useChildData } from "./ParentHomeContext";
+import { useChildData } from "./ParentHomeContext";
+import { ParentPageHeader } from "./ParentPageHeader";
 import { RangePicker } from "./RangePicker";
 import { dayMonth, localDayOf, weekdayShort } from "./dates";
 
-const SCALE = ["#f1eef6", "#ffe0cc", "#ffb98f", "#ff8a4c", "#e2602c"];
+const SCALE = ["#f4f6ff", "#d6e4ff", "#9bbcff", "#4f86f7", "#2563eb"];
 const level = (count: number) => (count === 0 ? 0 : count <= 1 ? 1 : count <= 3 ? 2 : count <= 5 ? 3 : 4);
 const PAGE = 20;
 
@@ -82,7 +84,7 @@ const dayHeading = (day: string) => {
 };
 
 export function ParentActivityPage() {
-  const { studentId, progress, report, from, to } = useChildData();
+  const { studentId, child, progress, report, from, to } = useChildData();
   const [kind, setKind] = useState<"ALL" | "PRACTICE" | "ASSESSMENT">("ALL");
   const [shown, setShown] = useState(PAGE);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -100,15 +102,17 @@ export function ParentActivityPage() {
     }
     return [...days].map(([day, titles]) => ({ day, titles: [...titles] }));
   }, [list, shown]);
+  const knownSkills = useMemo(() => new Set((progress.data?.skills ?? []).map((skill) => skill.skillCode)), [progress.data]);
   const practice = (progress.data?.activities ?? []).filter((item) => item.kind === "PRACTICE");
   const hinted = practice.filter((item) => item.hintCount > 0).length;
   const selectedPractice = list.filter((item) => item.kind === "PRACTICE");
   const selectedAssessments = list.filter((item) => item.kind === "ASSESSMENT");
   const selectedCorrect = selectedPractice.filter((item) => item.correct === true).length;
-  useCatLine("Ô lịch càng cam đậm là hôm đó con học càng nhiều!");
 
   return (
     <ChildGate>
+      <ParentPageHeader tag="HOẠT ĐỘNG" title="Nhật ký học" seed={(child?.studentId ?? 0) + 3}
+        count={progress.data ? `${allActivities.length} lượt học` : undefined} action={<RangePicker />} />
       <div className="ph-grid side">
         <div className="ph-col">
           {studentId !== null && <MonthCalendar key={studentId} studentId={studentId} selectedDay={selectedDay}
@@ -117,30 +121,29 @@ export function ParentActivityPage() {
             <div className="panelTitle"><h2><span className="sectionName"><Sticker name="support" />Gợi ý và trợ lý AI</span></h2></div>
             <div className="ph-stat"><span>Lượt luyện tập có dùng gợi ý</span><b>{progress.data ? `${hinted}/${practice.length}` : "…"}</b></div>
             <div className="ph-stat"><span>Lần hỏi trợ lý AI</span><b>{report.data?.aiSupportUses ?? "…"}</b></div>
-            <div className="ph-stat"><span>Bài đánh giá tự làm</span><b>{report.data?.completedAssessments ?? "…"}</b></div>
+            <div className="ph-stat"><span>Bài kiểm tra đã làm</span><b>{report.data?.completedAssessments ?? "…"}</b></div>
           </section>
         </div>
         <section className="panel">
           <div className="panelTitle spread">
-            <h2><span className="sectionName"><Sticker name="school" />Nhật ký học</span></h2>
+            <h2><span className="sectionName"><Sticker name="school" />Từng ngày con học</span></h2>
             <div className="ph-tabs" role="group" aria-label="Loại hoạt động">
-              {([["ALL", "Tất cả"], ["PRACTICE", "Luyện tập"], ["ASSESSMENT", "Đánh giá"]] as const).map(([value, label]) => {
+              {([["ALL", "Tất cả"], ["PRACTICE", "Luyện tập"], ["ASSESSMENT", "Kiểm tra"]] as const).map(([value, label]) => {
                 const count = value === "ALL" ? allActivities.length : allActivities.filter((item) => item.kind === value).length;
                 return <button key={value} type="button" aria-pressed={kind === value} disabled={!count}
                   onClick={() => { setKind(value); setShown(PAGE); }}>{label} · {count}</button>;
               })}
             </div>
           </div>
-          <div style={{ marginBottom: 6 }}><RangePicker /></div>
           {report.data && <p className="ph-activity-summary">
-            {selectedDay ? <>Ngày {dayMonth(selectedDay)}: <strong>{list.length} lượt học</strong> · <strong>{selectedCorrect}/{selectedPractice.length} lượt luyện đúng</strong> · <strong>{selectedAssessments.length} bài đánh giá</strong></>
-              : <>Trong khoảng này: <strong>{report.data.studyTimeMs ? `${Math.floor(report.data.studyTimeMs / 60000)} phút học` : "chưa ghi thời gian học"}</strong> · <strong>{report.data.practiceAttempts} lượt luyện, {report.data.practiceCorrect} đúng</strong> · <strong>{report.data.completedAssessments} bài đánh giá</strong></>}
+            {selectedDay ? <>Ngày {dayMonth(selectedDay)}: <strong>{list.length} lượt học</strong> · <strong>{selectedCorrect}/{selectedPractice.length} lượt luyện đúng</strong> · <strong>{selectedAssessments.length} bài kiểm tra</strong></>
+              : <>Trong khoảng này: <strong>{report.data.studyTimeMs ? `${Math.floor(report.data.studyTimeMs / 60000)} phút học` : "chưa ghi thời gian học"}</strong> · <strong>{report.data.practiceAttempts} lượt luyện, {report.data.practiceCorrect} đúng</strong> · <strong>{report.data.completedAssessments} bài kiểm tra</strong></>}
           </p>}
           {selectedDay && <button type="button" className="link ph-clear-day" onClick={() => setSelectedDay(null)}>Bỏ lọc ngày {dayMonth(selectedDay)}</button>}
           {progress.isLoading ? <p className="muted">Đang tải…</p> : progress.error ? <p role="alert">{errorMessage(progress.error)}</p>
             : !list.length ? <p className="ph-empty">Chưa có hoạt động trong khoảng này.</p>
-            : groups.map((group) => (
-              <details className="ph-activity-day" key={group.day}>
+            : groups.map((group, index) => (
+              <details className="ph-activity-day" key={group.day} open={index < 3}>
                 <summary><strong>{dayHeading(group.day)}</strong><span>{[...new Set([...group.titles].flatMap(([, items]) => items.map((item) => item.activityId)))].length} lượt học</span></summary>
                 {[...group.titles].map(([title, items]) => {
                   const practiceItems = items.filter((item) => item.kind === "PRACTICE");
@@ -151,7 +154,11 @@ export function ParentActivityPage() {
                   const result = assessments.length
                     ? assessments.map((item) => item.totalCount === null ? "chưa có điểm" : `đúng ${item.correctCount}/${item.totalCount} câu`).join(" · ")
                     : `${practiceItems.length} lượt (${correct} đúng, ${wrong} chưa đúng)`;
-                  return <div className="ph-activity-rollup" key={title}><strong>{parentTitle(title)}</strong><span>{result}{hints > 0 ? ` · ${hints} gợi ý dùng` : ""}</span></div>;
+                  const lesson = items[0].skillCodes.split(",").map((code) => code.trim()).find((code) => knownSkills.has(code));
+                  const body = <><strong>{parentTitle(title)}</strong><span>{result}{hints > 0 ? ` · ${hints} gợi ý dùng` : ""}</span></>;
+                  return lesson
+                    ? <Link className="ph-activity-rollup linked" key={title} to={`/parent/learning/${encodeURIComponent(lesson)}`}>{body}</Link>
+                    : <div className="ph-activity-rollup" key={title}>{body}</div>;
                 })}
               </details>
             ))}

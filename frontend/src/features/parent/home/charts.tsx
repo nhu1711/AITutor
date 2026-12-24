@@ -1,29 +1,12 @@
 import type { ReactNode } from "react";
 
 export const MASTERY: Record<string, { label: string; color: string }> = {
-  MASTERED: { label: "Đã thành thạo", color: "#2fb47c" },
-  NEARLY_MASTERED: { label: "Gần thành thạo", color: "#4f8ef7" },
-  DEVELOPING: { label: "Đang phát triển", color: "#ff7a66" },
+  MASTERED: { label: "Đã thành thạo", color: "#00b86b" },
+  NEARLY_MASTERED: { label: "Gần thành thạo", color: "#4f86f7" },
+  DEVELOPING: { label: "Đang phát triển", color: "#ff6b6b" },
   NOT_STARTED: { label: "Chưa bắt đầu", color: "#c9c3d8" },
 };
 export const masteryOf = (level: string) => MASTERY[level] ?? { label: level, color: "#c9c3d8" };
-
-export function MasteryPill({ level }: { level: string }) {
-  return <span className={`ph-pill ${level}`}>{masteryOf(level).label}</span>;
-}
-
-/** Small progress ring; `value` is 0..1. */
-export function Ring({ value, color, label }: { value: number; color: string; label?: string }) {
-  const r = 18, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, value));
-  return (
-    <svg className="ph-ring" viewBox="0 0 44 44" aria-hidden="true">
-      <circle cx="22" cy="22" r={r} fill="none" stroke="#f1eef6" strokeWidth="5" />
-      {v > 0 && <circle cx="22" cy="22" r={r} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round"
-        strokeDasharray={`${c * v} ${c}`} transform="rotate(-90 22 22)" />}
-      {label && <text x="22" y="26" textAnchor="middle" fontSize="11" fontWeight="900" fill="#30244f">{label}</text>}
-    </svg>
-  );
-}
 
 export type Slice = { label: string; value: number; color: string };
 
@@ -48,7 +31,7 @@ export function Donut({ slices, center, caption, footer, size = 138 }: {
           offset += length;
           return node;
         })}
-        <text x="60" y="63" textAnchor="middle" fontSize="22" fontWeight="900" fill="#30244f">{center}</text>
+        <text x="60" y="63" textAnchor="middle" fontSize="22" fontWeight="900" fill="#1b2559">{center}</text>
         <text x="60" y="81" textAnchor="middle" fontSize="10" fontWeight="800" fill="#726e88">{caption}</text>
       </svg>
       <ul>
@@ -58,35 +41,6 @@ export function Donut({ slices, center, caption, footer, size = 138 }: {
         {footer && <li className="ph-note">{footer}</li>}
       </ul>
     </div>
-  );
-}
-
-export type BarDatum = { key: string; label: string; practice: number; assessment: number; title: string };
-
-/** Stacked columns: practice (blue) under assessment (gold), with the total above each column. */
-export function DayBars({ data }: { data: BarDatum[] }) {
-  const max = Math.max(4, ...data.map((item) => item.practice + item.assessment));
-  const columns = { gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))`, "--gap": data.length > 14 ? "4px" : undefined } as React.CSSProperties;
-  const height = 150;
-  return (
-    <>
-      <div className="ph-bars" style={columns} role="img"
-        aria-label={data.map((item) => `${item.title}: ${item.practice} luyện tập, ${item.assessment} đánh giá`).join("; ")}>
-        {data.map((item) => {
-          const total = item.practice + item.assessment;
-          return (
-            <div key={item.key} title={item.title}>
-              {total > 0 && <em>{total}</em>}
-              {item.practice > 0 && <b className={`p${item.assessment ? "" : " only"}`} style={{ height: (item.practice / max) * height }} />}
-              {item.assessment > 0 && <b className={`a${item.practice ? "" : " only"}`} style={{ height: (item.assessment / max) * height }} />}
-            </div>
-          );
-        })}
-      </div>
-      <div className="ph-days" style={columns} aria-hidden="true">
-        {data.map((item, index) => <span key={item.key}>{data.length > 16 && index % 3 && index !== data.length - 1 ? "" : item.label}</span>)}
-      </div>
-    </>
   );
 }
 
@@ -108,7 +62,7 @@ export function MasteryLine({ points }: { points: LinePoint[] }) {
         </g>
       ))}
       {points.length > 1 && <polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} fill="none"
-        stroke="#e2602c" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />}
+        stroke="#2563eb" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />}
       {points.map((p, i) => (
         <g key={p.key}>
           <circle cx={x(i)} cy={y(p.value)} r="7.5" fill="#fff" stroke={masteryOf(p.level).color} strokeWidth="4.5"><title>{p.title}</title></circle>

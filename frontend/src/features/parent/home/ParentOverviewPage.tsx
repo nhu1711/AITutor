@@ -1,29 +1,18 @@
-import { useMemo, useState, type MouseEvent } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { useMemo } from "react";
+import { AlertTriangle, ArrowUpRight, CalendarClock, CheckCircle2, MoonStar } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Sticker } from "../../teacher/campus/Sticker";
 import cat3 from "../../teacher/campus/assets/03-meo-vang.svg";
 import { durationLabel, errorMessage, parentGradeName, parentTitle } from "../pages/parentFormat";
-import { useCatLine, useChildData } from "./ParentHomeContext";
+import { useChildData } from "./ParentHomeContext";
+import { ParentPageHeader } from "./ParentPageHeader";
 import { RangePicker } from "./RangePicker";
-import { DayBars, Donut, MasteryPill } from "./charts";
-import { firstName } from "./dates";
-import { homeScene } from "./homeScene.js";
-import {
-  activeDays, activityBars, bySkillPriority, dueInfo, needsAttention, practiceBreakdown, skillStatus, skillSummary, skillTouched, upcoming,
-} from "./insights";
+import { Donut } from "./charts";
+import { LessonCard } from "./LessonArt";
+import { lessonName, learnState } from "./learning";
+import { eachDay, firstName, localDayOf, weekdayShort } from "./dates";
+import { activeDays, bySkillPriority, dueInfo, practiceBreakdown, skillTouched, upcoming } from "./insights";
 import { ChildGate } from "./ChildGate";
-
-const SCENE = homeScene();
-
-/** Tapping a cat in the banner makes it hop (decorative). */
-export function hopCat(event: MouseEvent<HTMLElement>) {
-  const kit = (event.target as HTMLElement).closest(".kit");
-  if (!kit) return;
-  kit.classList.remove("hop");
-  void (kit as HTMLElement).offsetWidth;
-  kit.classList.add("hop");
-}
 
 function Metric({ to, tone, sticker, label, value }: { to: string; tone: string; sticker: string; label: string; value: string }) {
   return (
@@ -41,48 +30,72 @@ function headline(name: string, preset: string, days: number, total: number) {
   return days ? `${name} học ${days}/${total} ngày` : `${name} chưa học trong khoảng này`;
 }
 
+type Attention = { key: string; tone: "late" | "skill" | "idle" | "ok"; title: string; hint: string; to: string };
+
 export function ParentOverviewPage() {
-  const [catMessage, setCatMessage] = useState("");
-  const [catMessageIndex, setCatMessageIndex] = useState(0);
   const data = useChildData();
   const { child, progress, report, assignments, preset, from, to } = data;
   const name = child ? firstName(child.fullName) : "";
   const activities = useMemo(() => progress.data?.activities ?? [], [progress.data]);
-  const bars = useMemo(() => (from && to ? activityBars(activities, from, to) : []), [activities, from, to]);
+  const range = useMemo(() => (from && to ? eachDay(from, to) : []), [from, to]);
+  const studied = useMemo(() => new Set(activities.map((item) => localDayOf(item.occurredAt))), [activities]);
   const days = activeDays(activities);
   const outcome = practiceBreakdown(activities);
   const skills = useMemo(() => (progress.data?.skills ?? []).filter(skillTouched).sort(bySkillPriority), [progress.data]);
-  const focus = skills.find(needsAttention);
-  const due = upcoming(assignments.data ?? []).slice(0, 3);
-  const totalDays = from && to ? Math.round((new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86_400_000) + 1 : 0;
-  useCatLine(child && progress.data
-    ? (due[0] && dueInfo(due[0]).late ? `${parentTitle(due[0].title)}: ${dueInfo(due[0]).text.toLowerCase()}. Nhắc ${name} giúp mình nhé!`
-      : days ? `${headline(name, preset, days, totalDays)} đó!` : `Hôm nay rủ ${name} học một bài ngắn nha!`)
-    : null);
+  const focus = skills.find((skill) => learnState(skill).key === "help");
+  const items = useMemo(() => assignments.data ?? [], [assignments.data]);
+  const due = upcoming(items).slice(0, 3);
+  const overdue = items.filter((item) => item.status !== "COMPLETED" && dueInfo(item).late);
   const r = report.data;
 
-  const catMessages = [
-    days ? headline(name, preset, days, totalDays) + " đó, cả nhà cùng vui nhé!" : `Hôm nay rủ ${name} học một bài ngắn nha!`,
-    due.length ? `Con còn ${due.length} bài đang chờ. Mình cùng xem hạn nhé!` : "Con không có bài nào đang chờ nộp.",
-    focus ? `${focus.skillName} là phần con đang luyện thêm. Mỗi ngày một chút nhé!` : "Mở mục Kỹ năng để xem con đang giỏi phần nào nhé!",
-  ];
-  const onHeroClick = (event: MouseEvent<HTMLElement>) => {
-    hopCat(event);
-    if ((event.target as HTMLElement).closest(".kit")) {
-      setCatMessage(catMessages[catMessageIndex % catMessages.length]);
-      setCatMessageIndex((index) => index + 1);
-    }
-  };
+  const attention: Attention[] = [];
+  if (overdue.length) attention.push({
+    key: "late", tone: "late", to: "/parent/assignments",
+    title: `${overdue.length} bài đã đến hạn mà chưa xong`,
+    hint: `Nhắc ${name} làm trước: ${parentTitle(overdue[0].title)}.`,
+  });
+  if (focus) attention.push({
+    key: "skill", tone: "skill", to: `/parent/learning/${encodeURIComponent(focus.skillCode)}`,
+    title: `${lessonName(focus)} cần luyện thêm`,
+    hint: "Mở bài này để xem con làm thế nào và nên luyện gì.",
+  });
+  if (progress.data && days === 0) attention.push({
+    key: "idle", tone: "idle", to: "/parent/activity",
+    title: `${name} chưa học trong khoảng này`,
+    hint: "Rủ con làm một bài ngắn 10 phút để lấy lại nhịp học.",
+  });
+
+  const advice = !progress.data ? "" : overdue.length ? `Có ${overdue.length} bài đã đến hạn. Nhắc ${name} làm giúp mình nhé.`
+    : days === 0 ? `Hôm nay rủ ${name} học một bài ngắn nhé.`
+    : focus ? `${name} đang cần luyện thêm bài ${lessonName(focus)}.`
+    : `${name} đang học đều. Đừng quên khen con nhé!`;
 
   return (
     <ChildGate>
-      <section className="hero" onClick={onHeroClick}>
-        <div dangerouslySetInnerHTML={{ __html: SCENE }} style={{ display: "contents" }} />
-        {catMessage && <p className="ph-hero-bubble" role="status" aria-live="polite">{catMessage}</p>}
-        <div className="lessonCopy">
-          <div className="meta flex"><span>{child ? `${parentGradeName(child.gradeName)} · ${child.fullName}` : ""}</span></div>
-          <h2>{progress.data ? headline(name, preset, days, totalDays) : `Hành trình học của ${name}`}</h2>
-          <div className="flex heroBtns"><RangePicker /></div>
+      <ParentPageHeader tag="TỔNG QUAN" title={child?.fullName ?? ""} seed={child?.studentId ?? 0}
+        count={child ? parentGradeName(child.gradeName) : undefined} action={<RangePicker />} />
+
+      <section className="ph-feature" aria-label="Tóm tắt việc học">
+        <div className="ph-feature-copy">
+          <span className="tv4-tag">{preset === "7" ? "TUẦN NÀY" : preset === "30" ? "30 NGÀY QUA" : "KHOẢNG ĐÃ CHỌN"}</span>
+          <h2>{progress.data ? headline(name, preset, days, range.length) : `Đang tải việc học của ${name}…`}</h2>
+          {advice && <p>{advice}</p>}
+          <div className="ph-feature-actions">
+            <Link className="tv4-btn" to="/parent/assignments">Xem bài được giao</Link>
+            <Link className="tv4-btn ph-btn-white" to="/parent/activity">Nhật ký học</Link>
+          </div>
+        </div>
+        <div className="ph-feature-days" aria-hidden={!range.length}>
+          <strong>{days}<small>/{range.length || 7}</small></strong>
+          <span>ngày con có học</span>
+          <ul className={`ph-dots${range.length > 14 ? " dense" : ""}`} role="img"
+            aria-label={`Ngày có học: ${range.filter((day) => studied.has(day)).length} trên ${range.length}`}>
+            {range.map((day) => (
+              <li key={day} className={studied.has(day) ? "on" : ""} title={day}>
+                {range.length <= 14 ? weekdayShort(day) : ""}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -90,8 +103,8 @@ export function ParentOverviewPage() {
         <div className="ribbon">
           <Metric to="/parent/activity" tone="violet" sticker="plus" label="Luyện tập đúng"
             value={r ? `${r.practiceCorrect}/${r.practiceAttempts} lượt` : "…"} />
-          <Metric to="/parent/skills" tone="gold" sticker="grade" label="Bài đánh giá"
-            value={r ? (r.assessmentAccuracyPercent === null ? `${r.completedAssessments} bài` : `${r.completedAssessments} bài · đúng ${r.assessmentAccuracyPercent}%`) : "…"} />
+          <Metric to="/parent/learning" tone="gold" sticker="grade" label="Bài kiểm tra"
+            value={r ? (r.assessmentAccuracyPercent === null ? `${r.completedAssessments} bài` : `${r.completedAssessments} bài · ${r.assessmentAccuracyPercent}%`) : "…"} />
           <Metric to="/parent/assignments" tone="blue" sticker="tasks" label="Bài được giao"
             value={r ? `${r.completedWork}/${r.assignedWork} đã nộp` : "…"} />
           <Metric to="/parent/activity" tone="rose" sticker="clock" label="Thời gian học"
@@ -101,77 +114,60 @@ export function ParentOverviewPage() {
 
       {progress.error && <p role="alert">{errorMessage(progress.error)}</p>}
       {progress.data && <>
-        <div className="ph-grid">
-          <section className="panel">
-            <div className="panelTitle spread">
-              <h2><span className="sectionName"><Sticker name="school" />Con học những ngày nào</span></h2>
-              <div className="ph-legend" aria-hidden="true"><span><i style={{ background: "#4f8ef7" }} />Luyện tập</span><span><i style={{ background: "#ffc53d" }} />Đánh giá</span></div>
-            </div>
-            <DayBars data={bars} />
+        <div className="ph-grid even">
+          <section className="panel ph-attn" aria-label="Cần chú ý">
+            <div className="panelTitle"><h2><span className="sectionName"><Sticker name="compare" />Cần chú ý</span></h2></div>
+            {attention.length === 0 ? (
+              <p className="ph-ok"><CheckCircle2 aria-hidden="true" size={22} />Chưa có gì cần lo. {name} đang theo kịp bài.</p>
+            ) : attention.map((item) => (
+              <Link key={item.key} className={`ph-alert ${item.tone}`} to={item.to}>
+                <span className="ic">{item.tone === "idle" ? <MoonStar size={20} aria-hidden="true" /> : <AlertTriangle size={20} aria-hidden="true" />}</span>
+                <span><b>{item.title}</b><small>{item.hint}</small></span>
+              </Link>
+            ))}
+            <img className="peek" src={cat3} alt="" />
           </section>
           <section className="panel">
-            <div className="panelTitle"><h2><span className="sectionName"><Sticker name="support" />Cách con làm bài</span></h2></div>
-            {outcome.graded === 0 ? <p className="ph-empty">Chưa có lượt luyện tập được chấm trong khoảng này.</p> : (
-              <Donut center={`${Math.round(((outcome.alone + outcome.withHint) / outcome.graded) * 100)}%`} caption="đúng"
-                slices={[
-                  { label: "Tự làm đúng", value: outcome.alone, color: "#2fb47c" },
-                  { label: "Đúng nhờ gợi ý", value: outcome.withHint, color: "#ffc53d" },
-                  { label: "Chưa đúng", value: outcome.wrong, color: "#ff7a66" },
-                ]}
-                footer={r ? `${r.hintUses} gợi ý${r.aiSupportUses ? `, ${r.aiSupportUses} lần hỏi trợ lý AI` : ""}` : undefined} />
-            )}
+            <div className="panelTitle spread">
+              <h2><span className="sectionName"><Sticker name="tasks" />Sắp đến hạn</span></h2>
+              <Link className="link" to="/parent/assignments">Tất cả</Link>
+            </div>
+            {assignments.error ? <p role="alert">{errorMessage(assignments.error)}</p>
+              : !due.length ? <p className="ph-empty">Không có bài nào đang chờ {name} làm.</p>
+              : due.map((item) => {
+                const info = dueInfo(item);
+                return (
+                  <Link className="ph-row ph-donerow" key={item.assignmentId} to={`/parent/assignments/${item.assignmentId}`}>
+                    <div className={`ph-due${info.late ? " late" : info.soon ? " soon" : ""}${item.dueAt ? "" : " none"}`}>{info.month}<b>{info.day}</b></div>
+                    <div className="grow"><b>{parentTitle(item.title)}</b><small><CalendarClock aria-hidden="true" size={13} /> {info.text}</small></div>
+                    <span className={`ph-pill end ${item.status}`}>{item.status === "IN_PROGRESS" ? "Đang làm" : "Chưa làm"}</span>
+                  </Link>
+                );
+              })}
           </section>
         </div>
 
         <div className="ph-grid">
           <section className="panel">
             <div className="panelTitle spread">
-              <h2><span className="sectionName"><Sticker name="leaf" />Kỹ năng</span></h2>
-              <Link className="link" to="/parent/skills">Xem tất cả</Link>
+              <h2><span className="sectionName"><Sticker name="leaf" />{name} đang học</span></h2>
+              <Link className="link" to="/parent/learning">Xem tất cả</Link>
             </div>
-            {!skills.length ? <p className="ph-empty">Con chưa luyện kỹ năng nào trong khoảng này.</p>
-              : skills.slice(0, 4).map((skill) => {
-                const practiceOnly = skill.practiceAttempts > 0 && skill.completedAssessments === 0;
-                const hasUnratedAssessment = skill.masteryLevel === "NOT_STARTED" && skill.completedAssessments > 0;
-                return <Link key={skill.skillCode} className="ph-skill" to={`/parent/skills?skill=${encodeURIComponent(skill.skillCode)}`}>
-                  <span className={`ph-skill-dot ${skill.masteryLevel}`} aria-hidden="true" />
-                  <span><h4>{parentTitle(skill.skillName)}</h4><small>{skillSummary(skill)}</small></span>
-                  {practiceOnly || hasUnratedAssessment ? <span className={`ph-pill ${practiceOnly ? "practice-only" : "unrated"}`}>{skillStatus(skill)}</span>
-                    : <MasteryPill level={skill.masteryLevel} />}
-                </Link>;
-              })}
+            {!skills.length ? <p className="ph-empty">{name} chưa luyện bài nào trong khoảng này.</p>
+              : <div className="ph-lgrid ph-lgrid-sm">{skills.slice(0, 3).map((skill) => <LessonCard key={skill.skillCode} skill={skill} />)}</div>}
           </section>
-          <div className="ph-col">
-            <section className="panel ph-attn">
-              <div className="panelTitle"><h2><span className="sectionName"><Sticker name="compare" />Cần chú ý</span></h2></div>
-              {focus ? <>
-                <h3>{parentTitle(focus.skillName)}</h3>
-                <div className="ph-meter" role="img" aria-label={`Mức thành thạo ${Math.round(focus.masteryScore * 100)}%`}>
-                  <b style={{ width: `${Math.max(4, focus.masteryScore * 100)}%` }} />
-                </div>
-                <Link className="btn primary" to={`/parent/skills?skill=${encodeURIComponent(focus.skillCode)}`}>Xem lịch sử kỹ năng</Link>
-              </> : <p className="ph-empty">Chưa có kỹ năng nào cần chú ý thêm.</p>}
-              <img className="peek" src={cat3} alt="" />
-            </section>
-            <section className="panel">
-              <div className="panelTitle spread">
-                <h2><span className="sectionName"><Sticker name="tasks" />Sắp đến hạn</span></h2>
-                <Link className="link" to="/parent/assignments">Tất cả</Link>
-              </div>
-              {assignments.error ? <p role="alert">{errorMessage(assignments.error)}</p>
-                : !due.length ? <p className="ph-empty">Không có bài nào đang chờ con làm.</p>
-                : due.map((item) => {
-                  const info = dueInfo(item);
-                  return (
-                    <div className="ph-row" key={item.assignmentId}>
-                      <div className={`ph-due${info.late ? " late" : info.soon ? " soon" : ""}${item.dueAt ? "" : " none"}`}>{info.month}<b>{info.day}</b></div>
-                      <div className="grow"><b>{parentTitle(item.title)}</b><small>{info.text}</small></div>
-                      <span className={`ph-pill end ${item.status}`}>{item.status === "IN_PROGRESS" ? "Đang làm" : "Chưa làm"}</span>
-                    </div>
-                  );
-                })}
-            </section>
-          </div>
+          <section className="panel">
+            <div className="panelTitle"><h2><span className="sectionName"><Sticker name="support" />Con làm bài thế nào</span></h2></div>
+            {outcome.graded === 0 ? <p className="ph-empty">Chưa có lượt luyện tập được chấm trong khoảng này.</p> : (
+              <Donut center={`${Math.round(((outcome.alone + outcome.withHint) / outcome.graded) * 100)}%`} caption="đúng"
+                slices={[
+                  { label: "Tự làm đúng", value: outcome.alone, color: "#00b86b" },
+                  { label: "Đúng nhờ gợi ý", value: outcome.withHint, color: "#ffd000" },
+                  { label: "Chưa đúng", value: outcome.wrong, color: "#ff6b6b" },
+                ]}
+                footer={r ? `${r.hintUses} gợi ý${r.aiSupportUses ? `, ${r.aiSupportUses} lần hỏi trợ lý AI` : ""}` : undefined} />
+            )}
+          </section>
         </div>
       </>}
     </ChildGate>

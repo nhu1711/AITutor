@@ -1,68 +1,79 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  BookOpen, ChevronDown, History, LayoutDashboard, LogOut, Menu, Target, UserPlus, UserRound,
-} from "lucide-react";
+import { BookOpen, ChevronDown, Home, LogOut, Menu, Plus, Target, Users, X, Activity } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../app/auth";
 import { authApi } from "../../auth/api/authApi";
+import { CatemyAvatarSvg } from "../../../components/ui/CatemyMascot";
+import { ParentAccountMenu } from "../components/ParentAccountMenu";
 import { parentApi } from "../api/parentApi";
+import { parentGradeName } from "../pages/parentFormat";
 import { ParentHomeProvider, useParentHome } from "./ParentHomeContext";
-import { initial } from "./dates";
-import { CatBuddy } from "./CatBuddy";
+import { firstName } from "./dates";
+// Same Student V4 header and Teacher theme, so all three roles look like one product.
+import "../../../components/layout/studentHeaderV4.css";
 import "../../teacher/campus/assets/style.scoped.css";
 import "../../teacher/campus/assets/ui.scoped.css";
 import "../../teacher/campus/assets/motion.scoped.css";
 import "../../teacher/campus/assets/campus.scoped.css";
 import "../../teacher/campus/teacherCampus.css";
+import "../../teacher/campus/teacherHeader.css";
 import "./parentHome.css";
 
-type NavItem = { to: string; label: string; icon: ReactNode; end?: boolean; badge?: number };
+type TabKey = "overview" | "learning" | "assignments" | "activity" | "family";
+type Tab = {
+  label: string; to: string; color: string; tone: string; icon: ReactNode;
+  match: (pathname: string) => boolean;
+  subLinks: Array<{ label: string; to: string; match: (pathname: string) => boolean }>;
+};
 
-export const PARENT_PAGES = [
-  { to: "/parent", label: "Tổng quan", end: true },
-  { to: "/parent/skills", label: "Kỹ năng" },
-  { to: "/parent/assignments", label: "Bài được giao" },
-  { to: "/parent/activity", label: "Hoạt động" },
-  { to: "/parent/link", label: "Liên kết con" },
-  { to: "/parent/account", label: "Tài khoản của tôi" },
-];
+const icon = (Component: typeof BookOpen) => <Component aria-hidden="true" size={17} />;
+const starts = (...prefixes: string[]) => (pathname: string) => prefixes.some((prefix) => pathname.startsWith(prefix));
+const exact = (path: string) => (pathname: string) => pathname === path || pathname === `${path}/`;
+
+export const PARENT_TABS: Record<TabKey, Tab> = {
+  overview: {
+    label: "Tổng quan", to: "/parent", color: "#00b86b", tone: "is-yellow", icon: icon(Home),
+    match: exact("/parent"), subLinks: [{ label: "Con học thế nào", to: "/parent", match: exact("/parent") }],
+  },
+  learning: {
+    label: "Việc học", to: "/parent/learning", color: "#2563eb", tone: "is-sky", icon: icon(Target),
+    match: starts("/parent/learning"), subLinks: [{ label: "Con đang học gì", to: "/parent/learning", match: starts("/parent/learning") }],
+  },
+  assignments: {
+    label: "Bài được giao", to: "/parent/assignments", color: "#ff6b00", tone: "is-coral", icon: icon(BookOpen),
+    match: starts("/parent/assignments"), subLinks: [{ label: "Bài tập của con", to: "/parent/assignments", match: starts("/parent/assignments") }],
+  },
+  activity: {
+    label: "Hoạt động", to: "/parent/activity", color: "#e11d8f", tone: "is-emerald", icon: icon(Activity),
+    match: starts("/parent/activity"), subLinks: [{ label: "Nhật ký học", to: "/parent/activity", match: starts("/parent/activity") }],
+  },
+  family: {
+    label: "Gia đình", to: "/parent/link", color: "#7c00ff", tone: "is-sky", icon: icon(Users),
+    match: starts("/parent/link", "/parent/account"),
+    subLinks: [
+      { label: "Liên kết con", to: "/parent/link", match: starts("/parent/link") },
+      { label: "Tài khoản của tôi", to: "/parent/account", match: starts("/parent/account") },
+    ],
+  },
+};
+const ORDER = Object.keys(PARENT_TABS) as TabKey[];
+
+export function resolveParentTab(pathname: string): TabKey {
+  return ORDER.find((key) => PARENT_TABS[key].match(pathname)) ?? "overview";
+}
 
 export function parentPageTitle(pathname: string) {
-  const match = [...PARENT_PAGES].sort((a, b) => b.to.length - a.to.length)
-    .find((item) => (item.end ? pathname === item.to || pathname === `${item.to}/` : pathname.startsWith(item.to)));
-  return match?.label ?? "Phụ huynh";
+  const tab = PARENT_TABS[resolveParentTab(pathname)];
+  return tab.subLinks.find((item) => item.match(pathname))?.label ?? tab.label;
 }
 
-function ChildSwitch() {
-  const { children, studentId, selectChild } = useParentHome();
-  if (children.length === 0) return null;
-  if (children.length > 3) {
-    return (
-      <select id="choose" aria-label="Chọn con" value={studentId ?? ""}
-        onChange={(event) => selectChild(Number(event.target.value))}>
-        {children.map((item) => <option key={item.studentId} value={item.studentId}>{item.fullName}</option>)}
-      </select>
-    );
-  }
-  return (
-    <div className="ph-kids" role="group" aria-label="Chọn con">
-      {children.map((item, index) => (
-        <button key={item.studentId} type="button" aria-pressed={item.studentId === studentId}
-          className={item.studentId === studentId ? "on" : ""} onClick={() => selectChild(item.studentId)}>
-          <i className={`tone-${index % 3}`} aria-hidden="true">{initial(item.fullName)}</i>
-          {item.fullName.trim().split(/\s+/).slice(-2).join(" ")}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function ProfileMenu({ name, logout }: { name: string; logout: () => void }) {
+/** Which child the whole Parent area is showing. Sits in the sub-navigation like Student's "Khối lớp & Môn học". */
+function ChildMenu({ closeSignal }: { closeSignal: string }) {
+  const { children, child, selectChild } = useParentHome();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const { pathname } = useLocation();
-  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => { setOpen(false); }, [closeSignal]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
@@ -71,36 +82,59 @@ function ProfileMenu({ name, logout }: { name: string; logout: () => void }) {
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
   }, [open]);
+
   return (
-    <div className="tc-profile" ref={root}>
-      <button type="button" className="profile" aria-haspopup="menu" aria-expanded={open}
-        aria-label="Tài khoản phụ huynh" onClick={() => setOpen((value) => !value)}>
-        <span className="avatar teacher" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
-        <span className="tc-profile-name">{name}<small>Phụ huynh</small></span>
-        <ChevronDown aria-hidden="true" size={18} />
+    <div className="student-v4-dropdown ph-child-menu" ref={root}>
+      <button type="button" className={`student-v4-dropdown-trigger${open ? " is-open" : ""}`} aria-expanded={open}
+        aria-controls="parent-child-menu" aria-label="Chọn con" onClick={() => setOpen((value) => !value)}>
+        <span>{child ? `Con: ${firstName(child.fullName)}` : "Chọn con"}</span>
+        <ChevronDown aria-hidden="true" size={16} />
       </button>
       {open && (
-        <div className="tc-profile-menu" role="menu" aria-label="Tài khoản phụ huynh">
-          <Link role="menuitem" to="/parent/account"><UserRound aria-hidden="true" size={18} />Tài khoản của tôi</Link>
-          <button role="menuitem" type="button" className="tc-logout" onClick={logout}>
-            <LogOut aria-hidden="true" size={18} />Đăng xuất
-          </button>
+        <div id="parent-child-menu" className="student-v4-dropdown-panel" role="region" aria-label="Chọn con">
+          <div className="student-v4-dropdown-col">
+            <p className="student-v4-dropdown-heading">Con của bạn</p>
+            {children.length === 0 && <p className="student-v4-dropdown-empty">Chưa liên kết con nào.</p>}
+            {children.map((item) => (
+              <button key={item.studentId} type="button" aria-pressed={item.studentId === child?.studentId}
+                className={`student-v4-dropdown-item${item.studentId === child?.studentId ? " is-selected" : ""}`}
+                onClick={() => { selectChild(item.studentId); setOpen(false); }}>
+                <span><strong>{item.fullName}</strong><small>{parentGradeName(item.gradeName)}</small></span>
+              </button>
+            ))}
+            <Link className="student-v4-dropdown-item ph-add-child" to="/parent/link" onClick={() => setOpen(false)}>
+              <span><strong><Plus aria-hidden="true" size={14} /> Liên kết thêm con</strong></span>
+            </Link>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-const today = () => new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
-
 function Shell() {
-  const { profile, setRole } = useAuth();
+  const { setRole } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
-  const { studentId } = useParentHome();
+  const { studentId, child } = useParentHome();
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
+  // A new page always opens at the top, not wherever the list was scrolled to.
+  useEffect(() => { document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, [pathname]);
+  // A lesson or assignment belongs to one child: when the parent picks another child, return to the list.
+  const shownChild = useRef<number | null>(null);
+  const here = useRef(pathname);
+  here.current = pathname;
+  const childId = child?.studentId ?? null;
+  useEffect(() => {
+    if (childId === null) return;
+    if (shownChild.current !== null && shownChild.current !== childId) {
+      const detail = /^\/parent\/(learning|assignments)\/[^/]+/.exec(here.current);
+      if (detail) navigate(`/parent/${detail[1]}`, { replace: true });
+    }
+    shownChild.current = childId;
+  }, [childId, navigate]);
 
   const assignments = useQuery({
     queryKey: ["parent", "assignments", studentId],
@@ -115,67 +149,66 @@ function Shell() {
     navigate("/login");
   }
 
-  const main: NavItem[] = [
-    { to: "/parent", label: "Tổng quan", icon: <LayoutDashboard aria-hidden="true" size={20} />, end: true },
-    { to: "/parent/skills", label: "Kỹ năng", icon: <Target aria-hidden="true" size={20} /> },
-    { to: "/parent/assignments", label: "Bài được giao", icon: <BookOpen aria-hidden="true" size={20} />, badge: pending },
-    { to: "/parent/activity", label: "Hoạt động", icon: <History aria-hidden="true" size={20} /> },
-  ];
-  const link = (item: NavItem) => (
-    <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav${isActive ? " on" : ""}`}>
-      {item.icon}{item.label}
-      {!!item.badge && <span className="ph-count" aria-label={`${item.badge} bài chưa xong`}>{item.badge}</span>}
-    </NavLink>
-  );
-  const name = profile?.username || profile?.email || "Phụ huynh";
+  const activeKey = resolveParentTab(pathname);
+  const active = PARENT_TABS[activeKey];
 
   return (
-    <div className={`teacher-campus parent-home${menuOpen ? " open" : ""}`}>
-      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
-        <defs>
-          <clipPath id="catLogo" clipPathUnits="objectBoundingBox">
-            <path d="M.006 .62 Q.07 -.26 .34 .09 L.41 .15 L.58 .15 Q.87 -.23 .93 .3 Q1.23 1.01 .51 .98 Q0 .98 .006 .62" />
-          </clipPath>
-          <clipPath id="nap" clipPathUnits="objectBoundingBox">
-            <path transform="scale(.0047619 .00625)"
-              d="M29 85Q17 65 38 41Q62 -14 72 25L99 26Q165 5 177 64Q201 80 178 102Q153 117 125 109Q86 123 69 111L58 109Q17 113 29 85" />
-          </clipPath>
-        </defs>
-      </svg>
-      <div className="horizon" aria-hidden="true" />
-      <div id="shade" aria-hidden="true" onClick={() => setMenuOpen(false)} />
-      <aside id="sidebar" aria-label="Điều hướng phụ huynh">
-        <Link className="logo" to="/parent"><span className="mark" aria-hidden="true" />Catemy</Link>
-        <nav aria-label="Điều hướng phụ huynh" className="tc-nav">
-          {main.map(link)}
-          <p className="navtitle">Gia đình</p>
-          {link({ to: "/parent/link", label: "Liên kết con", icon: <UserPlus aria-hidden="true" size={20} /> })}
-        </nav>
-        <div className="spacer" />
-        <CatBuddy />
-      </aside>
-      <main>
-        <header id="bar">
-          <div className="heading">
-            <button type="button" className="round menuBtn" aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
-              aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>
-              <Menu aria-hidden="true" size={20} />
+    <div className="tc-v4-root parent-v4">
+      <header className="student-v4-header">
+        <div className="student-v4-top">
+          <div className="student-v4-left">
+            <Link className="student-v4-brand" to="/parent"><CatemyAvatarSvg className="student-v4-brand-avatar" /><span className="student-v4-brand-name">CATEMY</span></Link>
+            <nav className="student-v4-tabs" aria-label="Điều hướng phụ huynh">
+              {ORDER.map((key) => {
+                const tab = PARENT_TABS[key];
+                const isActive = key === activeKey;
+                return (
+                  <Link key={key} to={tab.to} className={`student-v4-tab${isActive ? " is-active" : ""}`}
+                    style={isActive ? { backgroundColor: tab.color } : undefined} aria-current={isActive ? "page" : undefined}>
+                    {tab.icon}<span>{tab.label}</span>
+                    {key === "assignments" && pending > 0 && <span className="ph-count" aria-label={`${pending} bài chưa xong`}>{pending}</span>}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+          <div className="student-v4-right">
+            <div className="student-headbar-actions">
+              <ParentAccountMenu logout={logout} onOpen={() => setMenuOpen(false)} />
+              <button className="headbar-logout" type="button" onClick={() => void logout()}><LogOut aria-hidden="true" size={18} /><span>Đăng xuất</span></button>
+            </div>
+            <button className="student-v4-menu-btn" type="button" aria-label={menuOpen ? "Đóng menu" : "Mở menu"} aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((value) => !value)}>
+              {menuOpen ? <X aria-hidden="true" size={22} /> : <Menu aria-hidden="true" size={22} />}
             </button>
-            <h1>{parentPageTitle(pathname)}</h1>
-            <ChildSwitch />
           </div>
-          <div className="tools">
-            <span className="date">{today()}</span>
-            <ProfileMenu name={name} logout={() => void logout()} />
+        </div>
+        <nav className="student-v4-subnav" style={{ backgroundColor: active.color }} aria-label="Mục con phụ huynh">
+          <div className="student-v4-subnav-inner">
+            {active.subLinks.map((item) => (
+              <Link key={item.to} to={item.to} className={`student-v4-sublink${item.match(pathname) ? " is-current" : ""}`}>{item.label}</Link>
+            ))}
+            <ChildMenu closeSignal={pathname} />
           </div>
-        </header>
-        <div id="page"><Outlet /></div>
-      </main>
+        </nav>
+        <div className={`student-v4-mobile-drawer${menuOpen ? " is-open" : ""}`}>
+          {ORDER.map((key) => (
+            <Link key={key} to={PARENT_TABS[key].to} className={`student-v4-mobile-tab ${PARENT_TABS[key].tone}`} onClick={() => setMenuOpen(false)}>
+              {PARENT_TABS[key].icon}<span>{PARENT_TABS[key].label}</span>
+              {key === "assignments" && pending > 0 && <span className="ph-count">{pending}</span>}
+            </Link>
+          ))}
+          <Link to="/parent/account" className="student-v4-mobile-tab is-yellow" onClick={() => setMenuOpen(false)}><span>Tài khoản của tôi</span></Link>
+        </div>
+      </header>
+      <div className="teacher-campus tc-v4 parent-home" data-ptab={activeKey}>
+        <main><div id="page"><Outlet /></div></main>
+      </div>
     </div>
   );
 }
 
-/** Parent workspace: the Teacher campus shell with a warm "home" accent. Routes render in the Outlet. */
+/** Parent workspace: Student V4 two-tier header, Teacher page theme. Routes render in the Outlet. */
 export function ParentHomeLayout() {
   return <ParentHomeProvider><Shell /></ParentHomeProvider>;
 }
