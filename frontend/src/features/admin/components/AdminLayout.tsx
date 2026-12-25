@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   BookOpen,
   Bot,
   ClipboardCheck,
@@ -188,14 +187,6 @@ export function AdminLayout({ children }: PropsWithChildren) {
             >
               <Layers aria-hidden="true" size={17} />
               <span>Bài tập</span>
-            </NavLink>
-            <NavLink
-              to="/admin/errors"
-              className={({ isActive }) => `admin-nav-link ${isActive ? "is-active" : ""}`}
-              onClick={() => setSidebarOpen(false)}
-            >
-              <AlertTriangle aria-hidden="true" size={17} />
-              <span>Danh mục lỗi</span>
             </NavLink>
             <NavLink
               to="/admin/assessment-sets"
