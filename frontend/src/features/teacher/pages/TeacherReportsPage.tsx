@@ -4,7 +4,7 @@ import { Award, ClipboardCheck, Sparkles, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import type { TeacherProgressFilters, TeacherSkillMastery, TeacherStudentProgress } from "../../../types/teacher";
 import { teacherApi } from "../api/teacherApi";
-import { studentsNeedingSupport } from "../campus/supportErrors";
+import { studentsNeedingSupport } from "../campus/currentErrors";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { TeacherCat, TeacherPageHeader } from "../campus/TeacherPageHeader";
 import { stripSkillCode } from "../campus/TeacherVisuals";
@@ -26,7 +26,7 @@ const STATUS: Record<Status, { label: string; order: number }> = {
   mastered: { label: "Thành thạo", order: 4 },
 };
 
-/** "Cần hỗ trợ" means the same as on the support page: the student repeats the same error. */
+/** "Cần hỗ trợ" means the same as on the support page: the student still has a wrong question at their latest attempt. */
 function statusOf(student: TeacherStudentProgress, needSupport: Set<number>): Status {
   if (needSupport.has(student.studentId)) return "attention";
   // A student who finished under half of a real workload is behind, whatever the few results look like.
@@ -70,8 +70,8 @@ export function TeacherReportsPage() {
     enabled: enabled && !invalidPeriod,
   });
   const skills = useQuery({ queryKey: ["teacher", "skill-mastery", classId], queryFn: () => teacherApi.skillMastery(classId ?? 0), enabled });
-  const difficulty = useQuery({ queryKey: ["teacher", "difficulty-groups", classId], queryFn: () => teacherApi.difficultyGroups(classId ?? 0), enabled });
-  const needSupport = useMemo(() => studentsNeedingSupport(difficulty.data ?? []), [difficulty.data]);
+  const errors = useQuery({ queryKey: ["teacher", "current-errors", classId], queryFn: () => teacherApi.currentErrors(classId ?? 0), enabled });
+  const needSupport = useMemo(() => studentsNeedingSupport(errors.data ?? []), [errors.data]);
 
   const students = useMemo(() => [...(progress.data?.students ?? [])].sort((a, b) =>
     STATUS[statusOf(a, needSupport)].order - STATUS[statusOf(b, needSupport)].order || a.fullName.localeCompare(b.fullName, "vi")), [progress.data?.students, needSupport]);

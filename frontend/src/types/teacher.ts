@@ -12,10 +12,8 @@ import type {
   teacherContentSchema,
   teacherContentPreviewSchema,
   teacherCurriculumLessonSchema,
-  teacherEvidenceGroupSchema,
-  teacherEvidenceOccurrenceSchema,
+  teacherCurrentErrorSchema,
   teacherAttemptReviewSchema,
-  teacherDifficultyGroupSchema,
   teacherGradeSchema,
   teacherLearningSnapshotSchema,
   teacherMaterialPreviewSchema,
@@ -48,10 +46,8 @@ export type TeacherProgressFilters = {
   from?: string;
   to?: string;
 };
-export type TeacherEvidenceGroup = Infer<typeof teacherEvidenceGroupSchema>;
-export type TeacherEvidenceOccurrence = Infer<typeof teacherEvidenceOccurrenceSchema>;
+export type TeacherCurrentError = Infer<typeof teacherCurrentErrorSchema>;
 export type TeacherAttemptReview = Infer<typeof teacherAttemptReviewSchema>;
-export type TeacherDifficultyGroup = Infer<typeof teacherDifficultyGroupSchema>;
 export type TeacherRecommendation = Infer<typeof teacherRecommendationSchema>;
 export type TeacherLearningSnapshot = Infer<typeof teacherLearningSnapshotSchema>;
 export type TeacherSkillHistory = Infer<typeof teacherSkillHistorySchema>;

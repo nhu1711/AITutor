@@ -10,7 +10,7 @@ vi.mock("../../../app/auth", () => ({
   useAuth: () => ({ profile: { username: "co.mai", teacherApprovalStatus: "APPROVED" }, setRole: vi.fn() }),
 }));
 vi.mock("../api/teacherApi", () => ({ teacherApi: {
-  classes: vi.fn(), assignments: vi.fn(), difficultyGroups: vi.fn(),
+  classes: vi.fn(), assignments: vi.fn(), currentErrors: vi.fn(),
   classProgress: vi.fn(), assignmentStatus: vi.fn(),
 } }));
 
@@ -43,7 +43,7 @@ describe("Teacher campus", () => {
         assignedAt: "2026-12-01T00:00:00Z", availableFrom: null, dueAt: null, contentIds: [1], studentIds: [7] },
     ]);
     vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([]);
-    vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([]);
+    vi.mocked(teacherApi.currentErrors).mockResolvedValue([]);
     vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 1, students: [] });
 
     renderAt("/teacher");
@@ -54,27 +54,29 @@ describe("Teacher campus", () => {
     expect(await within(openTasks).findByText("1")).toBeInTheDocument();
     expect(screen.getByText("Bài fixture")).toBeInTheDocument();
     expect(screen.queryByText("Bài đã đóng")).not.toBeInTheDocument();
-    expect(screen.getByText("Chưa có đủ bằng chứng lỗi cần theo dõi.")).toBeInTheDocument();
+    expect(screen.getByText("Chưa có em nào còn câu đang sai.")).toBeInTheDocument();
   });
 
-  it("counts only students who repeat an error as needing support (a single mistake is only watched)", async () => {
+  it("counts every student who has a wrong question right now as needing support, once, whatever the number of questions", async () => {
     vi.mocked(teacherApi.classes).mockResolvedValue([
       { id: 1, name: "Lớp fixture", classCode: "FX-1", gradeId: 1, schoolYear: null, studentCount: 3 },
     ]);
     vi.mocked(teacherApi.assignments).mockResolvedValue([]);
     vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 1, students: [] });
-    const group = (patternStatus: "STABLE_PATTERN" | "POTENTIAL_DIFFICULTY", studentId: number, name: string) => ({
-      lessonId: 1, lessonCode: "L1", lessonTitle: "Đếm", errorCode: "COUNT_SKIP", errorName: "Đếm sót", patternStatus,
-      skillCodes: ["NUM-01"], occurrences: 2,
-      students: [{ studentId, fullName: name, attemptCount: patternStatus === "STABLE_PATTERN" ? 2 : 1, occurrences: 2, lastObservedAt: null }],
+    const wrong = (studentId: number, fullName: string, exerciseId: number) => ({
+      studentId, fullName, lessonId: 1, lessonCode: "L1", lessonTitle: "Đếm", skillCode: "NUM-01", skillName: "Đếm",
+      exerciseId, exerciseCode: `EX-${exerciseId}`, exerciseTitle: `Câu ${exerciseId}`, attemptId: exerciseId, context: "PRACTICE" as const,
+      attemptNumber: 1, observedAt: "2026-12-01T00:00:00Z",
     });
-    vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([group("STABLE_PATTERN", 1, "Bé Lặp"), group("POTENTIAL_DIFFICULTY", 2, "Bé Một Lần")]);
+    vi.mocked(teacherApi.currentErrors).mockResolvedValue([wrong(1, "Bé Hai Câu", 1), wrong(1, "Bé Hai Câu", 2), wrong(2, "Bé Một Câu", 3)]);
 
     renderAt("/teacher");
-    expect(await screen.findByText("Bé Lặp")).toBeInTheDocument();
-    expect(screen.queryByText("Bé Một Lần")).not.toBeInTheDocument();
+    expect(await screen.findByText("Bé Hai Câu")).toBeInTheDocument();
+    expect(screen.getByText("Bé Một Câu")).toBeInTheDocument();
+    expect(screen.getByText("2 câu sai")).toBeInTheDocument();
+    expect(screen.getByText("1 câu sai")).toBeInTheDocument();
     const metric = screen.getByRole("link", { name: /Cần hỗ trợ/ });
-    expect(within(metric).getByText("1")).toBeInTheDocument();
+    expect(within(metric).getByText("2")).toBeInTheDocument();
   });
 
   it("invites a teacher without classes to create one", async () => {

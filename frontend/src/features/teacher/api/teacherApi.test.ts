@@ -35,23 +35,28 @@ it("serializes class progress filters for the real API", async () => {
   expect(requestedUrl.searchParams.get("to")).toBe("2026-12-03T00:00:00.000Z");
 });
 
-it("loads Error Evidence occurrences with their linked Attempt through the Teacher API", async () => {
-  const occurrence = {
-    evidenceId: 901, attemptId: 123, skillCode: "NUM-01", errorCode: "OBJECT_SELECTION_INCOMPLETE",
-    errorName: "Chọn thiếu đối tượng", description: "Ghi nhận số lượng được chọn chưa đủ.", confidence: 0.9,
-    observedAt: "2026-12-03T10:00:00Z", exerciseCode: "EX-N01-01", exerciseTitle: "Cùng đếm quả táo",
-    exerciseVersion: 2, context: "PRACTICE", attemptNumber: 1,
-    startedAt: "2026-12-03T09:58:00Z", submittedAt: "2026-12-03T10:00:00Z",
+it("loads the questions a class currently has wrong, each linked to its latest wrong attempt", async () => {
+  const wrongQuestion = {
+    studentId: 42, fullName: "Bé An", lessonId: 3, lessonCode: "L-NUM-01", lessonTitle: "Đếm đối tượng trong phạm vi 10",
+    skillCode: "NUM-01", skillName: "Đếm đối tượng trong phạm vi 10", exerciseId: 9, exerciseCode: "EX-N01-01",
+    exerciseTitle: "Cùng đếm quả táo", attemptId: 123, context: "PRACTICE", attemptNumber: 2, observedAt: "2026-12-03T10:00:00Z",
   };
-  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify([occurrence]), { status: 200 }));
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify([wrongQuestion]), { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
 
-  await expect(teacherApi.evidenceOccurrences(5, "NUM-01", "OBJECT_SELECTION_INCOMPLETE", 42))
-    .resolves.toEqual([occurrence]);
-  expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
-    "/teacher/classes/5/evidence-groups/NUM-01/OBJECT_SELECTION_INCOMPLETE/students/42/occurrences",
-  );
+  await expect(teacherApi.currentErrors(5)).resolves.toEqual([wrongQuestion]);
+  expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/teacher/classes/5/current-errors");
   expect(fetchMock).toHaveBeenCalledOnce();
+});
+
+it("rejects a current error that names an unknown context", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify([{
+    studentId: 42, fullName: "Bé An", lessonId: 3, lessonCode: "L", lessonTitle: "Bài", skillCode: "NUM-01", skillName: "Kỹ năng",
+    exerciseId: 9, exerciseCode: "EX", exerciseTitle: "Câu", attemptId: 1, context: "OTHER", attemptNumber: 1, observedAt: "2026-12-03T10:00:00Z",
+  }]), { status: 200 }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(teacherApi.currentErrors(5)).rejects.toThrow();
 });
 
 it("reviews a group of recommendations with a due date in one request", async () => {

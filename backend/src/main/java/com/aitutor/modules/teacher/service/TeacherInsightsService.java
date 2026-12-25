@@ -12,11 +12,7 @@ import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationRev
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.AttemptReview;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ShownHint;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceStudent;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyGroup;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyStudent;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.CurrentError;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ExerciseChoice;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.SkillMastery;
@@ -40,7 +36,6 @@ public class TeacherInsightsService {
   private final TeacherInsightsRepository repo;
   private final TeacherLearningRepository access;
   private final TeacherCoreService assignments;
-  private final TeacherRecommendationPolicy policy = new TeacherRecommendationPolicy();
   private final ObjectMapper json = new ObjectMapper();
 
   public TeacherInsightsService(TeacherInsightsRepository repo, TeacherLearningRepository access,
@@ -120,108 +115,51 @@ public class TeacherInsightsService {
     }).toList();
   }
 
+  /** The questions each student of the class currently has wrong (latest valid attempt wrong), newest first. */
   @Transactional(readOnly = true)
-  public List<EvidenceGroup> evidenceGroups(HttpSession session, long classroomId) {
+  public List<CurrentError> currentErrors(HttpSession session, long classroomId) {
     authorizedTeacher(session, classroomId);
-    return repo.evidenceGroups(classroomId).stream().map(row -> {
-      String skill = text(row.get("skill_code"));
-      String error = text(row.get("error_code"));
-      var students = repo.evidenceStudents(classroomId, skill, error).stream().map(student ->
-          new EvidenceStudent(longValue(student.get("student_id")), text(student.get("full_name")),
-              number(student.get("occurrences")), number(student.get("attempt_count")),
-              instant(student.get("last_observed_at")))).toList();
-      return new EvidenceGroup(skill, error, text(row.get("error_name")), number(row.get("occurrences")),
-          number(row.get("affected_students")), students);
-    }).toList();
+    return repo.currentErrors(classroomId).stream().map(row -> new CurrentError(
+        longValue(row.get("student_id")), text(row.get("full_name")), longValue(row.get("lesson_id")),
+        text(row.get("lesson_code")), text(row.get("lesson_title")), text(row.get("skill_code")),
+        text(row.get("skill_name")), longValue(row.get("exercise_id")), text(row.get("exercise_code")),
+        text(row.get("exercise_title")), longValue(row.get("attempt_id")), text(row.get("context")),
+        number(row.get("attempt_number")), instant(row.get("observed_at")))).toList();
   }
 
-  @Transactional(readOnly = true)
-  public List<DifficultyGroup> difficultyGroups(HttpSession session, long classroomId) {
-    authorizedTeacher(session, classroomId);
-    var grouped = new java.util.LinkedHashMap<String, List<Map<String, Object>>>();
-    for (var row : repo.difficultyGroupStudents(classroomId)) {
-      String status = number(row.get("attempt_count")) >= 2 ? "STABLE_PATTERN" : "POTENTIAL_DIFFICULTY";
-      String key = longValue(row.get("lesson_id")) + ":" + text(row.get("error_code")) + ":" + status;
-      grouped.computeIfAbsent(key, ignored -> new ArrayList<>()).add(row);
-    }
-    return grouped.values().stream().map(rows -> {
-      Map<String, Object> first = rows.get(0);
-      var students = rows.stream().map(row -> new DifficultyStudent(
-          longValue(row.get("student_id")), text(row.get("full_name")), number(row.get("attempt_count")),
-          number(row.get("occurrences")), instant(row.get("last_observed_at")))).toList();
-      var skillCodes = rows.stream().flatMap(row -> text(row.get("skill_codes")).lines())
-          .flatMap(value -> java.util.Arrays.stream(value.split(",")))
-          .map(String::trim).filter(value -> !value.isBlank()).distinct().sorted().toList();
-      int occurrences = rows.stream().mapToInt(row -> number(row.get("occurrences"))).sum();
-      return new DifficultyGroup(longValue(first.get("lesson_id")), text(first.get("lesson_code")),
-          text(first.get("lesson_title")), text(first.get("error_code")), text(first.get("error_name")),
-          number(first.get("attempt_count")) >= 2 ? "STABLE_PATTERN" : "POTENTIAL_DIFFICULTY",
-          skillCodes, occurrences, students);
-    }).toList();
-  }
-
-  @Transactional(readOnly = true)
-  public List<EvidenceOccurrence> evidenceOccurrences(HttpSession session, long classroomId,
-      String skillCode, String errorCode, long studentId) {
-    authorizedTeacher(session, classroomId);
-    if (!repo.studentInClass(classroomId, studentId))
-      throw new AccountAccessDeniedException("Student data is unavailable");
-    return repo.evidenceOccurrences(classroomId, studentId, skillCode, errorCode).stream().map(row ->
-        new EvidenceOccurrence(longValue(row.get("evidence_id")), longValue(row.get("attempt_id")),
-            text(row.get("skill_code")), text(row.get("error_code")), text(row.get("error_name")),
-            (String) row.get("description"), (java.math.BigDecimal) row.get("confidence"),
-            instant(row.get("observed_at")), text(row.get("exercise_code")), text(row.get("exercise_title")),
-            number(row.get("exercise_version")), text(row.get("context")), number(row.get("attempt_number")),
-            instant(row.get("started_at")), instant(row.get("submitted_at")))).toList();
-  }
-
+  /**
+   * UC-18: turns each student's current wrong questions into one pending suggestion per skill, based on the
+   * latest wrong question (the teacher decides, BR-10). A suggestion whose wrong question has since been
+   * answered correctly, or replaced by a newer wrong answer, is withdrawn; one the teacher already
+   * reviewed for the same wrong answer is not suggested again.
+   */
   @Transactional
   public List<Recommendation> refreshRecommendations(HttpSession session, long classroomId) {
     long teacherId = authorizedTeacher(session, classroomId);
-    var signals = new ArrayList<Map<String, Object>>(repo.recommendationSignals(classroomId));
-    signals.addAll(repo.relatedSkillRecommendationSignals(classroomId));
-    var repeatedSkills = new java.util.HashSet<String>();
-    for (var signal : signals) {
-      if (number(signal.get("evidence_attempt_count")) >= 2)
-        repeatedSkills.add(signal.get("student_id") + ":" + signal.get("skill_id"));
-    }
-    for (var signal : signals) {
-      String mastery = text(signal.get("mastery_level"));
-      int evidenceAttemptCount = number(signal.get("evidence_attempt_count"));
-      boolean fromMastery = evidenceAttemptCount < 2;
-      String type = policy.recommendationType(mastery, evidenceAttemptCount,
-          signal.get("latest_assessment_id") != null);
-      if (type == null || signal.get("exercise_id") == null
-          || (fromMastery && repeatedSkills.contains(signal.get("student_id") + ":" + signal.get("skill_id")))) continue;
-      Object observation = fromMastery ? signal.get("assessment_completed_at") : signal.get("last_observed_at");
-      if (observation == null) continue;
-      String observedAt = instant(observation);
+    var keys = new java.util.LinkedHashSet<String>();
+    var suggestions = new ArrayList<Runnable>();
+    for (var signal : repo.recommendationSignals(classroomId)) {
+      if (signal.get("exercise_id") == null || signal.get("last_wrong_at") == null) continue;
       long studentId = longValue(signal.get("student_id"));
       long skillId = longValue(signal.get("skill_id"));
       long exerciseId = longValue(signal.get("exercise_id"));
-      String key = fromMastery
-          ? teacherId + ":" + classroomId + ":" + studentId + ":" + skillId + ":" + type
-              + ":ASSESSMENT:" + signal.get("latest_assessment_id")
-          : teacherId + ":" + classroomId + ":" + studentId + ":" + skillId + ":" + type + ":" + observedAt;
-      String errorLabel = text(signal.get("error_name")).isBlank()
-          ? text(signal.get("error_codes"))
-          : text(signal.get("error_name"));
-      String skillLabel = text(signal.get("skill_name")).isBlank()
-          ? text(signal.get("skill_code"))
-          : text(signal.get("skill_name"));
-      String relatedSkillCodes = text(signal.get("related_skill_codes"));
-      String evidenceContext = relatedSkillCodes.isBlank()
-          ? "ở kỹ năng " + skillLabel
-          : "trong nhóm kỹ năng " + relatedSkillCodes + " (gợi ý bài thuộc kỹ năng " + skillLabel + ")";
-      String reason = fromMastery
-          ? "Kết quả kiểm tra gần nhất " + number(signal.get("assessment_correct")) + "/"
-              + number(signal.get("assessment_total")) + ", mức Đang phát triển"
-          : "Ghi nhận cùng loại lỗi " + errorLabel + " ở " + evidenceAttemptCount
-          + " lượt làm riêng biệt " + evidenceContext + "; mức hiện tại: " + masteryLabel(mastery)
-          + ". Đây là gợi ý ôn tập từ các bản ghi, không kết luận nguyên nhân hoặc năng lực học sinh.";
-      repo.insertRecommendation(key, teacherId, classroomId, studentId, skillId, exerciseId, reason,
-          evidenceAttemptCount, mastery, java.time.Instant.parse(observedAt));
+      int wrongCount = number(signal.get("wrong_count"));
+      String mastery = text(signal.get("mastery_level"));
+      String key = teacherId + ":" + classroomId + ":" + studentId + ":" + skillId + ":WRONG:"
+          + longValue(signal.get("latest_attempt_id"));
+      String skillLabel = text(signal.get("skill_name")).isBlank() ? text(signal.get("skill_code")) : text(signal.get("skill_name"));
+      String reason = "Câu \"" + text(signal.get("latest_exercise_title")) + "\" làm sai ở lần gần nhất ("
+          + ("ASSESSMENT".equals(text(signal.get("latest_context"))) ? "kiểm tra" : "luyện tập") + ")"
+          + (wrongCount > 1 ? "; còn " + wrongCount + " câu đang sai ở kỹ năng " + skillLabel : "")
+          + ". Gợi ý làm lại để ôn; đây là bản ghi làm bài, không kết luận năng lực học sinh.";
+      java.time.Instant observedAt = java.time.Instant.parse(instant(signal.get("last_wrong_at")));
+      keys.add(key);
+      suggestions.add(() -> repo.upsertRecommendation(key, teacherId, classroomId, studentId, skillId,
+          exerciseId, reason, wrongCount, mastery, observedAt));
     }
+    // Withdraw first: only one pending suggestion may exist per student and skill.
+    repo.deleteStalePending(teacherId, classroomId, keys);
+    suggestions.forEach(Runnable::run);
     return recommendations(teacherId, classroomId);
   }
 
@@ -304,27 +242,43 @@ public class TeacherInsightsService {
     }
     if (!"ACCEPTED".equals(decision) && !"MODIFIED".equals(decision))
       throw new IllegalArgumentException("Trạng thái xử lý đề xuất không hợp lệ.");
-    Long chosen = "MODIFIED".equals(decision) ? request.exerciseId()
-        : (request.exerciseId() == null ? longValue(rows.get(0).get("exercise_id")) : request.exerciseId());
-    if (chosen == null || repo.exerciseChoices(skillId).stream()
-        .noneMatch(row -> longValue(row.get("id")) == chosen))
+    // MODIFIED / an explicit exercise: the teacher picks one exercise for everybody. Otherwise the suggestions
+    // are accepted as they are: every student redoes the question they got wrong, one assignment per exercise.
+    Long common = request.exerciseId();
+    if ("MODIFIED".equals(decision) && common == null)
       throw new IllegalArgumentException("Bài luyện tập phải là nội dung đã duyệt của đúng kỹ năng.");
-    var studentIds = rows.stream().map(row -> longValue(row.get("student_id"))).distinct().toList();
-    String title = request.title() == null || request.title().isBlank()
-        ? "Ôn tập " + repo.recommendations(teacherId, classroomId).stream()
-            .filter(row -> longValue(row.get("id")) == ids.get(0))
-            .map(row -> text(row.get("skill_name"))).findFirst().orElse("kỹ năng")
-        : request.title().trim();
-    String description = "Gợi ý được giáo viên duyệt: " + String.join(", ",
-        ids.stream().map(String::valueOf).toList());
-    var created = assignments.createAssignment(session, new CreateAssignment(classroomId, title,
-        description.length() > 1000 ? description.substring(0, 1000) : description, "PRACTICE",
-        List.of(chosen), studentIds,
-        request.availableFrom() == null ? Instant.now() : request.availableFrom(), request.dueAt()),
-        confirmedSimilar);
+    var choices = new java.util.LinkedHashMap<Long, String>();
+    for (var row : repo.exerciseChoices(skillId)) choices.put(longValue(row.get("id")), text(row.get("title")));
+    var byExercise = new java.util.LinkedHashMap<Long, List<Map<String, Object>>>();
+    for (var row : rows) {
+      long exerciseId = common != null ? common : longValue(row.get("exercise_id"));
+      if (!choices.containsKey(exerciseId))
+        throw new IllegalArgumentException("Bài luyện tập phải là nội dung đã duyệt của đúng kỹ năng.");
+      byExercise.computeIfAbsent(exerciseId, ignored -> new ArrayList<>()).add(row);
+    }
+    String skillName = repo.recommendations(teacherId, classroomId).stream()
+        .filter(row -> longValue(row.get("id")) == ids.get(0))
+        .map(row -> text(row.get("skill_name"))).findFirst().orElse("kỹ năng");
+    String baseTitle = request.title() == null || request.title().isBlank()
+        ? "Ôn tập " + skillName : request.title().trim();
     String status = "MODIFIED".equals(decision) ? "MODIFIED" : "ACCEPTED";
-    for (long id : ids) repo.review(id, status, created.id());
-    return new BatchRecommendationReviewResult(ids, status, created.id());
+    Long firstAssignment = null;
+    for (var group : byExercise.entrySet()) {
+      var studentIds = group.getValue().stream().map(row -> longValue(row.get("student_id"))).distinct().toList();
+      var groupIds = group.getValue().stream().map(row -> longValue(row.get("id"))).sorted().toList();
+      String title = byExercise.size() > 1 ? baseTitle + " – " + choices.get(group.getKey()) : baseTitle;
+      if (title.length() > 150) title = title.substring(0, 150);
+      String description = "Gợi ý được giáo viên duyệt: " + String.join(", ",
+          groupIds.stream().map(String::valueOf).toList());
+      var created = assignments.createAssignment(session, new CreateAssignment(classroomId, title,
+          description.length() > 1000 ? description.substring(0, 1000) : description, "PRACTICE",
+          List.of(group.getKey()), studentIds,
+          request.availableFrom() == null ? Instant.now() : request.availableFrom(), request.dueAt()),
+          confirmedSimilar);
+      for (long id : groupIds) repo.review(id, status, created.id());
+      if (firstAssignment == null) firstAssignment = created.id();
+    }
+    return new BatchRecommendationReviewResult(ids, status, firstAssignment);
   }
 
   private List<Recommendation> recommendations(long teacherId, long classroomId) {
@@ -342,15 +296,6 @@ public class TeacherInsightsService {
           text(row.get("status")), row.get("assignment_id") == null ? null : nullableLong(row.get("assignment_id"))));
     }
     return List.copyOf(output);
-  }
-
-  private String masteryLabel(String level) {
-    return switch (level) {
-      case "MASTERED" -> "Thành thạo";
-      case "NEARLY_MASTERED" -> "Gần thành thạo";
-      case "DEVELOPING" -> "Đang phát triển";
-      default -> "Chưa bắt đầu";
-    };
   }
 
   private Integer percent(int correct, int total) {

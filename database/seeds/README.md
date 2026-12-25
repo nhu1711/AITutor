@@ -49,15 +49,17 @@ What is built:
 
 | Account | Story |
 | --- | --- |
-| `demo_hs01` Gia Hân | mastered every skill |
-| `demo_hs02` Minh Khôi, `demo_hs07` Khánh Linh | good; Linh has one isolated mistake (watched, not flagged) |
-| `demo_hs03` Bảo Anh | repeats "chưa chọn đủ đồ vật" on NUM-01 (4 times); parent child of `demo_parent` |
-| `demo_hs04` Tuấn Kiệt, `demo_hs05` Thanh Mai | repeat a NUM-01 error (3 and 2 times) |
-| `demo_hs06` Quốc Huy | repeats "thứ tự số chưa đúng" on NUM-04 (5 times) |
-| `demo_hs08` Nhật Nam | fell behind (3 of 16 pieces of work done) |
-| `demo_hs09` Thảo Vy | relies on hints, NUM-05 still developing |
+| `demo_hs01` Gia Hân, `demo_hs02` Minh Khôi | did well: every question answered correctly at the latest attempt, nothing to review |
+| `demo_hs03` Bảo Anh | lesson "Đếm đối tượng trong phạm vi 10": 5 questions still wrong; parent child of `demo_parent` |
+| `demo_hs04` Tuấn Kiệt, `demo_hs05` Thanh Mai | same lesson: 4 and 6 questions still wrong |
+| `demo_hs06` Quốc Huy | lesson "Sắp thứ tự số trong phạm vi 10": 6 questions still wrong (his review is already assigned by the script) |
+| `demo_hs07` Khánh Linh | a single wrong practice question in "Đếm đối tượng trong phạm vi 20" |
+| `demo_hs08` Nhật Nam | fell behind (3 of 16 pieces of work done), no wrong question |
+| `demo_hs09` Thảo Vy | lesson "Đọc số từ 0 đến 10": 4 questions still wrong, relies on hints |
 | `demo_hs10`–`demo_hs13` | not in any class: used live for "Thêm học sinh" and for the new class |
 | `demo_parent` / `demo_parent2` | parent with one linked child / parent with no child (link by code live) |
+
+A student's **current wrong questions** are the questions whose latest attempt (practice or assessment) is wrong; a correct retry clears them (there are no error codes). Most students retried everything correctly, so only the six students above show up in "Hỗ trợ học sinh" (Overview, Reports and Support all show the same 6). Mastery stays the result of the latest assessment of each skill.
 
 Eight lessons of topics 1 and 2 (NUM-01…NUM-07 and NUM-14) are assigned to the nine students as practice + assessment (16 assignments). **Nothing from topic 3 onwards is assigned**, so assigning "Chục và đơn vị" live raises no similar-assignment warning (BR-19).
 
@@ -65,7 +67,7 @@ Every demo account uses the shared demo password the team already knows; no pass
 
 ```powershell
 $env:DEMO_PASSWORD = '<the shared demo password>'
-.\database\seeds\refresh-demo-recommendations.ps1            # presses "Cập nhật" and hands Quốc Huy a review assignment
+.\database\seeds\refresh-demo-recommendations.ps1            # presses "Cập nhật" (the Support pages also do it when they open) and hands Quốc Huy a review assignment
 .\database\seeds\refresh-demo-recommendations.ps1 -SkipApprove   # only press "Cập nhật"
 ```
 

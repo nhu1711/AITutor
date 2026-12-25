@@ -1,6 +1,6 @@
 # Luồng hoạt động của Teacher và mối nối với Student / Parent
 
-_18/12/2026 · Viết từ code thật trên `feat/teacher-parent-ui` (backend giống `feat/supabase-database`) và bảng UC-10→UC-22 của Final Report. Dành cho Kha và cho Codex trước khi thiết kế lại các trang Teacher._
+_18/12/2026, cập nhật 26/12/2026 · Viết từ code thật trên `feat/supabase-database` và bảng UC-10→UC-22 của Final Report. Từ 26/12, "mã lỗi theo kỹ năng" được thay bằng "câu đang sai" (mục 2.2, 2.4, 2.5). Dành cho Kha và cho AI trước khi sửa các trang Teacher._
 
 ---
 
@@ -13,10 +13,10 @@ Teacher ── tạo lớp ─► thêm học sinh (username) ─► giao bài (
   │                                                    │
 Student ◄──────────────── thấy ở "Bài được giao" ◄──────┘
   │   làm bài: mỗi câu được chấm tự động ngay (đúng/sai), có thể xin gợi ý / hỏi AI Tutor
-  │   ├─ Luyện tập (PRACTICE): lưu lượt làm, nếu sai và có mã lỗi → ghi "bằng chứng lỗi"
+  │   ├─ Luyện tập (PRACTICE): lưu lượt làm (đúng/sai, gợi ý); câu sai là "câu đang sai" cho đến khi em làm đúng lại
   │   └─ Đánh giá (ASSESSMENT): làm đủ bộ 5 câu (hoặc 11) → tính lại MASTERY của kỹ năng
   ▼
-Teacher ── Báo cáo (tiến độ) ─► Phân tích lỗi ─► Đề xuất ôn tập ─► duyệt → tạo bài luyện tập mới cho HS
+Teacher ── Báo cáo (tiến độ) ─► Hỗ trợ học sinh (câu đang sai) ─► Đề xuất ôn tập ─► duyệt → tạo bài luyện tập mới cho HS
   │
 Parent  ── chỉ XEM: mastery, luyện tập/gợi ý/đánh giá, bài được giao của con (không sửa gì)
 ```
@@ -31,7 +31,7 @@ Mọi thứ Teacher thấy đều là **dữ liệu thật** do học sinh làm 
 - Teacher tạo **lớp** (tên, khối lớp, năm học). Mỗi lớp có **mã lớp**.
 - Teacher **thêm học sinh bằng tên đăng nhập (username)**. Học sinh phải đang hoạt động và đã xác minh email. Học sinh **không cần bấm chấp nhận**: thêm xong là em đó vào lớp.
 - Bỏ học sinh khỏi lớp: **bị chặn nếu em còn bài được giao chưa xong**.
-- Từ lúc vào lớp, mọi bài Teacher giao cho em sẽ hiện ở trang **"Bài được giao"** của Student. Dữ liệu làm bài của em (kể cả luyện tập tự do ngoài bài được giao) được dùng cho Báo cáo, Phân tích lỗi và Đề xuất của lớp đó.
+- Từ lúc vào lớp, mọi bài Teacher giao cho em sẽ hiện ở trang **"Bài được giao"** của Student. Dữ liệu làm bài của em (kể cả luyện tập tự do ngoài bài được giao) được dùng cho Báo cáo, Hỗ trợ học sinh và Đề xuất của lớp đó.
 - Parent không đi qua Teacher. Parent liên kết với con bằng **mã một lần do chính học sinh tạo** (hết hạn sau 15 phút).
 
 ### 2.2. Tiêu chí chấm đúng/sai và "lỗi" là gì?
@@ -41,12 +41,10 @@ Mọi thứ Teacher thấy đều là **dữ liệu thật** do học sinh làm 
   - Điền số, Nối, Phân loại, Sắp thứ tự, Chục–đơn vị
   - Hoạt động phép tính, Nói số, Viết số
   - Text
-- **"Bằng chứng lỗi" (error evidence)** chỉ được ghi khi câu trả lời **sai** và bộ chấm nhận ra được **kiểu sai quan sát được**. Hiện hệ thống chỉ có **3 mã lỗi**, và cả 3 đều thuộc kỹ năng **NUM-01 (đếm đồ vật)**:
-  - `OBJECT_SELECTION_INCOMPLETE`: chưa chạm đủ số đồ vật.
-  - `QUANTITY_CHOICE_MISMATCH`: số em chọn khác với số đồ vật em đã chạm.
-  - `TARGET_COUNT_MISMATCH`: số đồ vật trong khay khác với số yêu cầu.
-- **⚠ Điểm quan trọng:** các dạng câu mới (Điền số, Nối, Sắp thứ tự, Phép tính, …) **chấm đúng/sai nhưng không ghi mã lỗi**. Vì vậy hiện tại **Phân tích lỗi và Đề xuất chỉ có dữ liệu ở NUM-01**. Học sinh sai nhiều ở các kỹ năng khác thì vẫn hiện trong Báo cáo (độ chính xác, mastery), nhưng không hiện trong Phân tích lỗi. Muốn mở rộng thì cần **thêm mã lỗi ở backend** (việc của Capstone, không phải việc giao diện).
-- Mã lỗi chỉ mô tả **điều quan sát được**, không phải chẩn đoán vì sao em sai. Code ghi rõ điều này.
+- **"Câu đang sai" (current error)** thay cho mã lỗi theo kỹ năng (đã bỏ từ 26/12, Kha và Như thống nhất). Với **mỗi câu hỏi**, hệ thống chỉ nhìn **lần làm hợp lệ gần nhất** của em (Luyện tập đã nộp, hoặc Đánh giá thuộc phiên đã hoàn tất). Nếu lần đó **sai** thì câu đó đang sai; lần sau làm **đúng** thì câu đó hết sai.
+  - Ví dụ: lần 1 An sai câu 1, đúng câu 2 → chỉ câu 1 đang sai. Lần 2 An đúng câu 1, sai câu 2 → chỉ còn câu 2 đang sai, đề xuất đổi theo câu 2.
+  - Không còn danh mục mã lỗi (`error_types`, `error_evidences`) trong luồng Teacher, không còn quy tắc "lặp từ 2 lần" (BR-08) và không còn `STABLE_PATTERN` / `POTENTIAL_DIFFICULTY`. Mọi dạng câu hỏi và mọi kỹ năng đều có "câu đang sai", không riêng NUM-01.
+  - Nguồn dữ liệu: `GET /teacher/classes/{id}/current-errors` (mỗi dòng là một câu, kèm bài học, kỹ năng, lần làm gần nhất).
 
 ### 2.3. Có phải làm hết thì mới tính là "đã làm"?
 - **Bài Luyện tập được giao:**
@@ -57,34 +55,26 @@ Mọi thứ Teacher thấy đều là **dữ liệu thật** do học sinh làm 
   - Phải làm **trọn một phiên** (5 câu; NUM-02/03 dùng đề 11 câu). Hoàn tất phiên thì bài được tính Đã xong, đồng thời **mastery được tính lại**.
   - Mỗi bài đánh giá được giao chỉ làm **1 lần**.
 - **Hạn nộp:** quá hạn thì em không mở hay nộp tiếp được nữa. Bài bị **Ngừng giao** thì em chỉ được nộp nốt lượt đang dở, và chỉ khi còn trong hạn.
-- **Phân tích lỗi** lấy từ **từng lượt đã nộp** (`SUBMITTED`), **không cần làm xong cả bài**. Riêng lượt thuộc bài Đánh giá thì chỉ tính khi **phiên đánh giá đã hoàn tất**.
+- **Câu đang sai** lấy từ **từng lượt đã nộp** (`SUBMITTED`), **không cần làm xong cả bài**. Riêng lượt thuộc bài Đánh giá thì chỉ tính khi **phiên đánh giá đã hoàn tất**.
 
-### 2.4. Phân tích lỗi lấy từ đâu?
-Có 2 góc nhìn, cùng dựa trên bằng chứng lỗi ở mục 2.2, chỉ tính học sinh trong lớp đang chọn.
-1. **Nhóm lỗi thường gặp (UC-16):**
-   - Gom theo **kỹ năng + mã lỗi**: bao nhiêu lần ghi nhận, bao nhiêu em mắc.
-   - Bấm vào từng em để xem đến từng lượt làm: bài nào, phiên bản bài, thời điểm, luyện tập hay đánh giá.
-   - **Quy tắc BR-08:** một lỗi chỉ coi là **lặp lại** khi cùng mã lỗi xuất hiện ở **ít nhất 2 lượt làm khác nhau**. Một lần sai đơn lẻ không chứng minh em gặp khó khăn.
-2. **Nhóm học sinh theo khó khăn (UC-17):**
-   - Gom theo **bài học + mã lỗi**, có 2 trạng thái:
-     - `STABLE_PATTERN`: lỗi ổn định, gặp ở ≥ 2 lượt và ≥ 2 kỹ năng liên quan.
-     - `POTENTIAL_DIFFICULTY`: mới có dấu hiệu.
-   - Danh sách các em trong từng nhóm được dùng để **giao bài nhanh cho cả nhóm**.
+### 2.4. "Câu đang sai" hiện ở đâu?
+Chỉ tính học sinh trong lớp đang chọn. Trang **Hỗ trợ học sinh** (`/teacher/errors`) có 2 góc nhìn trên cùng một dữ liệu:
+1. **Theo bài học (UC-17):** mỗi thẻ là một bài học có em còn câu sai: số em cần giúp, % lớp, số câu đang sai, câu nhiều em cùng sai. "Xem nhóm" mở danh sách các em để **giao ôn tập cho cả nhóm**.
+2. **Theo học sinh (UC-16):** mỗi thẻ là một em. Trang của em (`/teacher/errors/students/:id`) liệt kê **từng câu đang sai** (nhãn Kiểm tra/Luyện tập, mã câu, lần làm gần nhất). Bấm một câu để xem **em đã trả lời gì** và đáp án đúng.
+- Mở trang là hệ thống tự cập nhật đề xuất từ bài làm mới nhất; nút "Cập nhật" làm lại khi cần.
+- Hồ sơ học tập của em (`/teacher/students/:id/learning`) hiện **hai tín hiệu tách bạch cho từng kỹ năng**: "Mức thành thạo" (mục 2.7) và "Câu đang sai". Bấm một kỹ năng để xem lịch sử kiểm tra và luyện tập của kỹ năng đó.
 
 ### 2.5. Đề xuất ôn tập dựa trên cái gì?
-- Đề xuất chỉ được tạo khi giáo viên bấm **"Cập nhật từ dữ liệu thật"**, hệ thống không tự chạy.
-- Hệ thống xét từng cặp **(học sinh, kỹ năng của khối lớp)**. Một đề xuất loại **REVIEW** được tạo khi đủ **cả hai** điều kiện:
-  1. Em có **một mã lỗi lặp lại ở ≥ 2 lượt làm khác nhau** trong kỹ năng đó (BR-08). Lấy mã lỗi xuất hiện nhiều nhất.
-  2. **Mastery** của em ở kỹ năng đó **chưa đạt MASTERED**.
-- **Bài gợi ý** là bài tập đã duyệt đầu tiên của kỹ năng đó, nằm trong một bài học đã xuất bản. Giáo viên được chọn bài khác cùng kỹ năng.
-- **Phần giải thích** gồm: lý do, số lượt có lỗi, mức mastery hiện tại, lần quan sát gần nhất. Đây là yêu cầu NFR Explainability.
+- Đề xuất tự cập nhật khi giáo viên mở trang Hỗ trợ học sinh hoặc bấm **"Cập nhật"**. Hệ thống **không tự giao bài**.
+- Với mỗi (giáo viên, lớp, học sinh, kỹ năng) có ít nhất một câu đang sai, hệ thống giữ **một đề xuất đang chờ** (`PENDING`). Khóa đề xuất gắn với lần làm sai gần nhất: khi em làm lại, đề xuất đang chờ được thay bằng đề xuất theo câu sai hiện tại; đề xuất đã duyệt hoặc đã bỏ qua thì không bị đổi.
+- **Bài gợi ý** là **chính câu em đang sai** (bài tập đã duyệt đó), em làm lại đúng câu đã sai. Giáo viên có thể đổi sang bài khác cùng kỹ năng.
+- **Phần giải thích** gồm: số câu đang sai, mức thành thạo hiện tại, lần làm gần nhất. Đây là yêu cầu NFR Explainability.
 - **Giáo viên quyết định (BR-10):**
-  - **Duyệt:** tạo một **bài luyện tập** cho em, có thể đặt hạn.
-  - **Sửa rồi giao:** đổi bài tập hoặc tiêu đề rồi tạo bài luyện tập.
-  - **Từ chối:** không tạo bài.
-  - Có thể duyệt **theo nhóm**: nhiều đề xuất cùng kỹ năng thì gộp thành một bài cho nhiều em.
+  - **Giao ôn tập** (chấp nhận): mỗi bài gợi ý khác nhau tạo một **bài luyện tập**; các em cùng bài gợi ý được gộp vào một bài.
+  - **Đổi bài ôn rồi giao** (sửa): một bài do giáo viên chọn cho cả nhóm đã tick.
+  - **Bỏ qua** (từ chối): không tạo bài.
   - Nếu bài sắp tạo **trùng** với bài vừa giao, hệ thống cảnh báo theo **BR-19**.
-- Hệ quả của mục 2.2: hiện **chỉ NUM-01 sinh được đề xuất**.
+- Hệ quả: một em có mức thành thạo thấp nhưng **không còn câu sai** thì không có đề xuất; mức thành thạo chỉ đổi khi làm bài Đánh giá lại.
 
 ### 2.6. Kho học liệu là gì?
 - Kho học liệu là **nội dung do Admin soạn và xuất bản**: Môn → Chủ đề → **Bài học** → **Học liệu** (văn bản, ảnh, video, âm thanh, tương tác) và **Bài tập / Bộ đề đánh giá** gắn với **kỹ năng**.
@@ -103,7 +93,10 @@ Có 2 góc nhìn, cùng dựa trên bằng chứng lỗi ở mục 2.2, chỉ t�
   - NUM-04: đúng ≥ 4/5 và có ≥ 2 cách biểu diễn thì đạt `MASTERED` (Thành thạo); đúng ≥ 3 thì `NEARLY_MASTERED` (Gần thành thạo); còn lại là `DEVELOPING` (Đang phát triển).
   - NUM-01 còn đòi thêm ≥ 2 lần thao tác trực tiếp đúng.
   - Chưa làm đánh giá nào thì là `NOT_STARTED`.
-- **Chỉ bài Đánh giá mới thay đổi Mastery. Luyện tập không thay đổi Mastery**: luyện tập chỉ ghi lượt làm, đúng/sai, gợi ý và lỗi.
+- **Chỉ bài Đánh giá mới thay đổi Mastery. Luyện tập không thay đổi Mastery**: luyện tập chỉ ghi lượt làm, đúng/sai, gợi ý và câu đang sai.
+- **Mức thành thạo của một kỹ năng = kết quả bài Đánh giá độc lập gần nhất của kỹ năng đó** ("lần gần nhất thắng", BR-09). Hồ sơ học sinh đặt cạnh nó tín hiệu thứ hai là **"Câu đang sai"** (lần làm gần nhất của từng câu, cả Luyện tập lẫn Đánh giá). Hai tín hiệu đo hai việc khác nhau nên không gộp thành một con số:
+  - Thành thạo nhưng còn câu đang sai: em đạt kiểm tra trước đây, gần đây làm sai một câu → cô nên nhắc ôn.
+  - Đang phát triển nhưng không còn câu sai: em đã sửa hết câu sai khi luyện, nhưng mức thành thạo chỉ đổi khi em làm lại bài Đánh giá.
 
 ---
 
@@ -123,7 +116,7 @@ Có 2 góc nhìn, cùng dựa trên bằng chứng lỗi ở mục 2.2, chỉ t�
 4. **Trạng thái bài giao:**
    - Bài: `PUBLISHED` (đang giao) và `CLOSED` (ngừng giao).
    - Từng em: `ASSIGNED` (chưa làm), `IN_PROGRESS` (đang làm), `COMPLETED` (đã xong).
-5. **Hồ sơ học sinh (UC-15)** gồm: mastery từng kỹ năng, luyện tập + gợi ý + AI, kết quả đánh giá, lỗi đã ghi nhận, lọc được theo khoảng thời gian. Theo đặc tả, phải mở được hồ sơ **từ danh sách lớp** và **từ kết quả phân tích**. Hiện mới mở được từ Báo cáo.
+5. **Hồ sơ học sinh (UC-15)** gồm: mastery từng kỹ năng, luyện tập + gợi ý + AI, kết quả đánh giá, câu đang sai, lọc được theo khoảng thời gian. Theo đặc tả, phải mở được hồ sơ **từ danh sách lớp** và **từ kết quả phân tích**. Hiện mở được từ Báo cáo, từ trang Học sinh và từ trang của từng em trong Hỗ trợ học sinh (nút "Hồ sơ học tập").
 6. **Giáo viên chờ duyệt:** tài khoản giáo viên mới đăng ký ở trạng thái chờ, Admin phải duyệt. Trong lúc chờ, mọi trang Teacher chỉ hiện thông báo chờ duyệt.
 7. **Ranh giới với phần của Như:**
    - Teacher **không đụng** trang Student/Admin.
@@ -136,41 +129,46 @@ Có 2 góc nhìn, cùng dựa trên bằng chứng lỗi ở mục 2.2, chỉ t�
 
 | Route | Trang | UC | Nguồn API chính |
 |---|---|---|---|
-| `/teacher` | Tổng quan (đã ổn, giữ) | – | assignments, recommendations, difficulty-groups, progress |
-| `/teacher/classes` | Lớp học | UC-10 | `GET/POST/PATCH /teacher/classes` |
+| `/teacher` | Tổng quan (bản mẫu thiết kế, giữ) | – | assignments, assignment status, current-errors |
+| `/teacher/classes` | Lớp học | UC-10 | `GET/POST /teacher/classes`, `PUT /teacher/classes/{id}` |
 | `/teacher/students` | Học sinh (danh sách lớp) | UC-10 | `/classes/{id}/students`, enroll/remove |
+| `/teacher/students/:id/learning` | Hồ sơ học tập của em (tab Tổng quan, Lịch sử làm bài; `?skill=NUM-01` mở lịch sử một kỹ năng) | UC-15 | `/students/{id}/learning`, `/skills/{code}/history`, current-errors |
 | `/teacher/assignments` | Bài tập + Giao bài | UC-12, 13 | `/classes/{id}/assignments`, `/assignments/{id}/students`, create/update/close |
 | `/teacher/library` | Kho học liệu | UC-11 | `/classes/{id}/curriculum`, `/content`, material preview |
-| `/teacher/reports` | Báo cáo tiến độ + hồ sơ HS | UC-14, 15 | `/classes/{id}/progress`, `/students/{id}/learning`, `/skills/{code}/history` |
-| `/teacher/errors` | Phân tích lỗi | UC-16, 17 | `/evidence-groups`, `/difficulty-groups`, evidence occurrences |
-| `/teacher/recommendations` | Đề xuất ôn tập | UC-18 | `/recommendations`, refresh, review, review-batch |
+| `/teacher/reports` | Báo cáo lớp: tiến độ, kỹ năng thành thạo, thẻ từng em | UC-14 | `/classes/{id}/progress`, `/classes/{id}/skill-mastery`, current-errors |
+| `/teacher/errors` | **Hỗ trợ học sinh** (theo bài học / theo học sinh, giao ôn tập cho nhóm) | UC-16, 17, 18 | `/classes/{id}/current-errors`, `/classes/{id}/recommendations`, `…/recommendations/refresh`, `…/recommendations/review-batch` |
+| `/teacher/errors/students/:id` | Hỗ trợ một em: "Nên ôn ngay", "Câu đang sai", xem em đã trả lời gì | UC-16, 18 | current-errors, recommendations, `/classes/{id}/students/{id}/attempts/{id}/review` |
+
+`/teacher/recommendations` và `/teacher/analytics` chỉ còn là đường dẫn cũ, tự chuyển sang `/teacher/errors` và `/teacher/reports`.
 
 **Code:**
 - Khung và Tổng quan: `frontend/src/features/teacher/campus/`. CSS thiết kế V4 nằm trong `assets/*.scoped.css`, bọc dưới `.teacher-campus`. Phần cầu nối nằm ở `teacherCampus.css`.
 - Lớp đang chọn dùng chung qua `TeacherClassContext` (`useTeacherCampus()`).
-- Các trang còn lại hiện vẫn tái dùng `TeacherCorePage` / `TeacherAnalyticsPage` với prop `section`. Đây là chỗ "còn xấu", nên tách thành trang riêng theo phong cách Tổng quan.
+- Trang riêng theo phong cách Tổng quan: `TeacherSupportPage`, `TeacherSupportStudentPage`, `TeacherReportsPage`, `TeacherStudentProfilePage`, `TeacherSkillHistoryPage`. Lớp học, Học sinh, Bài tập và Kho học liệu vẫn nằm trong `TeacherCorePage` (prop `section`).
+- Quy tắc "câu đang sai" nằm ở backend (`TeacherInsightsRepository`, CTE `LATEST_ANSWERS`); phía frontend chỉ nhóm lại để hiển thị (`campus/currentErrors.ts`, `campus/skillMastery.ts`).
 - Gọi API qua `features/teacher/api/teacherApi.ts`, đã có Zod.
 
 **Ràng buộc khi code tiếp:**
 - Không sửa backend, DB, API.
 - Không dùng dữ liệu giả.
 - Không đụng Student/Admin và phần Student trong `components/layout/Layouts.tsx`.
-- Giữ nguyên các xác nhận BR-19 (`confirmSimilarAssignment`), BR-10 (Duyệt/Sửa/Từ chối) và thông báo "Mastery hiện tại".
+- Giữ nguyên các xác nhận BR-19 (`confirmSimilarAssignment`), BR-10 (Giao ôn tập / Đổi bài ôn / Bỏ qua) và thông báo "Mastery hiện tại".
 - Các class `.nav`, `.hero`, `.grid`, `.stack` trùng tên với CSS toàn cục `styles/index.css`. Khi dùng phải đặt trong `.teacher-campus`.
 
 ---
 
 ## 5. Làm rõ thêm (18/12) và đánh giá tính hợp lý
 
-### Mã lỗi từ đâu ra?
-- **Danh mục lỗi** (`error_types`) do Admin quản lý ở `/admin/errors` (UC-27, phần của Như). Mỗi loại lỗi có thể ánh xạ tới một hay nhiều kỹ năng.
-- **Bằng chứng lỗi** (`error_evidences`) thì do **bộ chấm tự ghi** khi học sinh làm sai. Hiện chỉ bộ chấm của 3 dạng câu cũ (Trắc nghiệm, Chạm để đếm, Kéo thả, đều thuộc NUM-01) là biết nhận ra kiểu sai, và nhận ra đúng 3 mã viết sẵn trong code (`Num01Evidence`). Các dạng câu mới thì luôn trả danh sách lỗi rỗng.
-- Hệ quả: Admin tạo thêm loại lỗi mới thì vẫn **không bao giờ có bằng chứng**, vì không có quy tắc nào nối câu trả lời sai với loại lỗi đó.
+### Còn "mã lỗi" nữa không?
+- **Không còn trong luồng Teacher** (Kha và Như thống nhất 26/12). Không cần danh mục loại lỗi, không cần bộ chấm nhận ra kiểu sai, không cần luật "lặp từ 2 lần": chỉ cần biết **câu nào, lần làm gần nhất, đúng hay sai**.
+- Vì vậy mọi dạng câu hỏi và mọi kỹ năng đều có "câu đang sai", không riêng NUM-01.
+- Báo cáo (Final Report), UC-16/17/27 và các sơ đồ vẫn còn mô tả mã lỗi, BR-08. Đó là tài liệu chung của nhóm, **chưa sửa theo mô hình mới**.
+- Phía Như: link "Error Taxonomy" đã bị ẩn khỏi menu Admin, nhưng trang `/admin/errors`, API và các bảng `error_types`, `error_evidences` **vẫn còn** trên nhánh (bộ chấm vẫn ghi `error_evidences`). Teacher không còn đọc các bảng này để tính câu đang sai.
 
-### Đề xuất có phải là bài mẫu cho từng mã lỗi?
-- **Không.** Bài gợi ý là **bài tập đã duyệt có id nhỏ nhất** của kỹ năng đó, nằm trong bài học đã xuất bản.
-- Bài gợi ý giống nhau với mọi mã lỗi và mọi học sinh. Nó có thể trùng chính bài em vừa làm sai.
-- Giáo viên được đổi sang bài khác cùng kỹ năng (Sửa rồi giao).
+### Đề xuất có phải là bài mẫu cho từng câu sai?
+- **Có.** Bài gợi ý là **chính bài tập em đang sai**, nên em làm lại đúng câu đó, không còn là "bài đầu tiên của kỹ năng".
+- Nhiều em sai cùng một câu thì gộp thành **một bài ôn**. Em sai câu khác thì có bài riêng.
+- Giáo viên được đổi sang bài khác cùng kỹ năng (Đổi bài ôn rồi giao).
 
 ### Học liệu là gì, Kho học liệu dùng thế nào?
 - **Học liệu** (learning material) là **nội dung để học**, không chấm điểm: văn bản, ảnh, video, âm thanh, tương tác, gắn vào **bài học**.
@@ -182,17 +180,18 @@ Có 2 góc nhìn, cùng dựa trên bằng chứng lỗi ở mục 2.2, chỉ t�
 ### Đánh giá logic
 - **Hợp lý:**
   - Chấm chính xác, không có điểm từng phần, phù hợp lớp 1.
-  - Ngưỡng ≥ 2 lượt để coi là lỗi lặp lại (BR-08).
-  - Giáo viên quyết định cuối cùng (BR-10).
+  - "Câu đang sai" tính ngay từ lần làm gần nhất, không chờ lặp lại: em sửa được câu nào thì câu đó biến mất khỏi danh sách và đề xuất đổi theo.
+  - Mọi dạng câu và mọi kỹ năng đều có phân tích, không phụ thuộc bộ chấm riêng của từng dạng câu.
+  - Giáo viên quyết định cuối cùng (BR-10); hệ thống không tự giao bài.
   - Mastery chỉ tính từ bài đánh giá độc lập, nên tách được bằng chứng "có hỗ trợ" với "độc lập".
-  - Luyện tập tự do cũng được tính vào phân tích.
-- **Chưa hợp lý hoặc cần nói rõ:**
-  1. Phát hiện lỗi chỉ có ở NUM-01, nên Phân tích lỗi và Đề xuất gần như trống ở các kỹ năng khác. Danh mục lỗi của Admin cũng chưa có tác dụng với dạng câu mới.
-  2. Đề xuất chỉ sinh ra khi có mã lỗi. Một em có Mastery "Đang phát triển" sau bài đánh giá nhưng không có mã lỗi thì **không bao giờ** được đề xuất ôn tập.
-  3. Bài gợi ý chọn theo id nhỏ nhất, không theo mã lỗi hay độ khó.
-  4. Luyện tập nộp sai vẫn tính "Đã xong". Hợp lý nếu hiểu là "đã làm", nhưng giao diện nên luôn kèm số câu đúng.
-  5. Luyện tập không đổi Mastery. Em luyện nhiều mà chưa làm đánh giá thì vẫn hiện "Chưa bắt đầu", nên giao diện cần giải thích.
-- **Hướng sửa (backend, Capstone):**
-  - Gắn mã lỗi vào các phương án sai trong đáp án của bài tập (distractor → error code) cho các dạng câu mới.
-  - Cho đề xuất sinh ra cả từ Mastery thấp.
-  - Chọn bài gợi ý theo mã lỗi hoặc bài em chưa làm.
+  - Luyện tập tự do cũng được tính vào "câu đang sai".
+- **Còn cần nói rõ khi trình bày:**
+  1. Một lần sai đơn lẻ cũng hiện ngay là "câu đang sai" (không còn ngưỡng ≥ 2 lượt). Đổi lại, câu hết sai ngay khi em làm đúng lại, nên danh sách luôn phản ánh tình trạng hiện tại.
+  2. Mức thành thạo có thể **trễ**: em đã sửa hết câu sai khi luyện nhưng vẫn "Đang phát triển" cho đến lần Đánh giá kế tiếp (luyện tập không đổi Mastery, BR-09).
+  3. Em có Mastery thấp nhưng chưa từng sai câu nào (hoặc đã sửa hết) thì không có đề xuất. Giáo viên vẫn thấy mức thành thạo ở hồ sơ để tự quyết định giao Đánh giá lại.
+  4. Luyện tập nộp sai vẫn tính "Đã xong". Hợp lý nếu hiểu là "đã làm", nên giao diện luôn kèm số câu đúng.
+  5. Em luyện nhiều mà chưa làm đánh giá thì vẫn hiện "Chưa bắt đầu", nên giao diện cần giải thích.
+  6. Báo cáo, UC-16/17/27 và sơ đồ chưa cập nhật mô hình mới (xem "Còn mã lỗi nữa không?").
+- **Hướng mở rộng (ngoài phạm vi demo):**
+  - Cho đề xuất sinh ra cả từ Mastery thấp (gợi ý Đánh giá lại).
+  - Gom các câu sai cùng khái niệm để đề xuất một bài ôn chung thay vì từng câu.

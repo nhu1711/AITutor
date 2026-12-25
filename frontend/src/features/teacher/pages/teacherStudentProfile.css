@@ -1,0 +1,66 @@
+/* Hồ sơ học sinh (Teacher): summary tiles, mastery per skill next to current wrong questions. Reuses the tv4-* look of the support pages. */
+.tv4-pf-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.tv4-pf-stat { display: grid; gap: 2px; align-content: start; background: #fff; border: 2.5px solid #1b2559; border-radius: 16px; padding: 14px 16px; color: #1b2559; }
+.tv4-pf-stat b { font-size: 32px; font-weight: 900; line-height: 1.05; }
+.tv4-pf-stat b small { margin-left: 2px; font-size: 18px; color: #55608a; }
+.tv4-pf-stat span { font-size: 14px; font-weight: 900; }
+.tv4-pf-stat em { font-style: normal; font-size: 12px; font-weight: 700; color: #55608a; }
+.tv4-pf-stat.is-alert { background: #fff4ec; }
+.tv4-pf-stat.is-alert b { color: #b3400a; }
+.tv4-pf-stat.is-ok b { color: #0a7a3e; }
+
+.tv4-pf-how { margin: 0; font-size: 13.5px; line-height: 1.45; color: #55608a; }
+.tv4-pf-how b { color: #1b2559; }
+.tv4-pf-topic { display: grid; gap: 8px; }
+.tv4-pf-topic h3 { margin: 8px 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 900; color: #1b2559; }
+.tv4-pf-topic h3 span { font-size: 12px; font-weight: 800; color: #55608a; }
+.tv4-pf-topic ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
+.tv4-pf-skill { display: grid; grid-template-columns: minmax(190px, 2fr) minmax(170px, 1.3fr) 138px minmax(150px, 1fr); align-items: center; gap: 12px; background: #fff; border: 2px solid #1b2559; border-radius: 14px; padding: 10px 14px; color: #1b2559; }
+.tv4-pf-skill.is-new { background: #fafaff; border-color: #c9cdea; }
+.tv4-pf-main { display: grid; gap: 2px; min-width: 0; }
+.teacher-campus a.tv4-pf-name { font-size: 15px; font-weight: 900; line-height: 1.25; color: #1b2559; text-decoration: none; }
+.teacher-campus a.tv4-pf-name:hover { text-decoration: underline; }
+.tv4-pf-practice { font-size: 12px; font-weight: 700; color: #55608a; }
+.tv4-pf-last { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.tv4-pf-last small { font-size: 12px; font-weight: 700; color: #55608a; }
+.tv4-pf-meter { flex: 0 0 60px; height: 8px; border-radius: 999px; background: #e6e8f5; overflow: hidden; }
+.tv4-pf-meter i { display: block; height: 100%; border-radius: 999px; background: #1b2559; }
+.tv4-mastery { justify-self: start; border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 900; white-space: nowrap; }
+.tv4-mastery--mastered { background: #e0f8ea; color: #0a7a3e; }
+.tv4-mastery--nearly { background: #e3f0ff; color: #1b5bb8; }
+.tv4-mastery--developing { background: #ffece0; color: #b3400a; }
+.tv4-mastery--unassessed, .tv4-mastery--new { background: #eef0ff; color: #55608a; }
+.tv4-pf-wrong { display: flex; justify-content: flex-end; }
+.teacher-campus a.tv4-wrong { color: #b3400a; text-decoration: none; }
+.teacher-campus a.tv4-wrong:hover { text-decoration: underline; }
+
+/* One skill's history: assessments (newest first) and practice, each attempt is a small button that opens the answer. */
+.tv4-pf-stat .tv4-mastery { display: inline-block; padding: 6px 14px; font-size: 14px; font-style: normal; line-height: 1.2; }
+.tv4-pf-sessions, .tv4-pf-practice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.tv4-pf-sessions li, .tv4-pf-practice-list li { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 2px dashed #c9cde8; }
+.tv4-pf-sessions li:last-child, .tv4-pf-practice-list li:last-child { padding-bottom: 0; border-bottom: 0; }
+.tv4-pf-session-head, .tv4-pf-ex { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; color: #1b2559; }
+.tv4-pf-session-head span, .tv4-pf-ex small { font-size: 13px; font-weight: 700; color: #55608a; }
+.tv4-trend { border-radius: 999px; padding: 3px 10px; background: #eef0ff; font-size: 12px; font-weight: 900; color: #55608a; }
+.tv4-pf-session-head .tv4-trend.is-up { background: #e0f8ea; color: #0a7a3e; }
+.tv4-pf-session-head .tv4-trend.is-down { background: #ffece0; color: #b3400a; }
+.tv4-pf-attempts { display: flex; flex-wrap: wrap; gap: 8px; }
+.teacher-campus .tv4-pf-attempt { border: 2px solid #1b2559; border-radius: 10px; padding: 4px 12px; font-size: 13px; font-weight: 900; cursor: pointer; background: #fff; color: #1b2559; }
+.teacher-campus .tv4-pf-attempt.is-ok { background: #e0f8ea; color: #0a7a3e; }
+.teacher-campus .tv4-pf-attempt.is-bad { background: #ffece0; color: #b3400a; }
+.teacher-campus .tv4-pf-attempt:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 3px 0 #1b2559; }
+.teacher-campus .tv4-pf-attempt.is-ok:hover:not(:disabled) { color: #0a7a3e; }
+.teacher-campus .tv4-pf-attempt.is-bad:hover:not(:disabled) { color: #b3400a; }
+
+/* "Lịch sử làm bài" keeps the Student profile list, without its side navigation. */
+.teacher-campus .profile-shell.is-v4.tv4-pf-history { display: block; max-width: none; margin: 0; padding: 0; }
+
+@media (max-width: 960px) {
+  .tv4-pf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tv4-pf-skill { grid-template-columns: minmax(0, 1fr) auto; }
+  .tv4-pf-wrong { justify-content: flex-start; }
+}
+@media (max-width: 560px) {
+  .tv4-pf-stats, .tv4-pf-skill { grid-template-columns: 1fr; }
+}

@@ -7,7 +7,7 @@ import { TeacherReportsPage } from "./TeacherReportsPage";
 
 const campus = vi.hoisted(() => ({ value: { classId: 5 as number | null, classes: [], pendingApproval: false, setClassId: () => undefined } }));
 vi.mock("../campus/TeacherClassContext", () => ({ useTeacherCampus: () => campus.value }));
-vi.mock("../api/teacherApi", () => ({ teacherApi: { classProgress: vi.fn(), skillMastery: vi.fn(), studentLearning: vi.fn(), difficultyGroups: vi.fn().mockResolvedValue([]) } }));
+vi.mock("../api/teacherApi", () => ({ teacherApi: { classProgress: vi.fn(), skillMastery: vi.fn(), studentLearning: vi.fn(), currentErrors: vi.fn().mockResolvedValue([]) } }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); campus.value = { ...campus.value, classId: 5 }; });
 
@@ -25,13 +25,14 @@ function renderPage() {
 }
 
 describe("TeacherReportsPage", () => {
-  const group = (patternStatus: "STABLE_PATTERN" | "POTENTIAL_DIFFICULTY", studentId: number) => ({
-    lessonId: 1, lessonCode: "L1", lessonTitle: "Đếm", errorCode: "COUNT_SKIP", errorName: "Đếm sót", patternStatus, skillCodes: ["NUM-01"], occurrences: 2,
-    students: [{ studentId, fullName: `HS ${studentId}`, attemptCount: patternStatus === "STABLE_PATTERN" ? 2 : 1, occurrences: 2, lastObservedAt: "2026-12-01T00:00:00Z" }],
+  const wrongQuestion = (studentId: number, exerciseId = 1) => ({
+    studentId, fullName: `HS ${studentId}`, lessonId: 1, lessonCode: "L1", lessonTitle: "Đếm", skillCode: "NUM-01", skillName: "Đếm",
+    exerciseId, exerciseCode: `EX-${exerciseId}`, exerciseTitle: `Câu ${exerciseId}`, attemptId: studentId * 100 + exerciseId, context: "PRACTICE" as const,
+    attemptNumber: 1, observedAt: "2026-12-01T00:00:00Z",
   });
 
-  it("puts students who repeat an error first, like the support page, and links each to the standalone profile", async () => {
-    vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([group("STABLE_PATTERN", 2), group("POTENTIAL_DIFFICULTY", 1)]);
+  it("puts students with a wrong question right now first, like the support page, and links each to the standalone profile", async () => {
+    vi.mocked(teacherApi.currentErrors).mockResolvedValue([wrongQuestion(2), wrongQuestion(2, 2)]);
     vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 5, students: [
       progress(1, "Bình", { assessedSkills: 2, masteredSkills: 2, assessmentAccuracyPercent: 90 }),
       progress(2, "An", { assessedSkills: 2, masteredSkills: 0, assessmentAccuracyPercent: 30 }),

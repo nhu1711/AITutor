@@ -31,6 +31,7 @@ import { getInteractiveLessonByKey } from "../../learning/data/interactiveLesson
 import { TeacherExerciseSessionPreview } from "./TeacherExerciseSessionPreview";
 import { TeacherLessonAssignment } from "./TeacherLessonAssignment";
 import { teacherApi } from "../api/teacherApi";
+import { groupByLesson } from "../campus/currentErrors";
 import { confirmSimilarAssignment, SimilarAssignmentConfirmationRequired, similarAssignmentDetail } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
 import type { TeacherContent } from "../../../types/teacher";
@@ -358,12 +359,13 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
       return matchesFilter && matchesSearch;
     });
   }, [allStudents, overdueStudentIds, progressByStudent, studentFilter, studentSearch]);
-  // UC-12 recipients by group: groups are the UC-17 difficulty groups of this class (read-only).
-  const difficultyGroups = useQuery({
-    queryKey: ["teacher", "difficulty-groups", classId],
-    queryFn: () => teacherApi.difficultyGroups(classId ?? 0),
+  // UC-12 recipients by group: one group per lesson whose questions students currently have wrong (read-only).
+  const currentErrors = useQuery({
+    queryKey: ["teacher", "current-errors", classId],
+    queryFn: () => teacherApi.currentErrors(classId ?? 0),
     enabled: !pendingApproval && classId !== null,
   });
+  const errorGroups = useMemo(() => groupByLesson(currentErrors.data ?? []), [currentErrors.data]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -597,13 +599,11 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     }
   }
 
-  function pickDifficultyGroup(key: string) {
-    const group = difficultyGroups.data?.find(
-      (item) => `${item.lessonId}:${item.errorCode}` === key,
-    );
+  function pickErrorGroup(lessonId: string) {
+    const group = errorGroups.find((item) => String(item.lessonId) === lessonId);
     if (!group) return;
     const enrolled = new Set(allStudents.map((student) => student.id));
-    setStudentIds(group.students.map((student) => student.studentId).filter((id) => enrolled.has(id)));
+    setStudentIds(group.students.map((student) => student.id).filter((id) => enrolled.has(id)));
   }
 
   function toggleAllStudents() {
@@ -1486,23 +1486,19 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                                   : "Chọn cả lớp"}
                               </button>
                             </div>
-                            {difficultyGroups.data && difficultyGroups.data.length > 0 && (
+                            {errorGroups.length > 0 && (
                               <label className="teacher-picker-group-select">
                                 <small className="teacher-muted">
-                                  Hoặc chọn theo nhóm khó khăn được phát hiện từ bài làm:
+                                  Hoặc chọn nhóm em còn câu đang sai theo bài học:
                                 </small>
                                 <select
                                   value=""
-                                  onChange={(event) => pickDifficultyGroup(event.target.value)}
+                                  onChange={(event) => pickErrorGroup(event.target.value)}
                                 >
-                                  <option value="">Chọn nhóm khó khăn…</option>
-                                  {difficultyGroups.data.map((group) => (
-                                    <option
-                                      key={`${group.lessonId}:${group.errorCode}`}
-                                      value={`${group.lessonId}:${group.errorCode}`}
-                                    >
-                                      {group.lessonTitle} · {group.errorName} ({group.students.length} học sinh
-                                      {group.patternStatus === "STABLE_PATTERN" ? ", lặp lại ổn định" : ", khó khăn tiềm ẩn"})
+                                  <option value="">Chọn bài học…</option>
+                                  {errorGroups.map((group) => (
+                                    <option key={group.lessonId} value={group.lessonId}>
+                                      {group.title} ({group.students.length} học sinh còn câu sai)
                                     </option>
                                   ))}
                                 </select>

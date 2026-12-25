@@ -50,12 +50,17 @@ public final class DemoResetRunner {
             + "count(*) filter (where s.status='ASSIGNED') todo, (select count(*) from aitutor.assignment_items i where i.assignment_id=a.id) items "
             + "from aitutor.assignments a join aitutor.users u on u.id=a.teacher_id and u.username='demo_teacher' "
             + "join aitutor.assignment_students s on s.assignment_id=a.id group by a.id order by a.assigned_at, a.assignment_type");
-    REPORT.put("Em lặp lại cùng một lỗi (>=2 lượt) theo lớp",
-        "select u.full_name, et.code error, count(distinct a.id) attempts "
-            + "from aitutor.classroom_students cs join aitutor.classrooms c on c.id=cs.classroom_id join aitutor.users t on t.id=c.teacher_id and t.username='demo_teacher' "
-            + "join aitutor.users u on u.id=cs.student_id join aitutor.attempts a on a.student_id=u.id and a.status='SUBMITTED' "
-            + "join aitutor.error_evidences e on e.attempt_id=a.id join aitutor.error_types et on et.id=e.error_type_id "
-            + "group by u.full_name, et.code order by attempts desc, u.full_name");
+    // A mistake is a question whose LATEST valid attempt (practice or completed assessment) is wrong.
+    REPORT.put("Câu đang sai (lần làm gần nhất) theo học sinh và kỹ năng",
+        "with latest as (select distinct on (a.student_id, sk.id, a.exercise_id) a.student_id, sk.code skill, a.exercise_id, a.is_correct "
+            + "from aitutor.attempts a join aitutor.users u on u.id=a.student_id and u.username like 'demo\\_hs%' "
+            + "left join aitutor.assessment_sessions x on x.id=a.assessment_session_id "
+            + "join aitutor.exercise_skills es on es.exercise_id=a.exercise_id "
+            + "join aitutor.skills sk on sk.id=case when a.context='ASSESSMENT' then x.skill_id else es.skill_id end "
+            + "where a.status='SUBMITTED' and a.submitted_at is not null and (a.context='PRACTICE' or x.status='COMPLETED') "
+            + "order by a.student_id, sk.id, a.exercise_id, a.submitted_at desc, a.id desc) "
+            + "select u.full_name, l.skill, count(*) wrong_questions from latest l join aitutor.users u on u.id=l.student_id "
+            + "where not l.is_correct group by u.full_name, l.skill order by wrong_questions desc, u.full_name, l.skill");
     REPORT.put("Mức thành thạo theo kỹ năng",
         "select sk.code skill, count(*) filter (where m.mastery_level='MASTERED') mastered, count(*) filter (where m.mastery_level='NEARLY_MASTERED') nearly, "
             + "count(*) filter (where m.mastery_level='DEVELOPING') developing from aitutor.mastery m join aitutor.skills sk on sk.id=m.skill_id "

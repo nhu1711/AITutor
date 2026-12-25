@@ -125,36 +125,22 @@ export const teacherClassProgressSchema = z.object({
   classroomId: positiveId,
   students: z.array(teacherStudentProgressSchema),
 });
-export const teacherEvidenceGroupSchema = z.object({
+/** A question the student currently has wrong: their latest valid attempt on it was wrong. */
+export const teacherCurrentErrorSchema = z.object({
+  studentId: positiveId,
+  fullName: z.string(),
+  lessonId: positiveId,
+  lessonCode: z.string(),
+  lessonTitle: z.string(),
   skillCode: z.string(),
-  errorCode: z.string(),
-  errorName: z.string(),
-  occurrences: z.number().int().nonnegative(),
-  affectedStudents: z.number().int().nonnegative(),
-  students: z.array(z.object({
-    studentId: positiveId,
-    fullName: z.string(),
-    occurrences: z.number().int().nonnegative(),
-    attemptCount: z.number().int().nonnegative(),
-    lastObservedAt: nullableText,
-  })),
-});
-export const teacherEvidenceOccurrenceSchema = z.object({
-  evidenceId: positiveId,
-  attemptId: positiveId,
-  skillCode: z.string(),
-  errorCode: z.string(),
-  errorName: z.string(),
-  description: nullableText,
-  confidence: z.number().nullable(),
-  observedAt: z.string(),
+  skillName: z.string(),
+  exerciseId: positiveId,
   exerciseCode: z.string(),
   exerciseTitle: z.string(),
-  exerciseVersion: positiveId,
+  attemptId: positiveId,
   context: z.enum(["PRACTICE", "ASSESSMENT"]),
   attemptNumber: positiveId,
-  startedAt: nullableText,
-  submittedAt: nullableText,
+  observedAt: z.string(),
 });
 export const teacherAttemptReviewSchema = z.object({
   attemptId: positiveId,
@@ -169,23 +155,6 @@ export const teacherAttemptReviewSchema = z.object({
   correctAnswer: z.unknown(),
   hints: z.array(z.object({ source: z.string(), content: z.unknown(), requestedAt: z.string() })),
 });
-export const teacherDifficultyGroupSchema = z.object({
-  lessonId: positiveId,
-  lessonCode: z.string(),
-  lessonTitle: z.string(),
-  errorCode: z.string(),
-  errorName: z.string(),
-  patternStatus: z.enum(["STABLE_PATTERN", "POTENTIAL_DIFFICULTY"]),
-  skillCodes: z.array(z.string()),
-  occurrences: z.number().int().nonnegative(),
-  students: z.array(z.object({
-    studentId: positiveId,
-    fullName: z.string(),
-    attemptCount: z.number().int().nonnegative(),
-    occurrences: z.number().int().nonnegative(),
-    lastObservedAt: nullableText,
-  })),
-});
 export const teacherRecommendationSchema = z.object({
   id: positiveId,
   studentId: positiveId,
@@ -194,7 +163,7 @@ export const teacherRecommendationSchema = z.object({
   skillName: z.string(),
   type: z.string(),
   reason: z.string(),
-  evidenceAttemptCount: z.number().int().nonnegative(),
+  wrongQuestionCount: z.number().int().nonnegative(),
   masteryLevel: z.string(),
   evidenceObservedAt: nullableText,
   suggestedExerciseId: positiveId,
@@ -251,12 +220,6 @@ export const teacherSkillHistorySchema = z.object({
     completedAt: nullableText,
     elapsedMs: z.number().int().nonnegative().nullable(),
     attempts: z.array(teacherAttemptHistorySchema),
-  })),
-  evidencedErrors: z.array(z.object({
-    code: z.string(),
-    name: z.string(),
-    count: z.number().int().nonnegative(),
-    lastObservedAt: nullableText,
   })),
   from: nullableText.optional(),
   to: nullableText.optional(),

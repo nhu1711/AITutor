@@ -28,10 +28,8 @@ import {
   teacherContentSchema,
   teacherContentPreviewSchema,
   teacherCurriculumLessonSchema,
-  teacherEvidenceGroupSchema,
-  teacherEvidenceOccurrenceSchema,
+  teacherCurrentErrorSchema,
   teacherAttemptReviewSchema,
-  teacherDifficultyGroupSchema,
   teacherGradeSchema,
   teacherLearningSnapshotSchema,
   teacherMaterialPreviewSchema,
@@ -96,11 +94,7 @@ export const teacherApi = {
     const query = params.size ? `?${params.toString()}` : "";
     return parsed(`${root}/classes/${id}/progress${query}`, teacherClassProgressSchema);
   },
-  evidenceGroups: (id: number) => parsed(`${root}/classes/${id}/evidence-groups`, z.array(teacherEvidenceGroupSchema)),
-  difficultyGroups: (id: number) => parsed(`${root}/classes/${id}/difficulty-groups`, z.array(teacherDifficultyGroupSchema)),
-  evidenceOccurrences: (classroomId: number, skillCode: string, errorCode: string, studentId: number) =>
-    parsed(`${root}/classes/${classroomId}/evidence-groups/${encodeURIComponent(skillCode)}/${encodeURIComponent(errorCode)}/students/${studentId}/occurrences`,
-      z.array(teacherEvidenceOccurrenceSchema)),
+  currentErrors: (id: number) => parsed(`${root}/classes/${id}/current-errors`, z.array(teacherCurrentErrorSchema)),
   attemptReview: (classroomId: number, studentId: number, attemptId: number) =>
     parsed(`${root}/classes/${classroomId}/students/${studentId}/attempts/${attemptId}/review`,
       teacherAttemptReviewSchema),

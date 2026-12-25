@@ -1,48 +1,36 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, Clock, UserRound, X } from "lucide-react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ChevronLeft, Clock, UserRound } from "lucide-react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import type { TeacherCurrentError } from "../../../types/teacher";
 import { teacherApi } from "../api/teacherApi";
-import { isRecogniserError } from "../campus/supportErrors";
+import { dayMonth, hourMinute } from "../campus/dates";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { TeacherCat, TeacherPageHeader } from "../campus/TeacherPageHeader";
-import { AnswerReview, useStudentWrongAnswers, type WrongAnswer } from "./SupportEvidence";
-import { errorText, RecommendationCard, useRecommendationReview } from "./SupportReview";
-import { ErrorTag } from "./ErrorTag";
-import { SupportErrorBars, type ErrorCount } from "./SupportErrorBars";
+import { stripSkillCode } from "../campus/TeacherVisuals";
+import { AttemptDialog } from "./SupportEvidence";
+import { SupportLessonBars } from "./SupportLessonBars";
+import { errorText, RecommendationCard, useRecommendationReview, useSuggestionRefresh } from "./SupportReview";
 import "./teacherSupport.css";
 
-const day = (value: string) => new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit" }).format(new Date(value));
-const hour = (value: string) => new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+const day = dayMonth;
+const hour = hourMinute;
 const contextLabel = (context: string) => (context === "PRACTICE" ? "Luyện tập" : "Kiểm tra");
 
 const REVIEWS_SHOWN = 3;
 
-type ExerciseCard = { key: string; title: string; items: WrongAnswer[] };
-
-function AnswerDialog({ card, classId, studentId, onClose }: { card: ExerciseCard; classId: number; studentId: number; onClose: () => void }) {
-  useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", close);
-    return () => document.removeEventListener("keydown", close);
-  }, [onClose]);
-  return <div className="tv4-overlay" onClick={onClose}>
-    <div className="tv4-dialog" role="dialog" aria-modal="true" aria-label={card.title} onClick={(event) => event.stopPropagation()}>
-      <header><div><h2>{card.title}</h2><p>{card.items.length} lần sai</p></div><button type="button" className="tv4-dialog-close" aria-label="Đóng" onClick={onClose}><X aria-hidden="true" size={20} /></button></header>
-      <ol className="tv4-attempts">{card.items.map((item) => <li key={item.evidenceId}>
-        <div className="tv4-attempt-tags">
-          <span className="tv4-chip">{contextLabel(item.context)}</span>
-          <span className="tv4-chip"><Clock aria-hidden="true" size={13} />{day(item.observedAt)} · {hour(item.observedAt)}</span>
-          <span className="tv4-chip">Lượt {item.attemptNumber}</span>
-          <ErrorTag code={item.errorCode} name={item.errorName} />
-        </div>
-        <AnswerReview classId={classId} studentId={studentId} attemptId={item.attemptId} title={item.exerciseTitle} />
-      </li>)}</ol>
-    </div>
-  </div>;
+function AnswerDialog({ item, classId, studentId, onClose }: { item: TeacherCurrentError; classId: number; studentId: number; onClose: () => void }) {
+  return <AttemptDialog title={item.exerciseTitle} note="Lần làm gần nhất còn sai" classId={classId} studentId={studentId} attemptId={item.attemptId} onClose={onClose}
+    chips={<>
+      <span className="tv4-chip">{contextLabel(item.context)}</span>
+      <span className="tv4-chip"><Clock aria-hidden="true" size={13} />{day(item.observedAt)} · {hour(item.observedAt)}</span>
+      <span className="tv4-chip">Lượt {item.attemptNumber}</span>
+      <span className="tv4-chip tv4-chip--code">{item.exerciseCode}</span>
+      <span className="tv4-chip">{stripSkillCode(item.lessonTitle)}</span>
+    </>} />;
 }
 
-/** One student's own page: every exercise they got wrong as a card (kind, time, error), tap a card to see the answers. */
+/** One student's own page: the questions they currently have wrong (latest attempt wrong), the suggested review, and each answer. */
 export function TeacherSupportStudentPage() {
   const campus = useTeacherCampus();
   const classId = campus?.classId ?? null;
@@ -50,18 +38,19 @@ export function TeacherSupportStudentPage() {
   const location = useLocation();
   const { studentId: rawId = "" } = useParams();
   const studentId = Number(rawId);
-  const [filter, setFilter] = useState<string | null>(null);
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [pickedLesson, setLessonFilter] = useState<number | null>(() => Number(searchParams.get("lesson")) || null);
+  const [openKey, setOpenKey] = useState<number | null>(null);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [notice, setNotice] = useState("");
   const enabled = classId !== null && studentId > 0;
   const roster = useQuery({ queryKey: ["teacher", "class", classId, "students"], queryFn: () => teacherApi.students(classId ?? 0), enabled });
-  const evidence = useQuery({ queryKey: ["teacher", "evidence-groups", classId], queryFn: () => teacherApi.evidenceGroups(classId ?? 0), enabled });
+  const errors = useQuery({ queryKey: ["teacher", "current-errors", classId], queryFn: () => teacherApi.currentErrors(classId ?? 0), enabled });
   const recommendations = useQuery({ queryKey: ["teacher", "recommendations", classId], queryFn: () => teacherApi.recommendations(classId ?? 0), enabled });
-  const pairs = useMemo(() => (evidence.data ?? []).filter((pair) => !isRecogniserError(pair.errorCode) && pair.students.some((item) => item.studentId === studentId)), [evidence.data, studentId]);
-  const wrong = useStudentWrongAnswers(classId ?? 0, studentId, pairs);
+  useSuggestionRefresh(classId, enabled, setNotice);
+  const wrong = useMemo(() => (errors.data ?? []).filter((item) => item.studentId === studentId), [errors.data, studentId]);
   const pending = (recommendations.data ?? []).filter((item) => item.studentId === studentId && item.status === "PENDING")
-    .sort((a, b) => b.evidenceAttemptCount - a.evidenceAttemptCount);
+    .sort((a, b) => b.wrongQuestionCount - a.wrongQuestionCount);
   const delivered = (recommendations.data ?? []).filter((item) => item.studentId === studentId && (item.status === "ACCEPTED" || item.status === "MODIFIED"))
     .sort((a, b) => b.id - a.id);
   const { submit, busy, dialog } = useRecommendationReview(classId ?? 0, recommendations.data ?? [], setNotice);
@@ -69,35 +58,34 @@ export function TeacherSupportStudentPage() {
   const student = roster.data?.find((item) => item.id === studentId);
   const from = (location.state as { from?: unknown } | null)?.from;
   const backPath = typeof from === "string" && from.startsWith("/teacher") ? from : "/teacher/errors";
-  const errorCounts = new Map<string, ErrorCount>();
-  for (const item of wrong.rows) errorCounts.set(item.errorCode, { code: item.errorCode, name: item.errorName, count: (errorCounts.get(item.errorCode)?.count ?? 0) + 1 });
-  const cards = new Map<string, ExerciseCard>();
-  for (const item of wrong.rows.filter((row) => !filter || row.errorCode === filter)) {
-    const key = `${item.skillCode}|${item.exerciseTitle}`;
-    cards.set(key, { key, title: item.exerciseTitle, items: [...(cards.get(key)?.items ?? []), item] });
-  }
-  const list = [...cards.values()].sort((a, b) => b.items.length - a.items.length);
-  const open = list.find((card) => card.key === openKey);
+  const lessons = useMemo(() => {
+    const counts = new Map<number, { key: number; name: string; count: number }>();
+    for (const item of wrong) counts.set(item.lessonId, { key: item.lessonId, name: stripSkillCode(item.lessonTitle), count: (counts.get(item.lessonId)?.count ?? 0) + 1 });
+    return Array.from(counts.values());
+  }, [wrong]);
+  // A lesson asked for in the link (?lesson=) only applies while the student still has wrong questions in it.
+  const lessonFilter = lessons.some((item) => item.key === pickedLesson) ? pickedLesson : null;
+  const list = wrong.filter((item) => lessonFilter === null || item.lessonId === lessonFilter);
+  const open = wrong.find((item) => item.exerciseId === openKey);
 
   if (!campus) return null;
-  const topError = [...errorCounts.values()].sort((x, y) => y.count - x.count)[0];
-  const exerciseCount = new Set(wrong.rows.map((row) => `${row.skillCode}|${row.exerciseTitle}`)).size;
   const shownReviews = showAllReviews ? pending : pending.slice(0, REVIEWS_SHOWN);
+  const topLesson = lessons.slice().sort((a, b) => b.count - a.count)[0];
   return <div className="tv4-support">
     <button type="button" className="tv4-back tv4-back--solo" onClick={() => navigate(backPath)}><ChevronLeft aria-hidden="true" size={18} />Quay lại</button>
     <TeacherPageHeader tag="EM CẦN GIÚP" title={student?.fullName ?? (roster.isLoading ? "Đang tải…" : "Không tìm thấy học sinh")} seed={studentId}
       action={student && <Link className="tv4-btn" to={`/teacher/students/${studentId}/learning`} state={{ from: `${location.pathname}${location.search}` }}><UserRound aria-hidden="true" size={17} />Hồ sơ học tập</Link>} />
     {notice && <p className="tv4-notice" role="status">{notice}</p>}
-    {(evidence.error || wrong.failed) ? <p className="tv4-notice" role="alert">{errorText(evidence.error ?? new Error("Không tải được các câu sai."))}</p>
-      : (evidence.isLoading || wrong.loading) ? <p className="tv4-notice">Đang tải các câu sai…</p>
-      : !wrong.rows.length ? <section className="tv4-empty"><TeacherCat seed={studentId} className="tv4-cat tv4-cat--lg" /><h2>Chưa có câu sai nào</h2></section>
+    {errors.error ? <p className="tv4-notice" role="alert">{errorText(errors.error)}</p>
+      : errors.isLoading ? <p className="tv4-notice">Đang tải các câu sai…</p>
+      : !wrong.length ? <section className="tv4-empty"><TeacherCat seed={studentId} className="tv4-cat tv4-cat--lg" /><h2>Em không còn câu nào đang sai</h2><p>Ở lần làm gần nhất, em đã trả lời đúng mọi câu.</p></section>
       : <>
         <section className="tv4-sum" aria-label="Tóm tắt">
-          <p className="tv4-sum-main">Hay nhầm nhất: <b>{topError.name}</b></p>
+          <p className="tv4-sum-main">Sai nhiều ở: <b>{stripSkillCode(topLesson.name)}</b></p>
           <dl>
-            <div><dt>câu sai</dt><dd>{wrong.rows.length}</dd></div>
-            <div><dt>bài đã sai</dt><dd>{exerciseCount}</dd></div>
-            <div><dt>loại lỗi</dt><dd>{errorCounts.size}</dd></div>
+            <div><dt>câu đang sai</dt><dd>{wrong.length}</dd></div>
+            <div><dt>bài cần ôn</dt><dd>{lessons.length}</dd></div>
+            <div><dt>đề xuất ôn</dt><dd>{pending.length}</dd></div>
           </dl>
         </section>
 
@@ -109,30 +97,29 @@ export function TeacherSupportStudentPage() {
                 <span className="tv4-done">Đã giao ôn tập</span><b>{rec.skillName}</b>
                 <Link className="tv4-link" to="/teacher/assignments">Xem ở Bài đã giao</Link>
               </li>)}</ul>
-              : <p className="tv4-panel-empty">Chưa có đề xuất. Em cần lặp lại cùng một lỗi ở ít nhất 2 lượt làm thì hệ thống mới đề xuất bài ôn. Bấm Cập nhật ở trang Hỗ trợ nếu vừa có dữ liệu mới.</p>
+              : <p className="tv4-panel-empty">Chưa có đề xuất. Bấm Cập nhật ở trang Hỗ trợ nếu em vừa làm bài mới.</p>
             : <>
               <div className="tv4-rec-grid">{shownReviews.map((rec) => <RecommendationCard key={rec.id} rec={rec} busy={busy} onSubmit={submit} />)}</div>
-              {pending.length > REVIEWS_SHOWN && <button type="button" className="tv4-link" onClick={() => setShowAllReviews((open) => !open)}>
+              {pending.length > REVIEWS_SHOWN && <button type="button" className="tv4-link" onClick={() => setShowAllReviews((value) => !value)}>
                 {showAllReviews ? "Thu gọn" : `Xem thêm ${pending.length - REVIEWS_SHOWN} đề xuất`}</button>}
             </>}
         </section>
 
-        <SupportErrorBars errors={[...errorCounts.values()]} selected={filter} onSelect={setFilter} />
+        {lessons.length > 1 && <SupportLessonBars lessons={lessons} selected={lessonFilter} onSelect={setLessonFilter} />}
 
-        <section className="tv4-panel" aria-label="Bài đã làm sai">
-          <div className="tv4-panel-head"><h2>Bài đã làm sai</h2><span className="tv4-panel-note">Bấm vào một bài để xem em đã trả lời gì</span></div>
-          <div className="tv4-wa-grid">{list.map((card) => {
-            const contexts = [...new Set(card.items.map((item) => contextLabel(item.context)))].join(" · ");
-            const errors = new Map(card.items.map((item) => [item.errorCode, item.errorName]));
-            return <button type="button" className="tv4-wa-card" key={card.key} onClick={() => setOpenKey(card.key)} aria-label={`Xem ${card.title}`}>
-              <span className="tv4-wa-top"><span className="tv4-wa-title">{card.title}</span><span className="tv4-wrong">{card.items.length} lần sai</span></span>
-              <span className="tv4-wa-tags">{[...errors.entries()].map(([code, name]) => <ErrorTag key={code} code={code} name={name} />)}</span>
-              <span className="tv4-wa-meta"><Clock aria-hidden="true" size={13} />{contexts} · gần nhất {day(card.items[0].observedAt)}</span>
-            </button>;
-          })}</div>
+        <section className="tv4-panel" aria-label="Câu đang sai">
+          <div className="tv4-panel-head"><h2>Câu đang sai</h2><span className="tv4-panel-note">Bấm vào một câu để xem em đã trả lời gì</span></div>
+          <div className="tv4-wa-grid">{list.map((item) => <button type="button" className="tv4-wa-card" key={item.exerciseId} onClick={() => setOpenKey(item.exerciseId)} aria-label={`Xem ${item.exerciseTitle}`}>
+            <span className="tv4-wa-top"><span className="tv4-wa-title">{item.exerciseTitle}</span><span className="tv4-wrong">{contextLabel(item.context)}</span></span>
+            <span className="tv4-wa-tags">
+              <span className="tv4-chip tv4-chip--code" title="Mã câu hỏi trong thư viện">{item.exerciseCode}</span>
+              {lessons.length > 1 && <span className="tv4-chip">{stripSkillCode(item.lessonTitle)}</span>}
+            </span>
+            <span className="tv4-wa-meta"><Clock aria-hidden="true" size={13} />Lần làm gần nhất {day(item.observedAt)} · lượt {item.attemptNumber}</span>
+          </button>)}</div>
         </section>
       </>}
-    {open && classId !== null && <AnswerDialog card={open} classId={classId} studentId={studentId} onClose={() => setOpenKey(null)} />}
+    {open && classId !== null && <AnswerDialog item={open} classId={classId} studentId={studentId} onClose={() => setOpenKey(null)} />}
     {dialog}
   </div>;
 }

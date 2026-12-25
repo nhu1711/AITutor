@@ -1,6 +1,6 @@
 # Teacher/Parent handoff (đọc trước khi làm)
 
-_18/12/2026. Dành cho mọi agent (Codex, Claude) làm phần Teacher/Parent của Catemy._
+_18/12/2026, cập nhật 26/12/2026. Dành cho mọi agent (Codex, Claude) làm phần Teacher/Parent của Catemy._
 
 ## 1. Ai sở hữu phần nào
 | Phần | Người phụ trách | Agent được sửa? |
@@ -13,10 +13,10 @@ _18/12/2026. Dành cho mọi agent (Codex, Claude) làm phần Teacher/Parent c�
 - Nhánh demo chung: **`feat/supabase-database`**. Không dùng `main`.
 - Mỗi trang Kha duyệt xong thì commit lên nhánh này. **Chỉ push khi Kha đồng ý.** Không merge/deploy tự ý.
 - Commit nhỏ, có ý nghĩa (Kha muốn lịch sử GitHub rõ ràng).
-- Trang Parent mới (dashboard + "Tài khoản của tôi") đang nằm ở nhánh local `feat/teacher-parent-ui` của Kha, **chưa push**. Đừng làm lại Parent khi chưa hỏi Kha.
+- Giao diện Parent mới (mục 4b) và giao diện Teacher mới đã nằm trên nhánh chung. Đừng làm lại Parent khi chưa hỏi Kha.
 
 ## 3. Giới hạn cứng
-- Không đổi DB/migration, API contract, auth/RBAC, Business Rule (BR-08, BR-10, BR-11/16, BR-19…) nếu Kha chưa duyệt rõ ràng.
+- Không đổi DB/migration, API contract, auth/RBAC, Business Rule (BR-10, BR-11/16, BR-19…) nếu Kha chưa duyệt rõ ràng. (BR-08 "lỗi lặp ≥2 lượt" đã được Kha và Như bỏ ngày 26/12, thay bằng "câu đang sai".)
 - Không dữ liệu giả, không thay API thật bằng mock để giao diện đẹp hơn.
 - Không đụng giao diện/nghiệp vụ Student, Admin.
 - Không sửa Final Report hay các sơ đồ (Use Case, Sequence, ERD, Class, Architecture).
@@ -30,10 +30,11 @@ _18/12/2026. Dành cho mọi agent (Codex, Claude) làm phần Teacher/Parent c�
   - `teacherCampus.css` + `assets/*.scoped.css`: CSS thiết kế của Kha, scope dưới `.teacher-campus`. `styles/index.css` có class toàn cục `.nav/.hero/.grid/.stack` trùng tên, đã reset trong `teacherCampus.css`.
 - `frontend/src/features/teacher/pages/`
   - `TeacherCorePage.tsx` nhận `section`: `classes | students | library | assignments`.
-  - `TeacherAnalyticsPage.tsx` nhận `section`: `reports | errors | recommendations`.
-  - Không có `section` thì chạy chế độ cũ (giữ cho test).
-- Route: `frontend/src/routes/AppRoutes.tsx`, `/teacher/*` lồng trong `TeacherCampusLayout`.
-- **Việc tiếp theo:** restyle các trang ngoài Tổng quan cho khớp phong cách Tổng quan (màu tím `--teacher-accent:#6b48cc`, mèo, sticker), giữ nguyên dữ liệu và hành vi.
+  - **Hỗ trợ học sinh (màn quan trọng nhất của demo):** `TeacherSupportPage.tsx` (`/teacher/errors`, tab Theo bài học / Theo học sinh, trang nhóm giao ôn tập), `TeacherSupportStudentPage.tsx` (`/teacher/errors/students/:id`), `SupportReview.tsx` (thanh giao ôn tập, tự cập nhật đề xuất khi mở trang), `SupportEvidence.tsx` (xem em đã trả lời gì), `SupportLessonBars.tsx`.
+  - **Báo cáo và hồ sơ:** `TeacherReportsPage.tsx`, `TeacherStudentProfilePage.tsx` (tab Tổng quan, Lịch sử làm bài), `StudentSkillOverview.tsx`, `TeacherSkillHistoryPage.tsx` (`?skill=NUM-01`).
+  - `campus/currentErrors.ts` và `campus/skillMastery.ts` gom dữ liệu cho các trang trên (quy tắc "câu đang sai" nằm ở backend).
+- Route: `frontend/src/routes/AppRoutes.tsx`, `/teacher/*` lồng trong `TeacherCampusLayout`. `/teacher/recommendations` và `/teacher/analytics` chỉ còn là đường dẫn cũ, tự chuyển hướng.
+- **Phong cách:** giữ giống Tổng quan (màu tím `--teacher-accent:#6b48cc`, mèo, sticker, class `tv4-*`), giữ nguyên dữ liệu và hành vi đã duyệt.
 
 ## 4b. Bản đồ code Parent (giao diện V4, 23/12/2026)
 - `frontend/src/features/parent/home/`
@@ -50,18 +51,20 @@ _18/12/2026. Dành cho mọi agent (Codex, Claude) làm phần Teacher/Parent c�
 ## 5. Sự thật nghiệp vụ hay bị hiểu sai
 Chi tiết: `TEACHER_FLOW_GUIDE.md`. Tóm tắt:
 - Chấm đúng/sai tuyệt đối, không có điểm từng phần.
-- **Chỉ NUM-01** (dạng cũ Trắc nghiệm / Chạm để đếm / Kéo thả) sinh mã lỗi. Vì vậy Phân tích lỗi và Đề xuất ôn tập chỉ có dữ liệu cho NUM-01.
-- Luyện tập **không** đổi mastery. Chỉ bài Đánh giá làm đủ bộ mới cập nhật mastery.
-- Đề xuất chỉ tạo khi bấm làm mới: cùng mã lỗi ở ≥2 lượt khác nhau và kỹ năng chưa MASTERED.
+- **Không còn mã lỗi theo kỹ năng** (26/12). Lỗi của học sinh là **"câu đang sai"**: với mỗi câu hỏi, chỉ lần làm hợp lệ gần nhất (Luyện tập đã nộp hoặc Đánh giá đã hoàn tất) được tính; làm đúng lại thì câu hết sai. Áp dụng cho mọi dạng câu và mọi kỹ năng. Không còn BR-08, `STABLE_PATTERN`, `POTENTIAL_DIFFICULTY`.
+- Luyện tập **không** đổi mastery. Chỉ bài Đánh giá làm đủ bộ mới cập nhật mastery. Hồ sơ học sinh hiện hai tín hiệu tách bạch cho từng kỹ năng: **Mức thành thạo** (Đánh giá độc lập gần nhất) và **Câu đang sai**.
+- Đề xuất ôn tập tự cập nhật khi cô mở trang Hỗ trợ học sinh (hoặc bấm "Cập nhật"): mỗi (em, kỹ năng) còn câu đang sai có một đề xuất `PENDING`, bài gợi ý là chính câu đang sai. Cô bấm "Giao ôn tập" mới tạo bài; hệ thống không tự giao.
 - Teacher chỉ giao được Bài tập (PRACTICE) hoặc Bộ đề (ASSESSMENT), không giao học liệu.
 - Hệ thống **không có** lịch dạy, điểm danh, chấm tay, thông báo. Đừng vẽ các phần này.
 
 ## 6. Vấn đề đã biết (chưa sửa)
-1. Mã lỗi ngoài NUM-01: phần chấm bài của Như, để Capstone.
-2. HS yếu (mastery thấp) nhưng không có mã lỗi thì không có đề xuất: backend Teacher của Kha, cần Kha duyệt vì đổi Business Rule.
-3. Bài gợi ý luôn là bài id nhỏ nhất của kỹ năng, không theo lỗi/độ khó: backend Teacher của Kha, cần Kha duyệt.
-4. HS luyện tập nhiều nhưng chưa làm Đánh giá vẫn hiện "Chưa bắt đầu": chỉ sửa UI.
-- Test frontend có 2 lỗi cũ không liên quan: `LessonMaterialContent`, `TeacherAnalyticsPage` "lazy-loads…".
+1. Final Report, UC-16/17/27 và các sơ đồ vẫn mô tả mã lỗi và BR-08: tài liệu chung của nhóm, chưa sửa theo mô hình "câu đang sai".
+2. Phía Như: link "Error Taxonomy" đã ẩn khỏi menu Admin nhưng trang `/admin/errors`, API và bảng `error_types`/`error_evidences` vẫn còn, bộ chấm vẫn ghi `error_evidences`. Teacher không đọc chúng.
+3. Mức thành thạo có thể trễ so với câu đang sai (luyện tập không đổi mastery, BR-09): em sửa hết câu sai vẫn "Đang phát triển" đến lần Đánh giá kế tiếp. Đây là thiết kế có chủ đích.
+4. HS yếu (mastery thấp) nhưng không có câu đang sai thì không có đề xuất: Đánh giá lại do cô quyết định.
+5. HS luyện tập nhiều nhưng chưa làm Đánh giá vẫn hiện "Chưa bắt đầu": chỉ sửa UI.
+- Test frontend có 1 lỗi cũ không liên quan (phần Student của Như): `LessonMaterialContent` ("Xem video đếm số cùng Catemy").
+- Dữ liệu demo: `database/seeds/README.md` (`demo_reset_seed.sql`, chạy lại được, chỉ dùng cho bản demo).
 
 ## 7. Kiểm tra trước khi báo xong
 Từ `frontend`: `npm run lint`, `npm run typecheck`, `npm test`. Backend: `mvn test` (từ `backend`, Java 17). Báo lại file đã đổi, lệnh đã chạy và kết quả.

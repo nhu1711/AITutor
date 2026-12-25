@@ -27,7 +27,7 @@ vi.mock("../api/teacherApi", () => ({
     createAssessment: vi.fn(),
     updatePracticeAssignment: vi.fn(),
     closeAssignment: vi.fn(),
-    difficultyGroups: vi.fn(),
+    currentErrors: vi.fn(),
   },
 }));
 
@@ -163,7 +163,7 @@ function mockBaseClassData() {
   vi.mocked(teacherApi.assignments).mockResolvedValue([]);
     vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([]);
   vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 10, students: [] });
-  vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([]);
+  vi.mocked(teacherApi.currentErrors).mockResolvedValue([]);
 }
 
 function assignedPractice() {
@@ -283,25 +283,23 @@ describe("TeacherCorePage", () => {
     await waitFor(() => expect(teacherApi.assignmentStatus).toHaveBeenCalledWith(91));
   });
 
-  it("fills assignment recipients from a detected difficulty group of the class", async () => {
+  it("fills assignment recipients from the students who still have a wrong question in a lesson", async () => {
     mockBaseClassData();
     vi.mocked(teacherApi.students).mockResolvedValue([
       { id: 42, username: "be_an", fullName: "Bé An", gradeId: null },
       { id: 43, username: "be_binh", fullName: "Bé Bình", gradeId: null },
     ]);
-    vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([{
-      lessonId: 7, lessonCode: "L-NUM-01", lessonTitle: "Các số từ 0 đến 10",
-      errorCode: "OBJECT_SELECTION_INCOMPLETE", errorName: "Chọn thiếu đối tượng",
-      patternStatus: "STABLE_PATTERN", skillCodes: ["NUM-01"], occurrences: 3,
-      students: [{ studentId: 43, fullName: "Bé Bình", attemptCount: 2, occurrences: 3,
-        lastObservedAt: "2026-12-03T10:00:00Z" }],
+    vi.mocked(teacherApi.currentErrors).mockResolvedValue([{
+      studentId: 43, fullName: "Bé Bình", lessonId: 7, lessonCode: "L-NUM-01", lessonTitle: "Các số từ 0 đến 10",
+      skillCode: "NUM-01", skillName: "Các số từ 0 đến 10", exerciseId: 5, exerciseCode: "EX-N01-05", exerciseTitle: "Cùng đếm quả táo",
+      attemptId: 77, context: "PRACTICE", attemptNumber: 1, observedAt: "2026-12-03T10:00:00Z",
     }]);
     renderPage();
 
     expect(await screen.findByText("Lớp 1A")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Giao bài/ }));
-    const groupSelect = await screen.findByRole("combobox", { name: /nhóm khó khăn/ });
-    fireEvent.change(groupSelect, { target: { value: "7:OBJECT_SELECTION_INCOMPLETE" } });
+    const groupSelect = await screen.findByRole("combobox", { name: /còn câu đang sai/ });
+    fireEvent.change(groupSelect, { target: { value: "7" } });
 
     expect(screen.getByRole("checkbox", { name: /Bé Bình/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /Bé An/ })).not.toBeChecked();

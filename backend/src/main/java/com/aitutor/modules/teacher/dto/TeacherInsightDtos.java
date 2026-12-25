@@ -22,18 +22,15 @@ public final class TeacherInsightDtos {
   public record SkillMastery(String skillCode, String skillName, int totalStudents, int mastered,
       int nearlyMastered, int developing, int notStarted) {}
 
-  public record EvidenceGroup(
-      String skillCode, String errorCode, String errorName, int occurrences,
-      int affectedStudents, List<EvidenceStudent> students) {}
-
-  public record EvidenceStudent(long studentId, String fullName, int occurrences,
-      int attemptCount, String lastObservedAt) {}
-
-  public record EvidenceOccurrence(
-      long evidenceId, long attemptId, String skillCode, String errorCode, String errorName,
-      String description, java.math.BigDecimal confidence, String observedAt,
-      String exerciseCode, String exerciseTitle, int exerciseVersion, String context,
-      int attemptNumber, String startedAt, String submittedAt) {}
+  /**
+   * A question the student currently has wrong: the latest valid attempt on that question (practice
+   * or completed assessment) was wrong. A later correct answer clears it, so a student only ever has
+   * one current mistake per question. {@code attemptId}/{@code observedAt} identify that latest attempt.
+   */
+  public record CurrentError(
+      long studentId, String fullName, long lessonId, String lessonCode, String lessonTitle,
+      String skillCode, String skillName, long exerciseId, String exerciseCode, String exerciseTitle,
+      long attemptId, String context, int attemptNumber, String observedAt) {}
 
   /** A submitted question, preserved at the version the child actually saw. */
   public record AttemptReview(long attemptId, long studentId, String exerciseTitle,
@@ -42,18 +39,11 @@ public final class TeacherInsightDtos {
 
   public record ShownHint(String source, JsonNode content, String requestedAt) {}
 
-  public record DifficultyGroup(
-      long lessonId, String lessonCode, String lessonTitle, String errorCode, String errorName,
-      String patternStatus, List<String> skillCodes, int occurrences, List<DifficultyStudent> students) {}
-
-  public record DifficultyStudent(
-      long studentId, String fullName, int attemptCount, int occurrences, String lastObservedAt) {}
-
   public record ExerciseChoice(long id, String title) {}
 
   public record Recommendation(
       long id, long studentId, String studentName, String skillCode, String skillName,
-      String type, String reason, int evidenceAttemptCount, String masteryLevel,
+      String type, String reason, int wrongQuestionCount, String masteryLevel,
       String evidenceObservedAt, long suggestedExerciseId, String suggestedExerciseTitle,
       List<ExerciseChoice> exerciseChoices, String status, Long assignmentId) {}
 

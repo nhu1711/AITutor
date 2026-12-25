@@ -5,16 +5,20 @@
 -- "Chục và đơn vị" yet: the live demo does that. Every recommendation is created later by the real
 -- Teacher API ("Cập nhật" button), so this file only writes learning evidence.
 --
+-- Error model: a child's mistake is a QUESTION whose latest attempt (practice or assessment) is wrong; answering it
+-- correctly later clears it. No error codes, no "repeated 2 times" rule. Most students therefore finish with a
+-- correct retry of everything (att = 2); only the cast below keeps wrong questions open (demo_open).
+--
 -- Cast (all share the existing demo password; accounts demo_hs01..13 are reused):
---   01 Gia Hân      thành thạo (mastered everything)
---   02 Minh Khôi    tiến bộ tốt
---   03 Bảo Anh      repeated "Chưa chọn đủ đồ vật" (counting)            -> child of demo_parent
---   04 Tuấn Kiệt    repeated "Chưa chọn đủ đồ vật" (counting)
---   05 Thanh Mai    repeated "Số chọn không khớp thao tác" (same question, different reason)
---   06 Quốc Huy     repeated "Thứ tự số chưa đúng" (ordering)
---   07 Khánh Linh   a single mistake only ("cần theo dõi thêm")
---   08 Nhật Nam     behind schedule (overdue work)
---   09 Thảo Vy      uses many hints, one DEVELOPING assessment (recommended from the assessment)
+--   01 Gia Hân      mastered everything, no wrong question
+--   02 Minh Khôi    did well, no wrong question
+--   03 Bảo Anh      lesson 1 (counting to 10): 5 questions still wrong        -> child of demo_parent
+--   04 Tuấn Kiệt    lesson 1 (counting to 10): 4 questions still wrong
+--   05 Thanh Mai    lesson 1 (counting to 10): 6 questions still wrong
+--   06 Quốc Huy     lesson 4 (ordering numbers): 6 questions still wrong, review already assigned by the script
+--   07 Khánh Linh   one wrong practice question only (lesson 6)
+--   08 Nhật Nam     behind schedule (overdue work), no wrong question
+--   09 Thảo Vy      lesson 2 (reading 0..10): 4 questions still wrong, uses many hints
 --   10..13          spare students for the live "add student" demo (in no class)
 
 CREATE OR REPLACE FUNCTION pg_temp.demo_answer(p_type text, qd jsonb, ak jsonb, p_ok boolean, p_err text)
@@ -310,18 +314,38 @@ BEGIN
     (2, 'P', 4, 6, 1, true, NULL, 1, 0, 0);
 
   -- which assessment questions each student missed (stu, seq, wrong positions)
-  CREATE TEMP TABLE demo_as(stu int, seq int, wrong int[], PRIMARY KEY (stu, seq)) ON COMMIT DROP;
-  INSERT INTO demo_as VALUES
+  CREATE TEMP TABLE demo_as(stu int, seq int, wrong int[], att int NOT NULL DEFAULT 1, PRIMARY KEY (stu, seq, att)) ON COMMIT DROP;
+  INSERT INTO demo_as(stu, seq, wrong) VALUES
     (1,1,'{}'), (1,2,'{}'), (1,3,'{}'), (1,4,'{}'), (1,5,'{}'), (1,6,'{}'), (1,7,'{}'), (1,8,'{}'),
     (2,1,'{3}'), (2,2,'{4,9}'), (2,3,'{6}'), (2,4,'{5}'), (2,5,'{2}'), (2,6,'{2,4}'), (2,7,'{3}'), (2,8,'{2}'),
     (3,1,'{2,3,5}'), (3,2,'{3,8,10}'), (3,3,'{4,9}'), (3,4,'{5}'), (3,5,'{4}'), (3,6,'{2}'), (3,7,'{5}'),
     (4,1,'{3,5}'), (4,2,'{6}'), (4,3,'{9}'), (4,4,'{}'), (4,5,'{1}'), (4,6,'{4}'), (4,7,'{}'),
     (5,1,'{1,3,4}'), (5,2,'{2,7}'), (5,3,'{5,6,10}'), (5,4,'{3}'), (5,5,'{3,5}'), (5,6,'{2}'), (5,7,'{2}'),
     (6,1,'{3}'), (6,2,'{5}'), (6,3,'{}'), (6,4,'{3,4,5}'), (6,5,'{}'), (6,6,'{1}'), (6,7,'{4}'),
-    (7,1,'{5}'), (7,2,'{8}'), (7,3,'{2}'), (7,4,'{3}'), (7,5,'{}'), (7,6,'{1}'), (7,7,'{}'), (7,8,'{2}'),
+    (7,1,'{5}'), (7,2,'{8}'), (7,3,'{2}'), (7,4,'{3}'), (7,5,'{}'), (7,6,'{}'), (7,7,'{}'), (7,8,'{2}'),
     (8,1,'{2}'),
     (9,1,'{3,5}'), (9,2,'{2,5,9}'), (9,3,'{3,7,11}'), (9,4,'{3,5}'), (9,5,'{2,5}'), (9,6,'{1,2,4}'), (9,7,'{2,4}');
 
+  -- A mistake is "current" only while the LATEST attempt on that question is wrong: the next correct answer
+  -- clears it. So the children practise again what they got wrong, except in the few lessons listed here,
+  -- where the mistakes stay open for the live demo. Practice questions are retried the next day (extra
+  -- practice attempts); a retried assessment is a second, all-correct session, so mastery follows the latest one.
+  CREATE TEMP TABLE demo_open(stu int, seq int, PRIMARY KEY (stu, seq)) ON COMMIT DROP;
+  INSERT INTO demo_open VALUES
+    (3, 1),  -- Bảo Anh: counting (lesson 1) still wrong
+    (4, 1),  -- Tuấn Kiệt: counting (lesson 1) still wrong
+    (5, 1),  -- Thanh Mai: counting (lesson 1) still wrong
+    (6, 4),  -- Quốc Huy: ordering numbers (lesson 4) still wrong
+    (7, 6),  -- Khánh Linh: one single slip in the lesson 6 practice
+    (9, 2);  -- Thảo Vy: reading numbers 0-10 (lesson 2) still wrong
+  INSERT INTO demo_as(stu, seq, wrong, att)
+  SELECT x.stu, x.seq, '{}', 2 FROM demo_as x
+  WHERE x.att = 1 AND cardinality(x.wrong) > 0
+    AND NOT EXISTS (SELECT 1 FROM demo_open o WHERE o.stu = x.stu AND o.seq = x.seq);
+  INSERT INTO demo_ev(stu, ctx, seq, pos, att, ok, err, hints, ai, gap)
+  SELECT e.stu, 'P', e.seq, e.pos, 2, true, NULL, 0, 0, 1 FROM demo_ev e
+  WHERE e.ctx = 'P' AND e.att = 1 AND NOT e.ok
+    AND NOT EXISTS (SELECT 1 FROM demo_open o WHERE o.stu = e.stu AND o.seq = e.seq);
   -- ---------------------------------------------------------------- practice attempts
   CREATE TEMP TABLE demo_spec ON COMMIT DROP AS
     SELECT p.stu, p.seq, x.pos, 1 AS att, COALESCE(e.ok, true) AS ok, e.err,
@@ -396,12 +420,12 @@ BEGIN
   -- ---------------------------------------------------------------- assessments
   CREATE TEMP TABLE demo_reps(r text) ON COMMIT DROP;
   FOR a IN
-    SELECT x.stu, x.seq, x.wrong, c.id AS student_id, l.lesson_id, l.skill, l.days_ago, l.total, l.assess_asg,
+    SELECT x.stu, x.seq, x.wrong, x.att, c.id AS student_id, l.lesson_id, l.skill, l.days_ago, l.total, l.assess_asg,
            l.assessment_id, l.set_id
     FROM demo_as x JOIN demo_cast c ON c.idx = x.stu JOIN demo_lesson l ON l.seq = x.seq
-    ORDER BY x.stu, x.seq
+    ORDER BY x.stu, x.seq, x.att
   LOOP
-    v_begin := v_day0 - make_interval(days => a.days_ago) + make_interval(days => 2 + (a.stu % 2))
+    v_begin := v_day0 - make_interval(days => a.days_ago) + make_interval(days => 2 + (a.stu % 2) + 3 * (a.att - 1))
       + interval '16 hours' + make_interval(mins => a.stu * 9);
     v_completed := v_begin + make_interval(secs => 55 * a.total);
     v_correct := a.total - cardinality(a.wrong);
@@ -410,7 +434,7 @@ BEGIN
     INSERT INTO aitutor.assessment_sessions(assessment_id, student_id, skill_id, lesson_id, question_set_version,
       attempt_number, status, started_at, completed_at, correct_count, total_count, question_set_id,
       policy_version, max_score, earned_score, assignment_id)
-    SELECT a.assessment_id, a.student_id, sk.id, a.lesson_id, 'assignment-' || a.assess_asg, 1, 'COMPLETED',
+    SELECT a.assessment_id, a.student_id, sk.id, a.lesson_id, 'assignment-' || a.assess_asg, a.att, 'COMPLETED',
       v_begin, v_completed, v_correct, a.total, a.set_id, v_set.policy_version, v_set.max_score,
       CASE WHEN a.set_id IS NULL THEN NULL ELSE 0 END, a.assess_asg
     FROM aitutor.skills sk WHERE sk.code = a.skill AND sk.grade_id = v_grade
@@ -436,7 +460,7 @@ BEGIN
     LOOP
       v_wrong := q.pos = ANY (a.wrong);
       SELECT ev.err INTO v_err FROM demo_ev ev
-      WHERE ev.ctx = 'A' AND ev.stu = a.stu AND ev.seq = a.seq AND ev.pos = q.pos AND ev.att = 1;
+      WHERE ev.ctx = 'A' AND ev.stu = a.stu AND ev.seq = a.seq AND ev.pos = q.pos AND ev.att = a.att;
       v_answer := pg_temp.demo_answer(q.exercise_type, q.question_data, q.answer_key, NOT v_wrong, v_err);
       v_inter := CASE q.exercise_type
         WHEN 'TAP_TO_COUNT' THEN jsonb_build_object('kind', 'TAP_TO_COUNT',

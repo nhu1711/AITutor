@@ -4,9 +4,7 @@ import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationRev
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationReviewResult;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.ClassProgress;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.AttemptReview;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceGroup;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.EvidenceOccurrence;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.DifficultyGroup;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.CurrentError;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.SkillMastery;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReview;
@@ -56,23 +54,11 @@ public class TeacherInsightsController {
     return service.attemptReview(session, classroomId, studentId, attemptId);
   }
 
-  @GetMapping("/classes/{classroomId}/evidence-groups")
-  public List<EvidenceGroup> evidenceGroups(@PathVariable long classroomId, HttpSession session) {
-    return service.evidenceGroups(session, classroomId);
+  /** Questions each student of the class currently has wrong (their latest valid attempt on it was wrong). */
+  @GetMapping("/classes/{classroomId}/current-errors")
+  public List<CurrentError> currentErrors(@PathVariable long classroomId, HttpSession session) {
+    return service.currentErrors(session, classroomId);
   }
-
-  @GetMapping("/classes/{classroomId}/difficulty-groups")
-  public List<DifficultyGroup> difficultyGroups(@PathVariable long classroomId, HttpSession session) {
-    return service.difficultyGroups(session, classroomId);
-  }
-
-  @GetMapping("/classes/{classroomId}/evidence-groups/{skillCode}/{errorCode}/students/{studentId}/occurrences")
-  public List<EvidenceOccurrence> evidenceOccurrences(@PathVariable long classroomId,
-      @PathVariable String skillCode, @PathVariable String errorCode, @PathVariable long studentId,
-      HttpSession session) {
-    return service.evidenceOccurrences(session, classroomId, skillCode, errorCode, studentId);
-  }
-
   @PostMapping("/classes/{classroomId}/recommendations/refresh")
   public List<Recommendation> refreshRecommendations(@PathVariable long classroomId, HttpSession session) {
     return service.refreshRecommendations(session, classroomId);
