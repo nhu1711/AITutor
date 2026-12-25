@@ -30,7 +30,7 @@ export function ParentHomeProvider({ children: content }: PropsWithChildren) {
     const saved = Number(window.localStorage.getItem(STORAGE_KEY));
     return Number.isInteger(saved) && saved > 0 ? saved : null;
   });
-  const [preset, setPreset] = useState<RangePreset>("7");
+  const [preset, setPreset] = useState<RangePreset>("30");
   const [custom, setCustom] = useState({ from: "", to: "" });
 
   const children = useMemo(() => list.data ?? [], [list.data]);

@@ -12,7 +12,7 @@ import { ParentPageHeader } from "./ParentPageHeader";
 import { RangePicker } from "./RangePicker";
 import { MasteryLine } from "./charts";
 import { dayMonth, firstName, localDayOf } from "./dates";
-import { learnState, lessonLine, lessonName, parentTip } from "./learning";
+import { artSlots, learnState, lessonLine, lessonName, parentTip } from "./learning";
 
 type Kind = "ALL" | "PRACTICE" | "ASSESSMENT";
 
@@ -23,6 +23,7 @@ export function ParentLessonPage() {
   const [kind, setKind] = useState<Kind>("ALL");
   const [shown, setShown] = useState(8);
   const skill = progress.data?.skills.find((item) => item.skillCode === skillCode);
+  const slots = useMemo(() => artSlots(progress.data?.skills ?? []), [progress.data]);
   const history = useQuery({
     queryKey: ["parent", "skill-history", studentId, skillCode, from, to],
     queryFn: () => parentApi.skillHistory(studentId ?? 0, skillCode, from, to), enabled: studentId !== null && Boolean(skillCode),
@@ -51,7 +52,7 @@ export function ParentLessonPage() {
         : !skill || !state ? <section className="panel tc-empty"><h2>Không tìm thấy bài học này</h2></section> : <>
           <section className="ph-feature" aria-label="Tình hình bài học">
             <div className="ph-feature-copy ph-lesson-copy">
-              <ArtTile title={title} chip={state.label} tone={state.key} />
+              <ArtTile slot={slots.skillSlot(skill)} lesson chip={state.label} tone={state.key} />
               <div>
                 <Stars count={state.stars} />
                 <p><Lightbulb aria-hidden="true" size={16} /> {parentTip(skill, name)}</p>
@@ -69,7 +70,7 @@ export function ParentLessonPage() {
               <section className="panel">
                 <div className="panelTitle"><h2><span className="sectionName">Điểm các bài kiểm tra</span></h2></div>
                 {history.isLoading ? <p className="muted">Đang tải…</p> : points.length ? <MasteryLine points={points} />
-                  : <p className="ph-empty">Chưa có bài kiểm tra nào hoàn thành trong khoảng này.</p>}
+                  : <p className="ph-empty">Chưa có bài kiểm tra nào hoàn thành trong khoảng ngày đã chọn.</p>}
               </section>
               <section className="panel">
                 <div className="panelTitle spread"><h2><span className="sectionName">Các lần {name} làm</span></h2></div>
@@ -79,7 +80,7 @@ export function ParentLessonPage() {
                       onClick={() => { setKind(value); setShown(8); }}>{label} · {count}</button>
                   ))}
                 </div>
-                {!attempts.length ? <p className="ph-empty">Chưa có lượt làm trong khoảng này.</p>
+                {!attempts.length ? <p className="ph-empty">Chưa có lượt làm nào trong khoảng ngày đã chọn.</p>
                   : attempts.slice(0, shown).map((item) => <ActivityItem key={`${item.kind}-${item.activityId}`} activity={item} withDate />)}
                 {attempts.length > shown && <div className="ph-more"><button type="button" className="link" onClick={() => setShown((n) => n + 10)}>Xem thêm</button></div>}
               </section>

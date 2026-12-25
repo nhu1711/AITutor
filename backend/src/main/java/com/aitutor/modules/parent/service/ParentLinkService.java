@@ -88,10 +88,7 @@ public class ParentLinkService {
     if (child == null) throw new AccountAccessDeniedException("Linked child unavailable");
     var skills = skills(studentId, range);
     var activities = activities(studentId, range);
-    var assignments = repo.assignments(studentId, range.start(), range.end()).stream().map(row ->
-        new Assignment(longNumber(row.get("assignment_id")), text(row.get("title")),
-            text(row.get("assignment_type")), text(row.get("status")), instant(row.get("assigned_at")),
-            instant(row.get("available_from")), instant(row.get("due_at")), number(row.get("content_count")))).toList();
+    var assignments = repo.assignments(studentId, range.start(), range.end()).stream().map(this::assignment).toList();
     return new Progress(studentId, text(child.get("full_name")), text(child.get("grade_name")),
         range.from().toString(), range.to().toString(), skills, activities, assignments);
   }
@@ -111,11 +108,16 @@ public class ParentLinkService {
   @Transactional(readOnly = true)
   public List<Assignment> assignments(HttpSession session, long studentId) {
     authorizeChild(session, studentId);
-    return repo.visibleAssignments(studentId).stream()
-        .map(row -> new Assignment(longNumber(row.get("assignment_id")), text(row.get("title")),
-            text(row.get("assignment_type")), text(row.get("status")), instant(row.get("assigned_at")),
-            instant(row.get("available_from")), instant(row.get("due_at")),
-            number(row.get("content_count")))).toList();
+    return repo.visibleAssignments(studentId).stream().map(this::assignment).toList();
+  }
+
+  private Assignment assignment(Map<String, Object> row) {
+    return new Assignment(longNumber(row.get("assignment_id")), text(row.get("title")),
+        text(row.get("assignment_type")), text(row.get("status")), instant(row.get("assigned_at")),
+        instant(row.get("available_from")), instant(row.get("due_at")), number(row.get("content_count")),
+        Boolean.TRUE.equals(row.get("review")), row.get("topic_name") == null ? null : text(row.get("topic_name")),
+        row.get("topic_order") == null ? null : number(row.get("topic_order")),
+        row.get("lesson_title") == null ? null : text(row.get("lesson_title")));
   }
 
   @Transactional(readOnly = true)
@@ -128,7 +130,9 @@ public class ParentLinkService {
         instant(row.get("available_from")), instant(row.get("due_at")),
         instant(row.get("completed_at")), repo.assignmentContentTitles(assignmentId),
         number(row.get("practice_attempts")), number(row.get("practice_correct")),
-        nullableNumber(row.get("assessment_correct")), nullableNumber(row.get("assessment_total")));
+        nullableNumber(row.get("assessment_correct")), nullableNumber(row.get("assessment_total")),
+        Boolean.TRUE.equals(row.get("review")), row.get("topic_name") == null ? null : text(row.get("topic_name")),
+        row.get("lesson_title") == null ? null : text(row.get("lesson_title")));
   }
 
   @Transactional(readOnly = true)
@@ -224,7 +228,9 @@ public class ParentLinkService {
     // Rows are ordered PRIMARY first, so the first lesson found for a skill is its main lesson.
     var lessons = new HashMap<String, Map<String, Object>>();
     for (var lesson : repo.skillLessons()) lessons.putIfAbsent(text(lesson.get("skill_code")), lesson);
-    return repo.skills(studentId, range.start(), range.end()).stream().map(row -> {
+    // How a lesson stands is what the child has done up to the end of the range, not only inside it: a lesson mastered
+    // last month must not read "no work yet" just because the parent looks at the last 7 days.
+    return repo.skills(studentId, Instant.EPOCH, range.end()).stream().map(row -> {
       Map<String, Object> lesson = lessons.getOrDefault(text(row.get("skill_code")), Map.of());
       return new SkillProgress(
         text(row.get("skill_code")), text(row.get("skill_name")), text(row.get("mastery_level")),

@@ -15,12 +15,17 @@ public final class ParentDtos {
   public record Activity(String kind, long activityId, String title, String skillCodes,
       Boolean correct, Integer correctCount, Integer totalCount, int hintCount,
       String occurredAt, Long elapsedMs, int aiSupportCount) {}
+  /**
+   * {@code review} marks practice the teacher made from the Support suggestions ("Ôn tập"). The topic and lesson are the
+   * ones the child sees in the Student area, taken from the first exercise of the assignment (null when it has none).
+   */
   public record Assignment(long assignmentId, String title, String kind, String status,
-      String assignedAt, String availableFrom, String dueAt, int contentCount) {}
+      String assignedAt, String availableFrom, String dueAt, int contentCount,
+      boolean review, String topicName, Integer topicOrder, String lessonTitle) {}
   public record AssignmentDetail(long assignmentId, String title, String kind, String status,
       String assignedAt, String availableFrom, String dueAt, String completedAt,
       List<String> contentTitles, int practiceAttempts, int practiceCorrect,
-      Integer assessmentCorrect, Integer assessmentTotal) {}
+      Integer assessmentCorrect, Integer assessmentTotal, boolean review, String topicName, String lessonTitle) {}
   public record Progress(long studentId, String fullName, String gradeName, String from,
       String to, List<SkillProgress> skills, List<Activity> activities,
       List<Assignment> assignments) {}

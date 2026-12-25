@@ -3,8 +3,12 @@ package com.aitutor.modules.teacher.repository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.BatchRecommendationReview;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
+import com.aitutor.modules.teacher.dto.TeacherInsightDtos.SuggestionRef;
 import com.aitutor.modules.teacher.service.TeacherInsightsService;
 import jakarta.transaction.Transactional;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -15,8 +19,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * A student's mistakes are the questions whose latest valid attempt is wrong, per skill. The suggestion
- * follows the latest wrong question and goes away once that question is answered correctly.
+ * A student's mistakes are the questions whose latest valid attempt is wrong. Every one of them is its own
+ * suggestion, and it goes away once that question is answered correctly.
  */
 @SpringBootTest
 @ActiveProfiles("database")
@@ -45,7 +49,11 @@ class TeacherCurrentErrorsDatabaseTest {
     teacher.setAttribute("userId", teacherId);
   }
 
-  @Test void latestWrongQuestionDrivesTheSuggestionAndACorrectRetryClearsIt() {
+  private List<Recommendation> pending() {
+    return service.recommendations(teacher, classId).stream().filter(item -> "PENDING".equals(item.status())).toList();
+  }
+
+  @Test void everyWrongQuestionIsOneSuggestionAndACorrectRetryClearsIt() {
     setUp();
     long q1 = exercise("EX-N01-01");
     long q2 = exercise("EX-N01-02");
@@ -53,42 +61,57 @@ class TeacherCurrentErrorsDatabaseTest {
     // Attempt 1: question 1 wrong, question 2 right -> only question 1 is a mistake, suggested at once.
     attempt(q1, false);
     attempt(q2, true);
-    var first = service.refreshRecommendations(teacher, classId);
-    assertEquals(1, first.size());
-    assertEquals(q1, first.get(0).suggestedExerciseId());
-    assertEquals(1, first.get(0).wrongQuestionCount());
+    assertEquals(1, pending().size());
+    assertEquals(q1, pending().get(0).exerciseId());
     assertEquals(1, service.currentErrors(teacher, classId).size());
 
-    // Attempt 2: question 1 right, question 2 wrong -> the mistake is now question 2 only.
+    // Attempt 2: question 1 right, question 2 wrong -> the mistake (and the suggestion) is question 2 only.
     attempt(q1, true);
     attempt(q2, false);
-    var errors = service.currentErrors(teacher, classId);
-    assertEquals(1, errors.size());
-    assertEquals(q2, errors.get(0).exerciseId());
-    var second = service.refreshRecommendations(teacher, classId);
-    assertEquals(1, second.stream().filter(item -> "PENDING".equals(item.status())).count());
-    assertEquals(q2, second.get(0).suggestedExerciseId());
+    assertEquals(q2, service.currentErrors(teacher, classId).get(0).exerciseId());
+    assertEquals(1, pending().size());
+    assertEquals(q2, pending().get(0).exerciseId());
 
-    // Fixing question 2 clears the mistake and withdraws the pending suggestion.
+    // Two wrong questions of the same skill are two suggestions (not one per skill).
+    attempt(q1, false);
+    assertEquals(2, pending().size());
+
+    // Fixing both clears the mistakes and the suggestions with them.
+    attempt(q1, true);
     attempt(q2, true);
     assertTrue(service.currentErrors(teacher, classId).isEmpty());
-    assertEquals(0, service.refreshRecommendations(teacher, classId).stream()
-        .filter(item -> "PENDING".equals(item.status())).count());
+    assertTrue(pending().isEmpty());
   }
 
-  @Test void aSuggestionTheTeacherAlreadyReviewedIsNotSuggestedAgainForTheSameWrongAnswer() {
+  @Test void aDecisionHidesTheSuggestionUntilTheQuestionIsAnsweredWrongAgain() {
     setUp();
     long q1 = exercise("EX-N01-01");
-    attempt(q1, false);
-    long recommendationId = service.refreshRecommendations(teacher, classId).get(0).id();
-    db.update("update aitutor.recommendations set status='REJECTED',reviewed_at=now() where id=?", recommendationId);
-    assertEquals(0, service.refreshRecommendations(teacher, classId).stream()
-        .filter(item -> "PENDING".equals(item.status())).count());
+    long wrongAttempt = attempt(q1, false);
+    var result = service.reviewBatch(teacher, classId, new BatchRecommendationReview(
+        List.of(new SuggestionRef(studentId, q1, wrongAttempt, null)), "REJECTED", null, null, null, null), false);
+    assertEquals("REJECTED", result.status());
+    assertTrue(pending().isEmpty());
 
     // A new wrong answer on the same question is new evidence, so it is suggested again.
     attempt(q1, false);
-    assertEquals(1, service.refreshRecommendations(teacher, classId).stream()
-        .filter(item -> "PENDING".equals(item.status())).count());
+    assertEquals(1, pending().size());
+  }
+
+  @Test void acceptingAssignsOnePracticeWithEveryWrongQuestionOfTheStudent() {
+    setUp();
+    long q1 = exercise("EX-N01-01");
+    long q2 = exercise("EX-N01-02");
+    long a1 = attempt(q1, false);
+    long a2 = attempt(q2, false);
+    var result = service.reviewBatch(teacher, classId, new BatchRecommendationReview(
+        List.of(new SuggestionRef(studentId, q1, a1, null), new SuggestionRef(studentId, q2, a2, null)),
+        "ACCEPTED", null, null, null, null), false);
+    assertEquals(1, result.assignmentIds().size());
+    assertEquals(2, db.queryForObject("select count(*) from aitutor.assignment_items where assignment_id=?",
+        Integer.class, result.assignmentIds().get(0)));
+    assertTrue(pending().isEmpty());
+    // The questions stay wrong until the child redoes them, but nothing is left to decide.
+    assertEquals(2, service.currentErrors(teacher, classId).size());
   }
 
   private long attempt(long exerciseId, boolean correct) {

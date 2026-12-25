@@ -5,7 +5,7 @@ param(
 
 # Wipes and rebuilds the Teacher/Parent demo data (class Lớp 1A of demo_teacher) in ONE transaction.
 # DryRun prints a report and rolls back; Apply commits. Nothing secret is printed or stored.
-# Afterwards run refresh-demo-recommendations.ps1 so the "Đề xuất" lists exist.
+# Afterwards run refresh-demo-recommendations.ps1 to hand one finished review case to a student.
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $envPath = Join-Path $repoRoot 'backend\.env'

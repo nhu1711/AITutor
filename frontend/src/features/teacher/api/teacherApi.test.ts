@@ -59,23 +59,22 @@ it("rejects a current error that names an unknown context", async () => {
   await expect(teacherApi.currentErrors(5)).rejects.toThrow();
 });
 
-it("reviews a group of recommendations with a due date in one request", async () => {
+it("reviews a group of suggestions, one per wrong question, with a due date in one request", async () => {
   const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({
-    recommendationIds: [11, 12], status: "ACCEPTED", assignmentId: 70,
+    status: "ACCEPTED", reviewed: 2, assignmentIds: [70],
   }), { status: 200 }));
   vi.stubGlobal("fetch", fetchMock);
 
+  const items = [{ studentId: 3, exerciseId: 21, attemptId: 100 }, { studentId: 3, exerciseId: 22, attemptId: 101, assignExerciseId: 23 }];
   await expect(teacherApi.reviewRecommendationGroup(5, {
-    recommendationIds: [11, 12], decision: "ACCEPTED", dueAt: "2026-12-20T10:00:00.000Z",
-  })).resolves.toEqual({ recommendationIds: [11, 12], status: "ACCEPTED", assignmentId: 70 });
+    items, decision: "ACCEPTED", dueAt: "2026-12-20T10:00:00.000Z",
+  })).resolves.toEqual({ status: "ACCEPTED", reviewed: 2, assignmentIds: [70] });
 
   const [url, init] = fetchMock.mock.calls.find(([called]) => String(called).includes("review-batch")) ?? [];
   const requestedUrl = new URL(String(url), "http://localhost");
   expect(requestedUrl.pathname).toBe("/api/v1/teacher/classes/5/recommendations/review-batch");
   expect(requestedUrl.searchParams.get("confirmedSimilar")).toBe("false");
-  expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({
-    recommendationIds: [11, 12], decision: "ACCEPTED", dueAt: "2026-12-20T10:00:00.000Z",
-  });
+  expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({ items, decision: "ACCEPTED", dueAt: "2026-12-20T10:00:00.000Z" });
 });
 
 it("sends the optional period to the student learning profile", async () => {

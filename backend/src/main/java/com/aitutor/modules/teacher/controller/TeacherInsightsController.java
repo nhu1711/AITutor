@@ -7,8 +7,6 @@ import com.aitutor.modules.teacher.dto.TeacherInsightDtos.AttemptReview;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.CurrentError;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.Recommendation;
 import com.aitutor.modules.teacher.dto.TeacherInsightDtos.SkillMastery;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReview;
-import com.aitutor.modules.teacher.dto.TeacherInsightDtos.RecommendationReviewResult;
 import com.aitutor.modules.teacher.service.TeacherInsightsService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -59,10 +57,6 @@ public class TeacherInsightsController {
   public List<CurrentError> currentErrors(@PathVariable long classroomId, HttpSession session) {
     return service.currentErrors(session, classroomId);
   }
-  @PostMapping("/classes/{classroomId}/recommendations/refresh")
-  public List<Recommendation> refreshRecommendations(@PathVariable long classroomId, HttpSession session) {
-    return service.refreshRecommendations(session, classroomId);
-  }
 
   @GetMapping("/classes/{classroomId}/recommendations")
   public List<Recommendation> recommendations(@PathVariable long classroomId, HttpSession session) {
@@ -75,13 +69,5 @@ public class TeacherInsightsController {
       @Valid @RequestBody BatchRecommendationReview request,
       @RequestParam(defaultValue = "false") boolean confirmedSimilar, HttpSession session) {
     return service.reviewBatch(session, classroomId, request, confirmedSimilar);
-  }
-
-  @PostMapping("/recommendations/{recommendationId}/review")
-  @ResponseStatus(HttpStatus.OK)
-  public RecommendationReviewResult review(@PathVariable long recommendationId,
-      @Valid @RequestBody RecommendationReview request,
-      @RequestParam(defaultValue = "false") boolean confirmedSimilar, HttpSession session) {
-    return service.review(session, recommendationId, request, confirmedSimilar);
   }
 }

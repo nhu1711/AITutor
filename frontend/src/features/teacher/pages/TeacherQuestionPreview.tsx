@@ -120,6 +120,13 @@ function QuestionVisual({ question, answer }: { question: JsonObject; answer?: u
   return <div className="tc-question-options"><span>{text(question.title, "Nội dung câu hỏi đã lưu")}</span></div>;
 }
 
+/** The question as the child sees it, without answers: used as a small picture of an exercise. */
+export function QuestionThumbnail({ question }: { question: unknown }) {
+  return <QuestionVisual question={object(question)} />;
+}
+
+export const questionTypeLabel = (question: unknown) => QUESTION_TYPE_LABELS[text(object(question).type)] ?? "Câu hỏi";
+
 export function TeacherQuestionPreview({ title, question: rawQuestion, answer, correctAnswer, correct, hints }: {
   title?: string; question: unknown; answer?: unknown; correctAnswer?: unknown; correct?: boolean; hints?: TeacherAttemptReview["hints"];
 }) {

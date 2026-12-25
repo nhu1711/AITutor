@@ -26,12 +26,9 @@
 .teacher-campus .tv4-back { display: inline-flex; align-items: center; gap: 4px; background: #fff; border: 2px solid #1b2559; border-radius: 10px; padding: 6px 12px; font-weight: 900; color: #1b2559; cursor: pointer; }
 .tv4-students { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .tv4-student { background: #fff; border: 2.5px solid #1b2559; border-radius: 14px; padding: 10px 14px; }
-.tv4-student-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tv4-student-row input { width: 22px; height: 22px; accent-color: #1b2559; }
 .tv4-student-row .tv4-cat { width: 40px; height: 40px; }
-.tv4-student-questions { margin: 8px 0 0; padding-left: 52px; font-size: 13px; font-weight: 700; color: #55608a; line-height: 1.4; }
 .tv4-done { background: #e0f8ea; color: #0a7a3e; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 900; }
-.tv4-bar select { border: 2px solid #1b2559; border-radius: 8px; padding: 4px 8px; font-weight: 800; color: #1b2559; background: #fff; }
 .tv4-student-link { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 12px; text-decoration: none; }
 .tv4-student-name { flex: 1; font-weight: 900; font-size: 16px; color: #1b2559; text-decoration: none; }
 .tv4-student-name:hover { text-decoration: underline; }
@@ -49,12 +46,6 @@
 .teacher-campus .tv4-filter button { background: #fff; border: 2px solid #1b2559; border-radius: 999px; padding: 6px 14px; font-weight: 800; color: #1b2559; cursor: pointer; }
 .teacher-campus .tv4-filter button[aria-pressed="true"] { background: #1b2559; color: #fff; }
 .tv4-filter b { margin-left: 4px; }
-.tv4-wa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.teacher-campus .tv4-wa-card { align-items: stretch; justify-content: flex-start; color: #1b2559; display: flex; flex-direction: column; gap: 10px; text-align: left; background: #fff; border: 2.5px solid #1b2559; border-radius: 16px; padding: 14px 16px; cursor: pointer; color: #1b2559;
-  transition: transform 150ms ease, box-shadow 150ms ease; }
-.teacher-campus .tv4-wa-card:hover:not(:disabled) { color: #1b2559; transform: translateY(-3px); box-shadow: 0 6px 0 #1b2559; }
-.tv4-wa-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.tv4-wa-title { font-size: 17px; font-weight: 900; line-height: 1.25; }
 .tv4-wa-tags, .tv4-attempt-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .tv4-chip { display: inline-flex; align-items: center; gap: 4px; background: #eef0ff; color: #1b2559; border-radius: 8px; padding: 2px 8px; font-size: 12px; font-weight: 800; }
 .tv4-chip--code { background: #fff; border: 1.5px solid #c9cdea; color: #55608a; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
@@ -95,13 +86,6 @@
 .tv4-delivered b { color: #1a2255; }
 .teacher-campus .tv4-delivered .tv4-link { margin-left: auto; font-size: 14px; }
 .teacher-campus .tv4-panel > .tv4-link { justify-self: start; }
-.tv4-rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.tv4-rec-card { display: flex; flex-direction: column; gap: 6px; border: 2px solid #1b2559; border-radius: 14px; padding: 12px 14px; background: #fffbe8; }
-.tv4-rec-card h3 { margin: 0; font-size: 16px; font-weight: 900; color: #1b2559; line-height: 1.25; }
-.tv4-rec-why { margin: 0; font-size: 13px; font-weight: 800; color: #b3400a; }
-.tv4-rec-exercise { margin: 0; font-size: 14px; }
-.teacher-campus .tv4-rec-exercise select { max-width: 100%; border: 2px solid #1b2559; border-radius: 8px; padding: 3px 8px; font-weight: 800; color: #1b2559; background: #fff; }
-.tv4-rec-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 6px; }
 .tv4-eb { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .teacher-campus .tv4-eb button { width: 100%; display: grid; grid-template-columns: minmax(150px, 1.1fr) 2fr 36px; align-items: center; gap: 12px; padding: 7px 10px; border: 2px solid transparent; border-radius: 10px; text-align: left; font-weight: 700; color: #1b2559; }
 .teacher-campus .tv4-eb button:hover:not(:disabled) { background: #f3f4ff; color: #1b2559; }
@@ -110,7 +94,6 @@
 .tv4-eb-track { height: 10px; border-radius: 999px; background: #eef0ff; overflow: hidden; }
 .tv4-eb-track i { display: block; height: 100%; border-radius: 999px; background: #ff7a1a; }
 .tv4-eb b { text-align: right; font-weight: 900; }
-.tv4-wa-meta { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: #55608a; }
 .tv4-dialog header p { margin: 2px 0 0; font-size: 13px; font-weight: 800; color: #b3400a; }
 .tv4-dialog header p.is-ok { color: #0a7a3e; }
 /* Pressed pills keep white text while hovered (the campus theme turns hovered button text purple). */
@@ -121,3 +104,104 @@
   .teacher-campus .tv4-eb button { grid-template-columns: 1fr 36px; }
   .tv4-eb-track { grid-column: 1 / -1; order: 3; }
 }
+
+/* ---------- Picture of an exercise (thumbnail) and the exercise picker ---------- */
+.tv4-thumb { position: relative; display: block; height: 128px; overflow: hidden; border: 2px solid #c9cdea; border-radius: 12px; background: #fffdf3; pointer-events: none; }
+.tv4-thumb-scale { display: block; width: 167%; padding: 10px; transform: scale(.6); transform-origin: top left; }
+.tv4-thumb-wait { position: absolute; inset: 0; background: linear-gradient(100deg, #f3f4ff 30%, #fff 50%, #f3f4ff 70%); background-size: 200% 100%; animation: tv4-shimmer 1.2s linear infinite; }
+.tv4-thumb-type { position: absolute; left: 8px; bottom: 8px; background: #1b2559; color: #fff; border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 900; }
+.tv4-thumb::after { content: ""; position: absolute; inset: auto 0 0 0; height: 34px; background: linear-gradient(to bottom, transparent, #fffdf3); }
+.tv4-thumb-type { z-index: 1; }
+@keyframes tv4-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .tv4-thumb-wait { animation: none; } }
+
+.tv4-dialog--wide { width: min(1000px, 100%); }
+.teacher-campus .tv4-pick-own { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px; background: #fff; border: 2px solid #1b2559; border-radius: 999px; padding: 7px 16px; font-weight: 900; color: #1b2559; cursor: pointer; }
+.teacher-campus .tv4-pick-own.is-picked { background: #1b2559; color: #fff; }
+.tv4-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.teacher-campus .tv4-pick { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; text-align: left; background: #fff; border: 2.5px solid #1b2559; border-radius: 16px; padding: 10px; color: #1b2559; cursor: pointer;
+  transition: transform 150ms ease, box-shadow 150ms ease; }
+.teacher-campus .tv4-pick:hover { transform: translateY(-3px); box-shadow: 0 6px 0 #1b2559; color: #1b2559; background: #fff; }
+.teacher-campus .tv4-pick.is-picked { background: #fff6cf; box-shadow: 0 4px 0 #ff7a1a; border-color: #ff7a1a; }
+.teacher-campus .tv4-pick:focus-visible, .teacher-campus .tv4-pick-own:focus-visible { outline: 3px solid #ff7a1a; outline-offset: 2px; }
+.tv4-pick-title { font-weight: 900; font-size: 14px; line-height: 1.25; }
+.tv4-pick-wrong { align-self: flex-start; background: #ffece0; color: #b3400a; border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 900; }
+.tv4-pick-check { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: #ff7a1a; color: #fff; border: 2px solid #1b2559; }
+
+/* ---------- Suggested review: one card per wrong question ---------- */
+.tv4-rec-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tv4-sug-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.tv4-sug { position: relative; display: flex; flex-direction: column; gap: 8px; background: #fffbe8; border: 2.5px solid #1b2559; border-radius: 16px; padding: 10px;
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease; }
+.tv4-sug:not(.is-checked) { background: #fff; border-style: dashed; opacity: .78; }
+.tv4-sug.is-checked { box-shadow: 0 4px 0 #1b2559; }
+.tv4-sug-check { position: absolute; top: 16px; left: 16px; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; background: #fff; border: 2px solid #1b2559; border-radius: 8px; cursor: pointer; }
+.tv4-sug-check input { width: 18px; height: 18px; margin: 0; accent-color: #1b2559; cursor: pointer; }
+.tv4-sug h3 { margin: 0; font-size: 16px; font-weight: 900; line-height: 1.25; color: #1b2559; }
+.tv4-sug-lesson { margin: 0; font-size: 12px; font-weight: 700; color: #55608a; line-height: 1.3; }
+.tv4-src { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 900; }
+.tv4-src--test { background: #e6e9ff; color: #2c3a8c; }
+.tv4-src--practice { background: #ffece0; color: #b3400a; }
+.tv4-sug-swap { font-size: 12px; font-weight: 800; color: #0a7a3e; }
+.teacher-campus .tv4-sug-change { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin-top: auto; font-size: 13px; }
+.tv4-delivered-note { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; color: #1b2559; font-weight: 700; }
+.tv4-skipped { background: #eef0ff; color: #55608a; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 900; }
+.tv4-bar .tv4-link { font-size: 14px; }
+
+/* ---------- Câu đang sai: two blocks, practice and test ---------- */
+.tv4-wblocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.tv4-wblock { border: 2.5px solid #1b2559; border-radius: 16px; overflow: hidden; background: #fff; }
+.tv4-wblock > header { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; border-bottom: 2.5px solid #1b2559; }
+.tv4-wblock--test > header { background: #e6e9ff; }
+.tv4-wblock--practice > header { background: #ffe9d2; }
+.tv4-wblock-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #fff; border: 2px solid #1b2559; color: #1b2559; flex: none; }
+.tv4-wblock h3 { margin: 0; flex: 1; font-size: 17px; font-weight: 900; color: #1b2559; }
+.tv4-wblock-count { font-size: 26px; font-weight: 900; line-height: 1; color: #1b2559; }
+.tv4-wblock-count small { font-size: 12px; font-weight: 800; color: #55608a; }
+.tv4-wblock ul { list-style: none; margin: 0; padding: 8px; display: grid; gap: 6px; }
+.tv4-wblock-empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 18px 16px; font-weight: 800; color: #0a7a3e; }
+.teacher-campus .tv4-wq { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; background: #fff; border: 2px solid transparent; border-radius: 12px; padding: 10px 10px 10px 12px; color: #1b2559; cursor: pointer; }
+.teacher-campus .tv4-wq:hover:not(:disabled) { background: #f3f4ff; border-color: #1b2559; color: #1b2559; }
+.tv4-wblock--practice .tv4-wq { box-shadow: inset 4px 0 0 #ff7a1a; }
+.tv4-wblock--test .tv4-wq { box-shadow: inset 4px 0 0 #4254d6; }
+.tv4-wq-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.tv4-wq-title { font-weight: 900; font-size: 15px; line-height: 1.25; }
+.tv4-wq-lesson { font-size: 12px; font-weight: 700; color: #55608a; }
+.tv4-wq-side { display: grid; justify-items: end; gap: 4px; }
+.tv4-wq-date { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #55608a; }
+.tv4-wq-go { color: #55608a; flex: none; }
+
+/* ---------- Support page: topics, mastery of each student ---------- */
+.tv4-topics { display: grid; gap: 22px; }
+.tv4-topic { display: grid; gap: 12px; }
+.tv4-topic-head { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 14px; background: #eef1ff; border: 2.5px solid #1b2559; border-radius: 16px; color: #1b2559; }
+.tv4-topic-ico { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: #ffe600; border: 2.5px solid #1b2559; box-shadow: 0 3px 0 #1b2559; font-style: normal; }
+.tv4-topic-text { display: grid; gap: 0; min-width: 0; }
+.tv4-topic-text em { font-style: normal; font-size: 13px; font-weight: 800; color: #55608a; line-height: 1.2; }
+.tv4-topic-text b { font-size: 21px; font-weight: 900; line-height: 1.2; }
+.tv4-topic-head small { margin-left: auto; font-size: 13px; font-weight: 800; color: #55608a; text-align: right; }
+.tv4-group-topic { display: inline-flex; align-items: center; gap: 7px; margin: 6px 0 0; padding: 4px 12px 4px 10px; background: #eef1ff; border: 2px solid #1b2559; border-radius: 999px; font-size: 14px; font-weight: 800; color: #55608a; }
+.tv4-group-topic b { color: #1b2559; font-weight: 900; }
+.tv4-group-topic svg { flex: none; color: #1b2559; }
+.tv4-student-row { display: grid; grid-template-columns: auto minmax(150px, 1fr) minmax(250px, 1.5fr) auto; align-items: center; gap: 14px; }
+.tv4-student-side { display: grid; justify-items: end; gap: 6px; }
+.tv4-mastery { display: grid; gap: 6px; }
+.tv4-mastery dl { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; }
+.tv4-mastery dl div { display: grid; gap: 1px; }
+.tv4-mastery dt { font-size: 11px; font-weight: 800; color: #55608a; }
+.tv4-mastery dd { margin: 0; font-size: 13px; font-weight: 700; color: #1b2559; }
+.tv4-mastery .is-right { color: #0a7a3e; font-size: 15px; }
+.tv4-mastery .is-wrong { color: #c0392b; font-size: 15px; }
+.tv4-none { color: #8a92b8; font-weight: 700; }
+.tv4-lv { justify-self: start; border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 900; }
+.tv4-lv--mastered { background: #dff7e8; color: #0a7a3e; }
+.tv4-lv--nearly { background: #e3f3ff; color: #0b5fa5; }
+.tv4-lv--developing { background: #fff0cc; color: #8a5a00; }
+.tv4-lv--unassessed, .tv4-lv--new { background: #eef0ff; color: #55608a; }
+@media (max-width: 900px) {
+  .tv4-wblocks { grid-template-columns: 1fr; }
+  .tv4-student-row { grid-template-columns: auto 1fr; }
+  .tv4-student-row .tv4-mastery, .tv4-student-side { grid-column: 2; justify-items: start; }
+}
+.tv4-sug-wrong { margin: 0; font-size: 12px; font-weight: 700; color: #55608a; line-height: 1.3; }
+.tv4-sug-wrong b { color: #b3400a; }

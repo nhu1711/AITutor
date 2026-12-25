@@ -1,9 +1,10 @@
 import { Star } from "lucide-react";
 import { Link } from "react-router-dom";
+import { CatemyMiniCatSvg } from "../../../components/ui/CatemyMascot";
 import type { ParentSkillProgress } from "../../../types/parent";
-import { artKind, learnState, lessonLine, lessonName, type ArtKind } from "./learning";
+import { artKind, learnState, lessonCat, lessonLine, lessonName, type ArtKind, type ArtSlot, type ArtSlots } from "./learning";
 
-/** Card colours and illustrations are the Student topic cards (StudentHomePageV4), so a lesson looks the same to child and parent. */
+/** Card colours and illustrations are the topic cards of the Teacher library (and Student home), chosen by the topic's place in the curriculum. */
 export const ART_COLOR: Record<ArtKind, string> = {
   count: "#00d67d", compare: "#ff3d00", add: "#6c8cff", sub: "#ff477e", shapes: "#00c4d4",
 };
@@ -64,12 +65,17 @@ export function LessonArt({ kind }: { kind: ArtKind }) {
   );
 }
 
-/** Colour tile with the lesson illustration; `chip` sits in the top-left corner. */
-export function ArtTile({ title, chip, tone }: { title: string; chip?: string; tone?: string }) {
-  const kind = artKind(title);
+/**
+ * Colour tile with the topic illustration (as in the Teacher library); `chip` sits in the bottom-left corner.
+ * With `lesson` the lesson's own cat and "Bài N" are shown too, like the lesson cards of the library.
+ */
+export function ArtTile({ slot, chip, tone, lesson }: { slot: ArtSlot; chip?: string; tone?: string; lesson?: boolean }) {
+  const kind = artKind(slot);
   return (
     <span className="ph-art" style={{ background: ART_COLOR[kind] }}>
       <LessonArt kind={kind} />
+      {lesson && <><span className="ph-lessonno">Bài {slot.lesson + 1}</span>
+        <CatemyMiniCatSvg variant={lessonCat(slot)} className="ph-art-cat" aria-hidden="true" /></>}
       {chip && <span className={`ph-chip ${tone ?? ""}`}>{chip}</span>}
     </span>
   );
@@ -84,14 +90,14 @@ export function Stars({ count }: { count: number }) {
   );
 }
 
-/** A lesson the child has worked on. Opens the lesson's own page. */
-export function LessonCard({ skill }: { skill: ParentSkillProgress }) {
+/** A lesson of the child (started or not yet). Opens the lesson's own page. */
+export function LessonCard({ skill, slots }: { skill: ParentSkillProgress; slots: ArtSlots }) {
   const state = learnState(skill);
   const title = lessonName(skill);
   return (
     <Link className={`ph-lcard ${state.key}`} to={`/parent/learning/${encodeURIComponent(skill.skillCode)}`}
       aria-label={`${title}. ${state.label}. ${lessonLine(skill)}`}>
-      <ArtTile title={title} chip={state.label} tone={state.key} />
+      <ArtTile slot={slots.skillSlot(skill)} lesson chip={state.label} tone={state.key} />
       <span className="ph-lbody">
         <b>{title}</b>
         <Stars count={state.stars} />

@@ -413,9 +413,12 @@ public class TeacherCoreRepository {
   }
 
   public List<Map<String, Object>> assignments(long teacherId, long classroomId) {
-    return db.queryForList("select id,classroom_id,title,description,assignment_type,status,"
-        + "assigned_at,available_from,due_at from aitutor.assignments where teacher_id=? and classroom_id=? "
-        + "order by assigned_at desc,id desc", teacherId, classroomId);
+    // "review" marks work handed out from a recommendation (the teacher's personalised review), so the app can list it apart from plain practice.
+    return db.queryForList("select a.id,a.classroom_id,a.title,a.description,a.assignment_type,a.status,"
+        + "a.assigned_at,a.available_from,a.due_at,"
+        + "exists(select 1 from aitutor.recommendations r where r.assignment_id=a.id) review "
+        + "from aitutor.assignments a where a.teacher_id=? and a.classroom_id=? "
+        + "order by a.assigned_at desc,a.id desc", teacherId, classroomId);
   }
 
   public Map<String, Object> assignment(long teacherId, long assignmentId) {
@@ -423,9 +426,11 @@ public class TeacherCoreRepository {
   }
 
   public Map<String, Object> assignment(long teacherId, long assignmentId, boolean lock) {
-    var rows = db.queryForList("select id,classroom_id,title,description,assignment_type,status,"
-        + "assigned_at,available_from,due_at from aitutor.assignments where teacher_id=? and id=?"
-        + (lock ? " for update" : ""),
+    var rows = db.queryForList("select a.id,a.classroom_id,a.title,a.description,a.assignment_type,a.status,"
+        + "a.assigned_at,a.available_from,a.due_at,"
+        + "exists(select 1 from aitutor.recommendations r where r.assignment_id=a.id) review "
+        + "from aitutor.assignments a where a.teacher_id=? and a.id=?"
+        + (lock ? " for update of a" : ""),
         teacherId, assignmentId);
     return rows.isEmpty() ? null : rows.get(0);
   }

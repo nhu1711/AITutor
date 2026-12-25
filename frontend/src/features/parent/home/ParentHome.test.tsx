@@ -12,8 +12,8 @@ import { ParentAssignmentPage } from "./ParentAssignmentPage";
 import { ParentAssignmentsPage } from "./ParentAssignmentsPage";
 import { ParentActivityPage } from "./ParentActivityPage";
 import { ParentLinkPage } from "./ParentLinkPage";
-import { dueInfo, practiceBreakdown } from "./insights";
-import { artKind, learnState, lessonLine, topicGroups } from "./learning";
+import { activitySentence, dueInfo, practiceBreakdown } from "./insights";
+import { artKind, artSlots, groupWorkByTopic, learnState, lessonCat, lessonLine, topicGroups, workKind } from "./learning";
 
 vi.mock("../api/parentApi", () => ({ parentApi: {
   children: vi.fn(), issueCode: vi.fn(), link: vi.fn(), unlink: vi.fn(),
@@ -45,7 +45,8 @@ const report: ParentReport = { studentId: 11, from: "2026-12-01", to: "2026-12-0
   practiceAccuracyPercent: 67, hintUses: 1, completedAssessments: 1, assessmentCorrect: 3, assessmentQuestions: 5,
   assessmentAccuracyPercent: 60, assignedWork: 2, completedWork: 1, studyTimeMs: 540000, skills: [], aiSupportUses: 1 };
 const assignment = (over: Partial<ParentAssignment>): ParentAssignment => ({ assignmentId: 9, title: "Bài tập A",
-  kind: "PRACTICE", status: "ASSIGNED", assignedAt: at(3), availableFrom: null, dueAt: at(-2), contentCount: 2, ...over });
+  kind: "PRACTICE", status: "ASSIGNED", assignedAt: at(3), availableFrom: null, dueAt: at(-2), contentCount: 2,
+  review: false, topicName: "Các số từ 0 đến 10", topicOrder: 1, lessonTitle: "Đếm đến 10", ...over });
 
 function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -93,11 +94,13 @@ describe("Parent home", () => {
 
   it("summarises the week from real report and activities", async () => {
     renderAt("/parent");
-    expect(await screen.findByRole("heading", { name: "Tuần này An học 3/7 ngày" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "30 ngày qua An học 3 ngày" })).toBeInTheDocument();
     expect(screen.getByText("1/2 đã xong")).toBeInTheDocument();
     expect(screen.getByText("9 phút")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /đúng\. Tự làm đúng: 1, Đúng nhờ gợi ý: 1, Chưa đúng: 1/ })).toBeInTheDocument();
-    expect(screen.getByText("1 gợi ý, 1 lần hỏi trợ lý AI")).toBeInTheDocument();
+    // How the child does comes from all of the child's work on the lessons, so it is there whatever days are chosen.
+    expect(screen.getByRole("img", { name: /luyện đúng\. Luyện tập đúng: 2, Chưa đúng: 1/ })).toBeInTheDocument();
+    expect(screen.getByText("1 lần dùng gợi ý, 1 lần hỏi trợ lý AI")).toBeInTheDocument();
+    expect(screen.getByText("3/5 câu đúng")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Đếm đến 10\. Cần luyện thêm/ })).toHaveAttribute("href", "/parent/learning/NUM-01");
     expect(screen.getByText("Bài tập A")).toBeInTheDocument();
     expect(screen.queryByText("Kiểm tra B")).not.toBeInTheDocument();
@@ -106,7 +109,7 @@ describe("Parent home", () => {
 
   it("does not refetch while a custom range is invalid", async () => {
     renderAt("/parent");
-    await screen.findByRole("heading", { name: /Tuần này An/ });
+    await screen.findByRole("heading", { name: /30 ngày qua An/ });
     fireEvent.click(screen.getByRole("button", { name: "Tùy chọn" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Chọn ngày bắt đầu và ngày kết thúc.");
     const calls = vi.mocked(parentApi.report).mock.calls.length;
@@ -125,7 +128,9 @@ describe("Parent home", () => {
     expect(await screen.findByRole("heading", { name: "Các số từ 0 đến 10" })).toBeInTheDocument();
     expect(screen.getByText("2/2 bài đã học")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Đọc số 0 đến 10\. Con làm rất tốt/ })).toHaveAttribute("href", "/parent/learning/NUM-02");
-    expect(screen.getByText("Chục và đơn vị")).toBeInTheDocument();
+    // A topic nothing was learned in shows as a picture card, not as a text chip.
+    const untouched = screen.getByRole("region", { name: "Chủ đề chưa học" });
+    expect(within(untouched).getByRole("article", { name: /Chục và đơn vị\. Chưa học\. 1 bài/ })).toBeInTheDocument();
     expect(screen.queryByText("NUM-01")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Cần luyện thêm · 1/ }));
     expect(screen.queryByRole("link", { name: /Đọc số 0 đến 10/ })).not.toBeInTheDocument();
@@ -157,7 +162,30 @@ describe("Parent home", () => {
     await waitFor(() => expect(parentApi.assignmentDetail).toHaveBeenCalledWith(11, 10));
     expect(await screen.findByText("4")).toBeInTheDocument();
     expect(screen.getByText("Đếm số con mèo")).toBeInTheDocument();
-    expect(screen.getByText(/chưa chắc làm đúng hết/)).toBeInTheDocument();
+    // The page says what the child scored; it does not add a note explaining what "done" means.
+    expect(screen.queryByText(/chưa chắc làm đúng hết/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Các số từ 0 đến 10 · Đếm đến 10/)).toBeInTheDocument();
+  });
+
+  it("splits finished work into frames for tests, practice and review, each under its topic", async () => {
+    vi.mocked(parentApi.assignments).mockResolvedValue([
+      assignment({ assignmentId: 20, title: "Kiểm tra số", kind: "ASSESSMENT", status: "COMPLETED" }),
+      assignment({ assignmentId: 21, title: "Luyện đếm", status: "COMPLETED" }),
+      assignment({ assignmentId: 22, title: "Ôn lại đếm", status: "COMPLETED", review: true, topicName: "Chục và đơn vị", topicOrder: 2, lessonTitle: null }),
+      assignment({ assignmentId: 23, title: "Bài chưa làm", status: "ASSIGNED" }),
+    ]);
+    renderAt("/parent/assignments");
+    const tests = await screen.findByRole("region", { name: "Kiểm tra đã xong" });
+    expect(within(tests).getByRole("link", { name: /Kiểm tra số/ })).toHaveAttribute("href", "/parent/assignments/20");
+    expect(within(tests).getByRole("group", { name: "Chủ đề Các số từ 0 đến 10" })).toBeInTheDocument();
+    const practice = screen.getByRole("region", { name: "Luyện tập đã xong" });
+    expect(within(practice).getByRole("link", { name: /Luyện đếm/ })).toBeInTheDocument();
+    expect(within(practice).queryByRole("link", { name: /Ôn lại đếm/ })).not.toBeInTheDocument();
+    const review = screen.getByRole("region", { name: "Ôn tập đã xong" });
+    expect(within(review).getByRole("link", { name: /Ôn lại đếm/ })).toBeInTheDocument();
+    expect(within(review).getByRole("group", { name: "Chủ đề Chục và đơn vị" })).toBeInTheDocument();
+    // What is still to do stays in its own list.
+    expect(within(screen.getByRole("region", { name: "Bài cần làm" })).getByRole("link", { name: /Bài chưa làm/ })).toBeInTheDocument();
   });
 
   it("gives every detail page a clear way back, even when it is opened directly", async () => {
@@ -209,8 +237,8 @@ describe("Parent home", () => {
   it("shows the learning log grouped by day with a kind filter", async () => {
     renderAt("/parent/activity");
     expect(await screen.findByText("Hôm nay")).toBeInTheDocument();
-    expect(screen.getByText(/9 phút học/)).toBeInTheDocument();
-    expect(screen.getByText(/3 lượt luyện, 2 đúng/)).toBeInTheDocument();
+    expect(screen.getByText(/An đã học 9 phút, luyện tập 3 lượt \(đúng 2\) và làm 1 bài kiểm tra\./)).toBeInTheDocument();
+    expect(screen.queryByText(/0 lượt/)).not.toBeInTheDocument();
     expect(screen.getByText("Kiểm tra đếm")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("gridcell", { name: "20/12: 1 lượt" }));
     expect(screen.getByRole("button", { name: "Bỏ lọc ngày 20/12" })).toBeInTheDocument();
@@ -268,7 +296,8 @@ describe("Parent insights", () => {
   it("labels practice-only lessons as practising, never as not started", () => {
     const practiceOnly = { ...skill, masteryLevel: "NOT_STARTED", practiceAttempts: 3, completedAssessments: 0, latestAssessmentTotal: null };
     expect(learnState(practiceOnly)).toMatchObject({ key: "practice", label: "Đang luyện tập", stars: 0 });
-    expect(lessonLine(practiceOnly)).toBe("Luyện đúng 2/3 lượt");
+    expect(lessonLine(practiceOnly)).toBe("Luyện tập đúng 2/3 lượt");
+    expect(lessonLine({ ...practiceOnly, practiceAttempts: 0 })).toBe("Chưa làm bài nào");
     expect(learnState({ ...practiceOnly, practiceAttempts: 0 }).key).toBe("new");
   });
 
@@ -284,10 +313,34 @@ describe("Parent insights", () => {
     expect(groups[0].total).toBe(3);
   });
 
-  it("picks the Student illustration from what the lesson is about", () => {
-    expect(artKind("Cộng trong phạm vi 10")).toBe("add");
-    expect(artKind("Phép trừ")).toBe("sub");
-    expect(artKind("So sánh hai số")).toBe("compare");
-    expect(artKind("Đếm đồ vật")).toBe("count");
+  it("picks the topic picture and the lesson cat from the place in the curriculum, like the Teacher library", () => {
+    const slots = artSlots([
+      { ...skill, skillCode: "B1", topicName: "Chủ đề hai", topicOrder: 2, lessonTitle: "Bài B", lessonOrder: 1 },
+      { ...skill, skillCode: "A2", lessonTitle: "Bài A2", lessonOrder: 2 },
+      { ...skill, skillCode: "A1", lessonTitle: "Bài A1", lessonOrder: 1 },
+    ]);
+    expect(slots.topicSlot("Các số từ 0 đến 10")).toEqual({ topic: 0, lesson: 0 });
+    expect(slots.topicSlot("Chủ đề hai")).toEqual({ topic: 1, lesson: 0 });
+    expect(artKind(slots.topicSlot("Các số từ 0 đến 10"))).toBe("count");
+    expect(artKind(slots.topicSlot("Chủ đề hai"))).toBe("compare");
+    expect(slots.lessonSlot("Các số từ 0 đến 10", "Bài A2")).toEqual({ topic: 0, lesson: 1 });
+    expect(lessonCat({ topic: 0, lesson: 1 })).toBe("yellow");
+    expect(slots.lessonSlot("Chủ đề lạ", null)).toEqual({ topic: 0, lesson: 0 });
+  });
+
+  it("tells what the child did without zero counts", () => {
+    expect(activitySentence("An", { studyMs: 13 * 60_000, practice: 0, correct: 0, assessments: 3 })).toBe("An đã học 13 phút và làm 3 bài kiểm tra.");
+    expect(activitySentence("An", { practice: 4, correct: 3, assessments: 0 }, "Ngày 20/12")).toBe("Ngày 20/12: An đã luyện tập 4 lượt (đúng 3).");
+    expect(activitySentence("An", { studyMs: 20_000, practice: 0, correct: 0, assessments: 0 })).toBe("An chưa có hoạt động nào được ghi lại.");
+  });
+
+  it("groups work by topic in curriculum order and keeps unknown topics last", () => {
+    const topics = groupWorkByTopic([
+      { id: 1, topicName: null, topicOrder: null }, { id: 2, topicName: "Chủ đề hai", topicOrder: 2 }, { id: 3, topicName: "Chủ đề một", topicOrder: 1 },
+      { id: 4, topicName: "Chủ đề hai", topicOrder: 2 },
+    ]);
+    expect(topics.map((topic) => [topic.name, topic.items.map((item) => item.id)])).toEqual([["Chủ đề một", [3]], ["Chủ đề hai", [2, 4]], ["Chủ đề khác", [1]]]);
+    expect(workKind({ kind: "PRACTICE", review: true })).toBe("REVIEW");
+    expect(workKind({ kind: "ASSESSMENT", review: true })).toBe("ASSESSMENT");
   });
 });

@@ -38,9 +38,9 @@ describe("Teacher campus", () => {
     ]);
     vi.mocked(teacherApi.assignments).mockResolvedValue([
       { id: 5, classroomId: 1, title: "Bài fixture", description: null, kind: "PRACTICE", status: "ACTIVE",
-        assignedAt: "2026-12-01T00:00:00Z", availableFrom: null, dueAt: null, contentIds: [1], studentIds: [7] },
+        assignedAt: "2026-12-01T00:00:00Z", availableFrom: null, dueAt: null, contentIds: [1], studentIds: [7], review: false },
       { id: 6, classroomId: 1, title: "Bài đã đóng", description: null, kind: "PRACTICE", status: "CLOSED",
-        assignedAt: "2026-12-01T00:00:00Z", availableFrom: null, dueAt: null, contentIds: [1], studentIds: [7] },
+        assignedAt: "2026-12-01T00:00:00Z", availableFrom: null, dueAt: null, contentIds: [1], studentIds: [7], review: false },
     ]);
     vi.mocked(teacherApi.assignmentStatus).mockResolvedValue([]);
     vi.mocked(teacherApi.currentErrors).mockResolvedValue([]);

@@ -41,36 +41,35 @@ public final class TeacherInsightDtos {
 
   public record ExerciseChoice(long id, String title) {}
 
+  /**
+   * One suggested review = one question the student currently has wrong ({@code exerciseId}, answered wrongly
+   * in {@code attemptId}). It stays PENDING until the teacher decides (BR-10); it disappears as soon as the
+   * student answers that question correctly. {@code id} is only set once the teacher has decided; a PENDING
+   * suggestion is derived from the current errors, so it has no row yet.
+   */
   public record Recommendation(
-      long id, long studentId, String studentName, String skillCode, String skillName,
-      String type, String reason, int wrongQuestionCount, String masteryLevel,
-      String evidenceObservedAt, long suggestedExerciseId, String suggestedExerciseTitle,
-      List<ExerciseChoice> exerciseChoices, String status, Long assignmentId) {}
+      Long id, long studentId, String studentName, String skillCode, String skillName,
+      long lessonId, String lessonTitle, String context, long exerciseId, String exerciseTitle,
+      long attemptId, String observedAt, String masteryLevel, long suggestedExerciseId, String suggestedExerciseTitle,
+      List<ExerciseChoice> exerciseChoices, String status, Long assignedExerciseId, String assignedExerciseTitle,
+      Long assignmentId) {}
 
-  public record RecommendationReview(
-      @NotBlank @Pattern(regexp = "ACCEPTED|MODIFIED|REJECTED") String decision,
-      @Positive Long exerciseId, @Size(max = 150) String title,
-      java.time.Instant availableFrom, java.time.Instant dueAt) {
-    public RecommendationReview(String decision, Long exerciseId, String title) {
-      this(decision, exerciseId, title, null, null);
-    }
-  }
+  /** Identifies the wrong question being decided on; {@code assignExerciseId} swaps the review exercise. */
+  public record SuggestionRef(
+      @Positive long studentId, @Positive long exerciseId, @Positive long attemptId,
+      @Positive Long assignExerciseId) {}
 
   /**
-   * UC-18 (step 4, group recipients): one decision applied to several PENDING recommendations of
-   * the same classroom and Skill. ACCEPTED/MODIFIED create one Practice assignment for all their
-   * students; REJECTED creates none (BR-10).
+   * UC-18: one decision for several suggestions of the same classroom. ACCEPTED/MODIFIED create one Practice
+   * assignment per student (students getting the same exercises share one); REJECTED creates none (BR-10).
+   * {@code exerciseId} (MODIFIED) makes everybody redo one shared exercise instead.
    */
   public record BatchRecommendationReview(
-      @jakarta.validation.constraints.NotEmpty @Size(max = 60)
-          List<@jakarta.validation.constraints.NotNull @Positive Long> recommendationIds,
+      @jakarta.validation.constraints.NotEmpty @Size(max = 120)
+          List<@jakarta.validation.constraints.NotNull @jakarta.validation.Valid SuggestionRef> items,
       @NotBlank @Pattern(regexp = "ACCEPTED|MODIFIED|REJECTED") String decision,
       @Positive Long exerciseId, @Size(max = 150) String title,
       java.time.Instant availableFrom, java.time.Instant dueAt) {}
 
-  public record BatchRecommendationReviewResult(
-      List<Long> recommendationIds, String status, Long assignmentId) {}
-
-  public record RecommendationReviewResult(
-      long recommendationId, String status, Long assignmentId) {}
+  public record BatchRecommendationReviewResult(String status, int reviewed, List<Long> assignmentIds) {}
 }

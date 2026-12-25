@@ -185,19 +185,23 @@ public class ParentRepository {
 
   public List<Map<String, Object>> assignments(long studentId, Instant from, Instant to) {
     return db.queryForList("select a.id assignment_id,a.title,a.assignment_type,ast.status,a.assigned_at,a.available_from,a.due_at,"
-        + "count(distinct i.id) content_count from aitutor.assignment_students ast "
-        + "join aitutor.assignments a on a.id=ast.assignment_id left join aitutor.assignment_items i on i.assignment_id=a.id "
+        + "(select count(*) from aitutor.assignment_items i where i.assignment_id=a.id) content_count,"
+        + REVIEW + ",tp.topic_name,tp.topic_order,tp.lesson_title from aitutor.assignment_students ast "
+        + "join aitutor.assignments a on a.id=ast.assignment_id "
+        + FIRST_LESSON
         + "where ast.student_id=? and a.assigned_at>=? and a.assigned_at<? "
-        + "group by a.id,ast.status order by a.assigned_at desc,a.id desc",
+        + "order by a.assigned_at desc,a.id desc",
         studentId, timestamp(from), timestamp(to));
   }
 
   public List<Map<String, Object>> visibleAssignments(long studentId) {
     return db.queryForList("select a.id assignment_id,a.title,a.assignment_type,ast.status,a.assigned_at,a.available_from,a.due_at,"
-        + "count(distinct i.id) content_count from aitutor.assignment_students ast "
-        + "join aitutor.assignments a on a.id=ast.assignment_id left join aitutor.assignment_items i on i.assignment_id=a.id "
+        + "(select count(*) from aitutor.assignment_items i where i.assignment_id=a.id) content_count,"
+        + REVIEW + ",tp.topic_name,tp.topic_order,tp.lesson_title from aitutor.assignment_students ast "
+        + "join aitutor.assignments a on a.id=ast.assignment_id "
+        + FIRST_LESSON
         + "where ast.student_id=? and (a.status='PUBLISHED' or ast.status in ('IN_PROGRESS','COMPLETED')) "
-        + "group by a.id,ast.status order by a.assigned_at desc,a.id desc", studentId);
+        + "order by a.assigned_at desc,a.id desc", studentId);
   }
 
   public Map<String, Object> assignmentDetail(long studentId, long assignmentId) {
@@ -213,8 +217,10 @@ public class ParentRepository {
         + "order by x.completed_at desc,x.id desc limit 1) assessment_correct,"
         + "(select x.total_count from aitutor.assessment_sessions x "
         + "where x.assignment_id=a.id and x.student_id=? and x.status='COMPLETED' "
-        + "order by x.completed_at desc,x.id desc limit 1) assessment_total "
+        + "order by x.completed_at desc,x.id desc limit 1) assessment_total,"
+        + REVIEW + ",tp.topic_name,tp.lesson_title "
         + "from aitutor.assignment_students ast join aitutor.assignments a on a.id=ast.assignment_id "
+        + FIRST_LESSON
         + "where ast.student_id=? and a.id=? "
         + "and (a.status='PUBLISHED' or ast.status in ('IN_PROGRESS','COMPLETED'))",
         studentId, studentId, studentId, studentId, studentId, assignmentId);
@@ -229,6 +235,19 @@ public class ParentRepository {
         + "left join aitutor.learning_materials m on m.id=i.material_id "
         + "where i.assignment_id=? order by i.order_index,i.id", String.class, assignmentId);
   }
+
+  /** True for practice the teacher made from the Support suggestions ("Ôn tập"). */
+  private static final String REVIEW = "exists(select 1 from aitutor.recommendations r where r.assignment_id=a.id) review";
+
+  /** The topic and lesson of an assignment: those of its first exercise (or of the first question of its test). */
+  private static final String FIRST_LESSON = "left join lateral (select t.name topic_name,t.order_index topic_order,l.title lesson_title from ("
+        + "select coalesce(i.exercise_id,(select ae.exercise_id from aitutor.assessment_exercises ae "
+        + "where ae.assessment_id=i.assessment_id order by ae.order_index,ae.exercise_id limit 1)) exercise_id "
+        + "from aitutor.assignment_items i where i.assignment_id=a.id order by i.order_index,i.id limit 1) first_item "
+        + "join aitutor.exercise_skills es on es.exercise_id=first_item.exercise_id "
+        + "join aitutor.lesson_skills ls on ls.skill_id=es.skill_id "
+        + "join aitutor.lessons l on l.id=ls.lesson_id and l.status='PUBLISHED' join aitutor.topics t on t.id=l.topic_id "
+        + "order by case ls.role when 'PRIMARY' then 0 else 1 end,t.order_index,l.order_index,l.id limit 1) tp on true ";
 
   private static Timestamp timestamp(Instant instant) {
     return Timestamp.from(instant);

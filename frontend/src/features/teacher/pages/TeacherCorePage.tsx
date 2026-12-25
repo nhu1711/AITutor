@@ -10,6 +10,7 @@ import {
   Clock3,
   MoreHorizontal,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Users,
@@ -37,6 +38,8 @@ import { useTeacherData } from "../hooks/useTeacher";
 import type { TeacherContent } from "../../../types/teacher";
 import { ConfirmDialog } from "../../teacher-parent/components";
 import teacherCat from "../campus/assets/03-meo-vang.svg";
+import { TeacherAssignmentTopics } from "./TeacherAssignmentTopics";
+import { groupAssignmentsByTopic } from "./assignmentTopics";
 import "./teacherCore.css";
 import "./teacherClasses.css";
 import "./teacherStudents.css";
@@ -84,6 +87,12 @@ function formatActiveSet(item: TeacherContent) {
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : "Thao tác chưa thành công.";
+
+/** Three kinds of work the teacher gives: free practice, a test, and "ôn tập" (practice made from the suggestions of the Support page). */
+type AssignmentGroup = "PRACTICE" | "REVIEW" | "ASSESSMENT";
+const ASSIGNMENT_GROUP_LABEL: Record<AssignmentGroup, string> = { PRACTICE: "Luyện tập", REVIEW: "Ôn tập", ASSESSMENT: "Kiểm tra" };
+const assignmentGroup = (item: { kind: "PRACTICE" | "ASSESSMENT"; review: boolean }): AssignmentGroup =>
+  item.kind === "ASSESSMENT" ? "ASSESSMENT" : item.review ? "REVIEW" : "PRACTICE";
 
 function localDateTimeInput(value: string | null) {
   if (!value) return "";
@@ -302,9 +311,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const [assessmentSkillCode, setAssessmentSkillCode] = useState("");
 
   // Assigned list filter
-  const [assignedKindFilter, setAssignedKindFilter] = useState<"ALL" | "PRACTICE" | "ASSESSMENT">("ALL");
+  const [assignedKindFilter, setAssignedKindFilter] = useState<"ALL" | "PRACTICE" | "REVIEW" | "ASSESSMENT">("ALL");
   const [assignedDueFilter, setAssignedDueFilter] = useState<"ALL" | "DUE_SOON" | "OVERDUE" | "NO_DUE">("ALL");
-  const [campusAssignmentFilter, setCampusAssignmentFilter] = useState<"ALL" | "PRACTICE" | "ASSESSMENT" | "UNAVAILABLE">("ALL");
+  const [campusAssignmentFilter, setCampusAssignmentFilter] = useState<"ALL" | "PRACTICE" | "REVIEW" | "ASSESSMENT" | "UNAVAILABLE">("ALL");
   const [selectedAssignment, setSelectedAssignment] = useState<number | null>(null);
   const [assignedShown, setAssignedShown] = useState(8);
   const [endedOpen, setEndedOpen] = useState(false);
@@ -537,7 +546,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   }, [allContent, contentIds, assignMode]);
 
   const filteredAssignments = useMemo(() => allAssignments.filter((item) => {
-    if (assignedKindFilter !== "ALL" && item.kind !== assignedKindFilter) return false;
+    if (assignedKindFilter !== "ALL" && assignmentGroup(item) !== assignedKindFilter) return false;
     if (assignedDueFilter === "ALL") return true;
     if (assignedDueFilter === "NO_DUE") return item.dueAt === null;
     if (!item.dueAt) return false;
@@ -551,7 +560,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   const unavailable = (item: (typeof allAssignments)[number]) => Boolean(item.availableFrom && new Date(item.availableFrom).getTime() > Date.now())
     || Boolean(item.dueAt && new Date(item.dueAt).getTime() <= Date.now());
   const campusAssignments = allAssignments.filter((item) => campusAssignmentFilter === "ALL"
-    || (campusAssignmentFilter === "UNAVAILABLE" ? unavailable(item) : item.kind === campusAssignmentFilter));
+    || (campusAssignmentFilter === "UNAVAILABLE" ? unavailable(item) : assignmentGroup(item) === campusAssignmentFilter));
+  // Assigned work is listed under its chủ đề; with "Tất cả" the topics nothing was assigned in are shown too, so gaps are visible.
+  const campusTopics = groupAssignmentsByTopic(campusAssignments, allAssignments, allContent, allCurriculum, campusAssignmentFilter === "ALL");
 
   async function action(work: () => Promise<unknown>, successText = "Đã lưu thành công.") {
     setNotice("");
@@ -758,7 +769,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     const dueText = due ? `Hạn ${due.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}` : "Không đặt hạn";
     const actions = item.kind === "PRACTICE" && item.status === "PUBLISHED";
     return <article id={`assignment-${item.id}`} key={item.id} className="teacher-assigned-card">
-      <div className="teacher-assigned-head"><div><span className={`teacher-kind-badge teacher-kind-badge--${item.kind === "PRACTICE" ? "exercise" : "assessment"}`}>{item.kind === "PRACTICE" ? "Luyện tập" : "Kiểm tra"}</span><strong>{stripSkillCode(item.title)}</strong>{skillName && <span className="tc-assignment-skill">{stripSkillCode(skillName)}</span>}</div>
+      <div className="teacher-assigned-head"><div><span className={`teacher-kind-badge teacher-kind-badge--${assignmentGroup(item) === "ASSESSMENT" ? "assessment" : assignmentGroup(item) === "REVIEW" ? "review" : "exercise"}`}>{ASSIGNMENT_GROUP_LABEL[assignmentGroup(item)]}</span><strong>{stripSkillCode(item.title)}</strong>{skillName && <span className="tc-assignment-skill">{stripSkillCode(skillName)}</span>}</div>
         <small className="teacher-muted" title={item.dueAt ?? undefined}>👥 {item.studentIds.length} · {dueText} {pastDue && <span className="tc-assignment-overdue">Quá hạn</span>}</small>
       </div>
       {item.description?.trim() && !item.description.trim().startsWith("Con tự làm bài kiểm tra để cô xem mình đã hiểu đến đâu") && <p className="teacher-assigned-desc">{item.description}</p>}
@@ -778,7 +789,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     const open = selectedAssignment === item.id;
     return <article key={item.id} id={`assignment-${item.id}`} className={`sav4-card tc-assignment-v4${unavailable(item) || item.status === "CLOSED" ? " is-unavailable" : ""}`}>
       <button type="button" className="tc-assignment-v4-main" aria-expanded={open} onClick={() => setSelectedAssignment(open ? null : item.id)}><span className="sav4-card-top"><CatemyMiniCatSvg variant={cats[index % cats.length]} className="sav4-card-cat"/><span className="sav4-card-badges">
-        <span className={`sav4-pill${item.kind === "ASSESSMENT" ? " sav4-pill--assessment" : ""}`}>{item.kind === "PRACTICE" ? <Sparkles aria-hidden="true" size={14}/> : <ClipboardCheck aria-hidden="true" size={14}/>} {item.kind === "PRACTICE" ? "Luyện tập" : "Kiểm tra"}</span>
+        <span className={`sav4-pill${assignmentGroup(item) === "ASSESSMENT" ? " sav4-pill--assessment" : assignmentGroup(item) === "REVIEW" ? " sav4-pill--review" : ""}`}>{assignmentGroup(item) === "ASSESSMENT" ? <ClipboardCheck aria-hidden="true" size={14}/> : assignmentGroup(item) === "REVIEW" ? <RotateCcw aria-hidden="true" size={14}/> : <Sparkles aria-hidden="true" size={14}/>} {ASSIGNMENT_GROUP_LABEL[assignmentGroup(item)]}</span>
         <span className="sav4-pill sav4-pill--class">{selectedClass?.name}</span><span className="sav4-pill sav4-pill--assigned">Đã giao</span><span className={`sav4-pill ${unavailable(item) || item.status === "CLOSED" ? "sav4-pill--muted" : "sav4-pill--done"}`}>{status}</span>
       </span></span>
       <span className="sav4-card-title">{stripSkillCode(item.title)}</span>
@@ -1582,9 +1593,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                   <section className={`card teacher-panel${inCampus && section === "assignments" ? " tc-assignments-list" : ""}`}>
                     {inCampus && section === "assignments" ? <>
                       <div className="tc-assignment-v4-heading"><h2>Bài đã giao ({allAssignments.length})</h2><div className="tc-assignment-v4-filters" role="group" aria-label="Lọc bài đã giao">
-                        {([ ["ALL", "Tất cả"], ["PRACTICE", "Luyện tập"], ["ASSESSMENT", "Kiểm tra"], ["UNAVAILABLE", "Sắp mở / Hết hạn"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={campusAssignmentFilter === key} onClick={() => { setCampusAssignmentFilter(key); setAssignedShown(8); setSelectedAssignment(null); }}>{label}<span>{key === "ALL" ? allAssignments.length : key === "UNAVAILABLE" ? allAssignments.filter(unavailable).length : allAssignments.filter((item) => item.kind === key).length}</span></button>)}
+                        {([ ["ALL", "Tất cả"], ["PRACTICE", "Luyện tập"], ["REVIEW", "Ôn tập"], ["ASSESSMENT", "Kiểm tra"], ["UNAVAILABLE", "Sắp mở / Hết hạn"] ] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={campusAssignmentFilter === key} onClick={() => { setCampusAssignmentFilter(key); setAssignedShown(8); setSelectedAssignment(null); }}>{label}<span>{key === "ALL" ? allAssignments.length : key === "UNAVAILABLE" ? allAssignments.filter(unavailable).length : allAssignments.filter((item) => assignmentGroup(item) === key).length}</span></button>)}
                       </div></div>
-                      {data.assignments.error ? <p role="alert">{message(data.assignments.error)}</p> : data.assignments.isLoading ? <p role="status">Đang tải bài giao…</p> : !campusAssignments.length ? <p className="teacher-empty">Chưa có bài đã giao nào trong mục này.</p> : <><div className="tc-assignment-v4-grid">{campusAssignments.slice(0, assignedShown).map(renderCampusAssignmentCard)}</div><Paginator shown={assignedShown} total={campusAssignments.length} step={8} onMore={() => setAssignedShown((count) => count + 8)}/></>}
+                      {data.assignments.error ? <p role="alert">{message(data.assignments.error)}</p> : data.assignments.isLoading ? <p role="status">Đang tải bài giao…</p> : !campusTopics.length ? <p className="teacher-empty">Chưa có bài đã giao nào trong mục này.</p> : <TeacherAssignmentTopics topics={campusTopics} render={renderCampusAssignmentCard}/>}
                     </> : <>
                     <div className="teacher-panel-header">
                       <h2>Bài đã giao ({allAssignments.length})</h2>
@@ -1593,8 +1604,9 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
                           [
                             ["ALL", "Tất cả"],
                             ["PRACTICE", "Luyện tập"],
+                            ["REVIEW", "Ôn tập"],
                             ["ASSESSMENT", "Kiểm tra"],
-                          ] as Array<["ALL" | "PRACTICE" | "ASSESSMENT", string]>
+                          ] as Array<["ALL" | "PRACTICE" | "REVIEW" | "ASSESSMENT", string]>
                         ).map(([key, label]) => (
                           <button
                             key={key}

@@ -90,16 +90,6 @@
 .parent-home .ph-line { width: 100%; height: auto; display: block; }
 
 /* ===== Attention (Overview) ===== */
-.parent-home .ph-attn { position: relative; overflow: hidden; padding-bottom: 84px; }
-.parent-home .ph-attn .peek { position: absolute; right: 8px; bottom: -8px; width: 78px; transform: rotate(-6deg); pointer-events: none; }
-.parent-home .ph-alert { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 10px; border: 2px solid #1b2559; border-radius: 12px; text-decoration: none; color: #1b2559; transition: transform 150ms ease, box-shadow 150ms ease; }
-.parent-home .ph-alert:hover { transform: translateY(-2px); box-shadow: 0 4px 0 #1b2559; color: #1b2559; }
-.parent-home .ph-alert .ic { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #fff; border: 2px solid #1b2559; }
-.parent-home .ph-alert b { display: block; font-weight: 900; }
-.parent-home .ph-alert small { display: block; margin-top: 2px; font-weight: 700; color: #3a4573; font-size: 13px; line-height: 1.35; }
-.parent-home .ph-alert.late { background: #ffe3d6; }
-.parent-home .ph-alert.skill { background: #fff7c2; }
-.parent-home .ph-alert.idle { background: #e8eeff; }
 .parent-home .ph-ok { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-weight: 800; color: #0c6b43; }
 
 /* ===== Skill rows and cards ===== */
@@ -182,8 +172,6 @@
   .parent-home .ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .parent-home .metric, .parent-home .metric .left { min-width: 0; }
   .parent-home .metric .left strong { font-size: clamp(15px, 4.6vw, 19px); line-height: 1.15; }
-  .parent-home .ph-attn { padding-bottom: 20px; }
-  .parent-home .ph-attn .peek { display: none; }
   .parent-home .ph-feature-copy, .parent-home .ph-feature-days { padding: 18px; }
   .parent-home .ph-dots li { width: 34px; height: 34px; }
   .parent-home .ph-activity-day > summary { align-items: start; flex-direction: column; gap: 2px; }
@@ -217,13 +205,9 @@
 /* Topic panel on the Việc học page */
 .parent-home .ph-topic-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
 .parent-home .ph-topic-head > span:nth-child(2) { flex: 1; min-width: 0; display: grid; }
-.parent-home .ph-topic-head small { font-weight: 900; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.parent-home .ph-topic-head h2 { margin: 0; font-size: 21px; font-weight: 900; color: #1b2559; }
+.parent-home .ph-topic-head small { font-weight: 800; font-size: 14px; color: var(--muted); line-height: 1.2; }
+.parent-home .ph-topic-head h2 { margin: 0; font-size: 22px; font-weight: 900; color: #1b2559; line-height: 1.2; }
 .parent-home .ph-topic-cat { width: 52px; height: 52px; border-radius: 12px; border: 2px solid #1b2559; flex: none; }
-.parent-home .ph-untouched h2 { margin: 0 0 8px; font-size: 18px; font-weight: 900; }
-.parent-home .ph-untouched ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.parent-home .ph-untouched li { display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px; border: 2px solid #1b2559; border-radius: 999px; background: #f4f6ff; font-weight: 800; color: #1b2559; }
-.parent-home .ph-untouched li b { color: var(--muted); font-size: 13px; }
 .parent-home .ph-empty-cat { width: 72px; height: 72px; border-radius: 16px; border: 2.5px solid #1b2559; }
 
 /* Detail pages (lesson, assignment) */
@@ -255,4 +239,72 @@
   .parent-home .ph-lesson-copy { grid-template-columns: 1fr; }
   .parent-home .ph-lesson-copy .ph-art { height: 130px; }
   .parent-home .ph-lgrid { grid-template-columns: 1fr; }
+}
+
+/* ===== Pictures: lesson cat + "Bài N" on the topic tile (like the Teacher library), unstarted lessons, topic cards ===== */
+.parent-home .ph-art-cat { position: absolute; right: 8px; bottom: 6px; width: 54px; height: 54px; filter: drop-shadow(0 2px 0 rgba(27, 37, 89, .35)); }
+.parent-home .ph-lessonno { position: absolute; left: 10px; top: 10px; padding: 3px 10px; border-radius: 999px; background: #1b2559; color: #fff; font-size: 12px; font-weight: 900; line-height: 1.2; }
+.parent-home .ph-lcard.new .ph-art { filter: saturate(.6) brightness(1.05); }
+.parent-home .ph-lcard.new { border-style: dashed; }
+.parent-home .ph-lcard.new:hover { border-style: solid; }
+.parent-home .ph-tcard:hover { transform: none; box-shadow: none; }
+.parent-home .ph-tcard .ph-lbody small { font-size: 13px; }
+
+/* Frames of finished work: tests / practice / review, each with its cards under the topic */
+.parent-home .ph-frame { display: grid; gap: 16px; border-top-width: 8px; }
+.parent-home .ph-frame--assessment { border-top-color: #ffd000; }
+.parent-home .ph-frame--practice { border-top-color: #6c8cff; }
+.parent-home .ph-frame--review { border-top-color: #00b86b; }
+.parent-home .ph-frame-head { display: flex; align-items: center; gap: 12px; }
+.parent-home .ph-frame-head > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.parent-home .ph-frame-head h2 { margin: 0; font-size: 22px; font-weight: 900; color: #1b2559; }
+.parent-home .ph-frame-head small { font-size: 13px; font-weight: 700; color: var(--muted); }
+.parent-home .ph-frame-ico { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; border: 2.5px solid #1b2559; box-shadow: 0 3px 0 #1b2559; color: #1b2559; }
+.parent-home .ph-frame--assessment .ph-frame-ico { background: #ffe01b; }
+.parent-home .ph-frame--practice .ph-frame-ico { background: #cfd9ff; }
+.parent-home .ph-frame--review .ph-frame-ico { background: #a8f0cb; }
+.parent-home .ph-worktopic { display: grid; gap: 12px; }
+.parent-home .ph-worktopic h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; font-weight: 900; color: #1b2559; }
+.parent-home .ph-worktopic h3 span { display: grid; line-height: 1.2; }
+.parent-home .ph-worktopic h3 small { font-size: 13px; font-weight: 800; color: var(--muted); }
+.parent-home .ph-worktopic-cat { width: 40px; height: 40px; border-radius: 10px; border: 2px solid #1b2559; flex: none; }
+.parent-home .ph-pill.kind-assessment { background: #fff1b8; color: #7a5200; }
+.parent-home .ph-pill.kind-practice { background: #e2ebff; color: #1d4fb8; }
+.parent-home .ph-pill.kind-review { background: #dcf8ea; color: #0c6b43; }
+.parent-home .ph-work.done { box-shadow: none; }
+
+/* ===== Overview: "Cần chú ý" and "Con làm bài thế nào" ===== */
+.parent-home .ph-alerts { display: grid; gap: 12px; }
+.parent-home .ph-alert { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: #fff; border: 2.5px solid #1b2559; border-left-width: 9px; border-radius: 14px; text-decoration: none; color: #1b2559; transition: transform 150ms ease, box-shadow 150ms ease; }
+.parent-home .ph-alert:hover { transform: translateY(-2px); box-shadow: 0 4px 0 #1b2559; color: #1b2559; }
+.parent-home .ph-alert .ic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; border: 2.5px solid #1b2559; }
+.parent-home .ph-alert .txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.parent-home .ph-alert .txt em { justify-self: start; font-style: normal; font-size: 12px; font-weight: 900; padding: 1px 9px; border-radius: 999px; border: 1.5px solid currentColor; line-height: 1.5; }
+.parent-home .ph-alert .txt b { font-size: 16px; font-weight: 900; line-height: 1.3; }
+.parent-home .ph-alert .txt small { font-size: 13px; font-weight: 700; color: #55608a; line-height: 1.4; }
+.parent-home .ph-alert .go { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #ffdd1a; border: 2px solid #1b2559; }
+.parent-home .ph-alert.late { border-left-color: #ff3b5c; }
+.parent-home .ph-alert.late .ic { background: #ffe3d6; color: #b3341f; }
+.parent-home .ph-alert.late .txt em { color: #b3341f; background: #ffe3d6; }
+.parent-home .ph-alert.skill { border-left-color: #ff9d00; }
+.parent-home .ph-alert.skill .ic { background: #fff1b8; color: #7a5200; }
+.parent-home .ph-alert.skill .txt em { color: #7a5200; background: #fff1b8; }
+.parent-home .ph-alert.idle { border-left-color: #2563eb; }
+.parent-home .ph-alert.idle .ic { background: #e2ebff; color: #1d4fb8; }
+.parent-home .ph-alert.idle .txt em { color: #1d4fb8; background: #e2ebff; }
+.parent-home .ph-allgood { display: flex; align-items: center; gap: 14px; margin: 0; padding: 14px 16px; background: #e6faef; border: 2.5px solid #1b2559; border-radius: 14px; }
+.parent-home .ph-allgood img { width: 72px; flex: none; }
+.parent-home .ph-allgood span { display: grid; gap: 2px; color: #0c6b43; }
+.parent-home .ph-allgood svg { margin-bottom: 2px; }
+.parent-home .ph-allgood b { font-size: 17px; font-weight: 900; }
+.parent-home .ph-allgood small { font-size: 13px; font-weight: 700; color: #3a4573; }
+.parent-home .ph-results { display: grid; gap: 12px; align-content: start; }
+.parent-home .ph-results-sub { margin: 4px 0 0; font-size: 15px; font-weight: 900; color: #1b2559; }
+.parent-home .ph-results-tests { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.parent-home .ph-results-tests a { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border: 2px solid #1b2559; border-radius: 12px; background: #f4f6ff; color: #1b2559; font-weight: 800; text-decoration: none; }
+.parent-home .ph-results-tests a:hover { background: #e8eeff; }
+.parent-home .ph-results-tests b { white-space: nowrap; color: #0c6b43; }
+@media (max-width: 560px) {
+  .parent-home .ph-alert .go { display: none; }
+  .parent-home .ph-allgood img { width: 56px; }
 }

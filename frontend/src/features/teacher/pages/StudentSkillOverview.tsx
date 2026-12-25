@@ -13,7 +13,7 @@ function SkillItem({ row, studentId, from }: { row: SkillRow; studentId: number;
   return <li className={`tv4-pf-skill is-${row.level}`}>
     <div className="tv4-pf-main">
       <Link className="tv4-pf-name" to={`/teacher/students/${studentId}/learning?skill=${encodeURIComponent(row.skillCode)}`} state={{ from }}>{stripSkillCode(row.name)}</Link>
-      <span className="tv4-pf-practice">{row.practiceAttempts ? `Luyện tập ${row.practiceAttempts} lượt · đúng ${percent(row.practiceCorrect, row.practiceAttempts)}%` : "Chưa luyện tập"}</span>
+      <span className="tv4-pf-practice">{row.practiceAttempts ? `Luyện tập: ${row.practiceCorrect} đúng · ${Math.max(0, row.practiceAttempts - row.practiceCorrect)} sai` : "Chưa luyện tập"}</span>
     </div>
     <div className="tv4-pf-last">{row.latest
       ? <><span className="tv4-pf-meter" aria-hidden="true"><i style={{ width: `${percent(row.latest.correct, row.latest.total)}%` }} /></span>
@@ -39,7 +39,6 @@ export function StudentSkillOverview({ rows, studentId, from }: { rows: SkillRow
       <div className="tv4-pf-stat"><b>{stats.needReview}</b><span>kỹ năng cần ôn thêm</span><em>Gần thành thạo hoặc đang phát triển</em></div>
       <div className={`tv4-pf-stat ${stats.wrongQuestions ? "is-alert" : "is-ok"}`}><b>{stats.wrongQuestions}</b><span>câu đang sai</span>
         <em>{stats.wrongQuestions ? `ở ${stats.wrongLessons} bài` : "Không còn câu nào sai"}</em></div>
-      <div className="tv4-pf-stat"><b>{stats.practicePercent === null ? "–" : `${stats.practicePercent}%`}</b><span>luyện tập làm đúng</span><em>{stats.practiceCorrect}/{stats.practiceAttempts} lượt</em></div>
     </section>
 
     <section className="tv4-panel" aria-label="Mức thành thạo theo kỹ năng">

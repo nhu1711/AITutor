@@ -358,3 +358,26 @@
 .teacher-campus .tc-assignment-table th a{color:var(--purple);font-weight:800;text-decoration:none}.teacher-campus .tc-assignment-table th a:hover{text-decoration:underline}
 .teacher-campus .tc-table-collapse{display:block;margin:10px auto 0;padding:8px 13px;border:1px solid var(--border);border-radius:999px;background:#fff;color:var(--purple);font-weight:800;cursor:pointer}
 @media(max-width:700px){.teacher-campus .tc-assignment-due-filter{margin:8px 0 0;flex-wrap:wrap}}
+
+/* "Ôn tập" assignments (made from the Support suggestions) look different from free practice and tests. */
+.teacher-campus .tc-assignment-v4 .sav4-pill--review { background: #dcfce7; color: #15803d; }
+
+/* Assigned work grouped by chủ đề, with the lessons of the topic that already got practice / a test. */
+.teacher-campus .tc-topics{display:grid;gap:26px}
+.teacher-campus .tc-topic{display:grid;gap:14px}
+.teacher-campus .tc-topic-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;background:#eef1ff;border:2.5px solid #1b2559;border-radius:16px;color:#1b2559}
+.teacher-campus .tc-topic-ico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:#ffe600;border:2.5px solid #1b2559;box-shadow:0 3px 0 #1b2559;font-style:normal}
+.teacher-campus .tc-topic-text{display:grid;min-width:0}
+.teacher-campus .tc-topic-text em{font-style:normal;font-size:13px;font-weight:800;color:#55608a;line-height:1.2}
+.teacher-campus .tc-topic-text h3{margin:0;font-size:21px;font-weight:900;line-height:1.2;color:#1b2559}
+.teacher-campus .tc-topic-badge{margin-left:auto;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:900;border:2px solid #1b2559}
+.teacher-campus .tc-topic-badge.is-full{background:#e0f8ea;color:#0a7a3e}
+.teacher-campus .tc-topic-badge.is-part{background:#fff4d6;color:#8a5a00}
+.teacher-campus .tc-cover{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.teacher-campus .tc-cover li{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:8px 12px;background:#fff;border:2px solid #c9cde8;border-radius:12px;color:#1b2559}
+.teacher-campus .tc-cover li.is-full{border-color:#0a7a3e;background:#f3fcf7}
+.teacher-campus .tc-cover li.is-part{border-color:#e0a21c}
+.teacher-campus .tc-cover li b{flex:1 1 100%;font-size:14px;font-weight:900;line-height:1.25}
+.teacher-campus .tc-cover-flag{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px 2px 7px;font-size:12px;font-weight:800;background:#f1f2f9;color:#7a82a8}
+.teacher-campus .tc-cover-flag.is-on{background:#e0f8ea;color:#0a7a3e}
+.teacher-campus .tc-topic-empty{margin:0;padding:12px 14px;border:2px dashed #c9cde8;border-radius:12px;font-weight:800;color:#55608a}

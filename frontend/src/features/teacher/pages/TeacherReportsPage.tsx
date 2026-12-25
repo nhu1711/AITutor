@@ -79,8 +79,9 @@ export function TeacherReportsPage() {
     const all = progress.data?.students ?? [];
     const accuracy = all.map((item) => item.assessmentAccuracyPercent).filter((value): value is number => value !== null);
     return {
-      assigned: all.reduce((sum, item) => sum + item.assignedWork, 0),
-      completed: all.reduce((sum, item) => sum + item.completedWork, 0),
+      // Adding up "bài giao" across students says little (every student gets the same assignment); count the students who have handed in everything instead.
+      handedInAll: all.filter((item) => item.assignedWork > 0 && item.completedWork >= item.assignedWork).length,
+      withWork: all.filter((item) => item.assignedWork > 0).length,
       accuracy: accuracy.length ? Math.round(accuracy.reduce((sum, value) => sum + value, 0) / accuracy.length) : null,
       mastered: all.filter((item) => statusOf(item, needSupport) === "mastered").length,
       attention: all.filter((item) => statusOf(item, needSupport) === "attention").length,
@@ -96,7 +97,6 @@ export function TeacherReportsPage() {
   if (campus.pendingApproval) return <section className="card teacher-panel tc-empty" role="alert"><h2>Tài khoản giáo viên đang chờ phê duyệt</h2></section>;
   if (classId === null) return <section className="card teacher-panel tc-empty"><h2>Bạn chưa có lớp học nào</h2><Link className="tv4-btn" to="/teacher/classes">Tạo lớp</Link></section>;
 
-  const percent = summary.assigned ? Math.round(summary.completed / summary.assigned * 100) : 0;
   return <div className="tv4-reports">
     <TeacherPageHeader tag="BÁO CÁO LỚP HỌC" title="Tiến độ của lớp" seed={4} count={progress.data ? `${progress.data.students.length} học sinh` : undefined} />
 
@@ -124,7 +124,7 @@ export function TeacherReportsPage() {
       : !progress.data?.students.length ? <section className="tv4-empty"><TeacherCat seed={2} className="tv4-cat tv4-cat--lg" /><h2>Lớp chưa có học sinh</h2></section>
       : <>
         <div className="tv4-tiles" aria-label="Tóm tắt tiến độ lớp">
-          <div className="tv4-tile"><ClipboardCheck aria-hidden="true" size={22} /><strong>{summary.completed}/{summary.assigned}</strong><span>Bài giao đã làm · {percent}%</span></div>
+          <div className="tv4-tile"><ClipboardCheck aria-hidden="true" size={22} /><strong>{summary.handedInAll}/{summary.withWork}</strong><span>Em nộp đủ bài được giao</span></div>
           <div className="tv4-tile"><Sparkles aria-hidden="true" size={22} /><strong>{summary.accuracy === null ? "—" : `${summary.accuracy}%`}</strong><span>Kiểm tra đúng trung bình</span></div>
           <div className="tv4-tile"><Award aria-hidden="true" size={22} /><strong>{summary.mastered}</strong><span>Em thành thạo</span></div>
           <Link className="tv4-tile tv4-tile--alert" to="/teacher/errors"><TeacherCat seed={7} className="tv4-cat" /><strong>{summary.attention}</strong><span>Em cần hỗ trợ</span></Link>
@@ -157,7 +157,7 @@ export function TeacherReportsPage() {
                 <span className="tv4-report-top"><TeacherCat seed={student.studentId} className="tv4-cat" /><span className="tv4-report-name">{student.fullName}</span></span>
                 <span className="tv4-status">{STATUS[status].label}</span>
                 <span className="tv4-report-facts">
-                  <span><ClipboardCheck aria-hidden="true" size={15} />{student.completedWork}/{student.assignedWork} bài</span>
+                  <span><ClipboardCheck aria-hidden="true" size={15} />Nộp {student.completedWork}/{student.assignedWork} bài giao</span>
                   <span><Award aria-hidden="true" size={15} />{student.masteredSkills} thành thạo</span>
                   <span><Sparkles aria-hidden="true" size={15} />{student.assessmentAccuracyPercent === null ? "—" : `${student.assessmentAccuracyPercent}% kiểm tra`}</span>
                 </span>

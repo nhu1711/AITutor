@@ -55,6 +55,12 @@ export const parentAssignmentSchema = z.object({
   availableFrom: nullableText,
   dueAt: nullableText,
   contentCount: z.number().int().nonnegative(),
+  /** Practice the teacher made from the Support suggestions: listed apart from plain practice. */
+  review: z.boolean().default(false),
+  // The topic and lesson the work belongs to (the same ones the child sees); null when unknown.
+  topicName: nullableText.default(null),
+  topicOrder: z.number().int().nullable().default(null),
+  lessonTitle: nullableText.default(null),
 });
 export const parentAssignmentDetailSchema = z.object({
   assignmentId: positiveId,
@@ -70,6 +76,9 @@ export const parentAssignmentDetailSchema = z.object({
   practiceCorrect: z.number().int().nonnegative(),
   assessmentCorrect: nullableCount,
   assessmentTotal: nullableCount,
+  review: z.boolean().default(false),
+  topicName: nullableText.default(null),
+  lessonTitle: nullableText.default(null),
 });
 export const parentProgressSchema = z.object({
   studentId: positiveId,

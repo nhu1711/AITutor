@@ -45,3 +45,26 @@ export function dueInfo(item: Pick<ParentAssignment, "dueAt" | "status">) {
 export const upcoming = (items: ParentAssignment[]) => items
   .filter((item) => item.status !== "COMPLETED")
   .sort((a, b) => (a.dueAt ? new Date(a.dueAt).getTime() : Infinity) - (b.dueAt ? new Date(b.dueAt).getTime() : Infinity));
+
+const joinVi = (parts: string[]) => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} và ${parts[parts.length - 1]}`);
+
+/** "13 phút" / "1 giờ 5 phút"; nothing for less than a minute. */
+export function studyMinutes(ms: number) {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return "";
+  return minutes < 60 ? `${minutes} phút` : `${Math.floor(minutes / 60)} giờ${minutes % 60 ? ` ${minutes % 60} phút` : ""}`;
+}
+
+/**
+ * One friendly sentence about what the child did, naming only what really happened
+ * ("Bảo Anh đã học 13 phút và làm 3 bài kiểm tra."), never "0 lượt, 0 đúng".
+ */
+export function activitySentence(name: string, facts: { studyMs?: number; practice: number; correct: number; assessments: number }, when = "") {
+  const parts: string[] = [];
+  const time = studyMinutes(facts.studyMs ?? 0);
+  if (time) parts.push(`học ${time}`);
+  if (facts.practice > 0) parts.push(`luyện tập ${facts.practice} lượt (đúng ${facts.correct})`);
+  if (facts.assessments > 0) parts.push(`làm ${facts.assessments} bài kiểm tra`);
+  const lead = when ? `${when}: ` : "";
+  return parts.length ? `${lead}${name} đã ${joinVi(parts)}.` : `${lead}${name} chưa có hoạt động nào được ghi lại.`;
+}

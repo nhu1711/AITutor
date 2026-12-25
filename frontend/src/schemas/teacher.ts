@@ -87,6 +87,8 @@ export const teacherAssignmentSchema = z.object({
   dueAt: nullableText,
   contentIds: z.array(positiveId),
   studentIds: z.array(positiveId),
+  /** Handed out from a suggestion (the teacher's personalised review), so it is listed apart from plain practice. */
+  review: z.boolean().default(false),
 });
 export const assignmentStudentStatusSchema = z.object({
   studentId: positiveId,
@@ -155,21 +157,30 @@ export const teacherAttemptReviewSchema = z.object({
   correctAnswer: z.unknown(),
   hints: z.array(z.object({ source: z.string(), content: z.unknown(), requestedAt: z.string() })),
 });
+/**
+ * One suggested review = one question the student currently has wrong. While `status` is PENDING it has no `id`
+ * (it is derived from the latest answers); once the teacher decided it keeps the decision and the assignment.
+ */
 export const teacherRecommendationSchema = z.object({
-  id: positiveId,
+  id: positiveId.nullable(),
   studentId: positiveId,
   studentName: z.string(),
   skillCode: z.string(),
   skillName: z.string(),
-  type: z.string(),
-  reason: z.string(),
-  wrongQuestionCount: z.number().int().nonnegative(),
+  lessonId: z.number().int().nonnegative(),
+  lessonTitle: z.string(),
+  context: z.string(),
+  exerciseId: positiveId,
+  exerciseTitle: z.string(),
+  attemptId: z.number().int().nonnegative(),
+  observedAt: nullableText,
   masteryLevel: z.string(),
-  evidenceObservedAt: nullableText,
-  suggestedExerciseId: positiveId,
+  suggestedExerciseId: z.number().int().nonnegative(),
   suggestedExerciseTitle: z.string(),
   exerciseChoices: z.array(z.object({ id: positiveId, title: z.string() })),
   status: z.string(),
+  assignedExerciseId: positiveId.nullable(),
+  assignedExerciseTitle: nullableText,
   assignmentId: positiveId.nullable(),
 });
 export const teacherLearningSnapshotSchema = z.object({
@@ -224,15 +235,10 @@ export const teacherSkillHistorySchema = z.object({
   from: nullableText.optional(),
   to: nullableText.optional(),
 });
-export const teacherRecommendationReviewResultSchema = z.object({
-  recommendationId: positiveId,
-  status: z.string(),
-  assignmentId: positiveId.nullable(),
-});
 export const teacherBatchRecommendationReviewResultSchema = z.object({
-  recommendationIds: z.array(positiveId),
   status: z.string(),
-  assignmentId: positiveId.nullable(),
+  reviewed: z.number().int().nonnegative(),
+  assignmentIds: z.array(positiveId),
 });
 
 export const createTeacherClassSchema = z.object({
@@ -273,13 +279,15 @@ export const createTeacherAssessmentSchema = z.object({
   availableFrom: z.string().optional(),
   dueAt: z.string().min(1),
 });
-export const reviewTeacherRecommendationSchema = z.object({
+/** Identifies the wrong question being decided on; `assignExerciseId` swaps the exercise the child reviews with. */
+export const suggestionRefSchema = z.object({
+  studentId: positiveId, exerciseId: positiveId, attemptId: positiveId, assignExerciseId: positiveId.optional(),
+});
+export const batchReviewTeacherRecommendationSchema = z.object({
+  items: z.array(suggestionRefSchema).min(1).max(120),
   decision: z.enum(["ACCEPTED", "MODIFIED", "REJECTED"]),
   exerciseId: positiveId.optional(),
   title: z.string().max(150).optional(),
   availableFrom: z.string().optional(),
   dueAt: z.string().optional(),
-});
-export const batchReviewTeacherRecommendationSchema = reviewTeacherRecommendationSchema.extend({
-  recommendationIds: z.array(positiveId).min(1).max(60),
 });

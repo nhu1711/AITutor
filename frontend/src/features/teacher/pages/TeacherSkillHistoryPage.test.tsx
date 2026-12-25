@@ -68,7 +68,8 @@ describe("TeacherSkillHistoryPage", () => {
     const summary = screen.getByRole("region", { name: "Tóm tắt kỹ năng" });
     expect(within(summary).getByText("Đang phát triển")).toBeInTheDocument();
     expect(within(summary).getByText("Kiểm tra gần nhất").nextElementSibling).toHaveTextContent("2/5");
-    expect(within(summary).getByText("Luyện tập làm đúng").nextElementSibling).toHaveTextContent("50%");
+    expect(within(summary).getByText("Luyện tập").nextElementSibling).toHaveTextContent("1 đúng");
+    expect(within(summary).getByText("1 câu sai")).toBeInTheDocument();
     expect(within(summary).getByText("Câu đang sai").nextElementSibling).toHaveTextContent("1");
 
     const sessions = within(screen.getByRole("region", { name: "Các lần kiểm tra" })).getAllByRole("listitem");
@@ -79,7 +80,7 @@ describe("TeacherSkillHistoryPage", () => {
 
     const practice = screen.getByRole("region", { name: "Luyện tập" });
     expect(within(practice).getByText("Sắp xếp các số")).toBeInTheDocument();
-    expect(within(practice).getByText("2 lượt")).toBeInTheDocument();
+    expect(within(practice).getByText("2 lần làm")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Xem 1 câu đang sai/ })).toHaveAttribute("href", "/teacher/errors/students/42?lesson=4");
   });
 

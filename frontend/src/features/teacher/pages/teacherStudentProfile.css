@@ -1,5 +1,5 @@
 /* Hồ sơ học sinh (Teacher): summary tiles, mastery per skill next to current wrong questions. Reuses the tv4-* look of the support pages. */
-.tv4-pf-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.tv4-pf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
 .tv4-pf-stat { display: grid; gap: 2px; align-content: start; background: #fff; border: 2.5px solid #1b2559; border-radius: 16px; padding: 14px 16px; color: #1b2559; }
 .tv4-pf-stat b { font-size: 32px; font-weight: 900; line-height: 1.05; }
 .tv4-pf-stat b small { margin-left: 2px; font-size: 18px; color: #55608a; }

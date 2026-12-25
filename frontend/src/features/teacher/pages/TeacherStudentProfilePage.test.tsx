@@ -55,13 +55,16 @@ describe("TeacherStudentProfilePage", () => {
     expect(within(summary).getByText("kỹ năng đã thành thạo").previousElementSibling).toHaveTextContent("1/2");
     expect(within(summary).getByText("kỹ năng cần ôn thêm").previousElementSibling).toHaveTextContent("1");
     expect(within(summary).getByText("câu đang sai").previousElementSibling).toHaveTextContent("2");
-    expect(within(summary).getByText("luyện tập làm đúng").previousElementSibling).toHaveTextContent("75%");
+    // How many "lượt" were made says nothing to a teacher, so there is no such tile; practice is shown as right/wrong per skill.
+    expect(within(summary).queryByText("luyện tập làm đúng")).not.toBeInTheDocument();
 
     const topic = screen.getByRole("region", { name: "Các số từ 0 đến 10" });
     expect(within(topic).getByText("1/2 thành thạo")).toBeInTheDocument();
     const [first, second] = within(topic).getAllByRole("listitem");
     expect(within(first).getByText("Đã thành thạo")).toBeInTheDocument();
     expect(within(first).getByText("5/5")).toBeInTheDocument();
+    expect(within(first).getByText("Luyện tập: 4 đúng · 0 sai")).toBeInTheDocument();
+    expect(within(second).getByText("Luyện tập: 5 đúng · 3 sai")).toBeInTheDocument();
     expect(within(second).getByText("Đang phát triển")).toBeInTheDocument();
     expect(within(second).getByText("2/5")).toBeInTheDocument();
     expect(within(second).getByRole("link", { name: "⚠ 2 câu đang sai" })).toHaveAttribute("href", "/teacher/errors/students/42?lesson=4");

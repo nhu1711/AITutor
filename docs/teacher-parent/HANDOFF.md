@@ -42,10 +42,11 @@ _18/12/2026, cập nhật 26/12/2026. Dành cho mọi agent (Codex, Claude) làm
   - `ParentPageHeader.tsx`: thanh tiêu đề trắng (cùng class `tv4-*` với Teacher), có link quay lại cho trang chi tiết.
   - `ParentOverviewPage.tsx`: "con học thế nào / cần chú ý gì / sắp đến hạn gì / con đang học bài nào".
   - `ParentLearningPage.tsx` (`/parent/learning`): bài học gom theo Chủ đề như Student, mỗi bài là thẻ có tranh (`LessonArt.tsx`) + số sao. Bấm thẻ mở trang riêng `ParentLessonPage.tsx` (`/parent/learning/:skillCode`). `/parent/skills` tự chuyển sang `/parent/learning`.
-  - `ParentAssignmentsPage.tsx` (`/parent/assignments`): thẻ "Cần làm" có tranh + hạn, "Đã xong" dạng hàng gọn. Bấm vào mở trang riêng `ParentAssignmentPage.tsx` (`/parent/assignments/:assignmentId`).
-  - `learning.ts`: ngôn ngữ cho phụ huynh (Chưa học / Đang luyện tập / Cần luyện thêm / Sắp giỏi rồi / Con làm rất tốt), gom chủ đề, chọn tranh theo tên bài.
+  - `ParentAssignmentsPage.tsx` (`/parent/assignments`): thẻ "Cần làm" có tranh + hạn + nhãn Kiểm tra / Luyện tập / Ôn tập; "Đã xong" tách thành ba khung Kiểm tra, Luyện tập, Ôn tập, trong mỗi khung gom theo Chủ đề. Bấm vào mở trang riêng `ParentAssignmentPage.tsx` (`/parent/assignments/:assignmentId`).
+  - `learning.ts`: ngôn ngữ cho phụ huynh (Chưa học / Đang luyện tập / Cần luyện thêm / Sắp giỏi rồi / Con làm rất tốt), gom chủ đề. **Tranh giống màn Giảng dạy của giáo viên**: tranh chủ đề chọn theo thứ tự chủ đề, mèo của bài theo thứ tự bài trong chủ đề (`artSlots`). Chủ đề chưa học cũng hiện bằng thẻ có tranh.
+  - Mặc định khoảng ngày là 30 ngày. Số liệu theo bài học (luyện đúng/sai, bài kiểm tra gần nhất, mức thành thạo) tính **từ trước đến nay**; chỉ nhật ký, lịch và danh sách lượt làm theo khoảng ngày đã chọn.
   - `parentHome.css`: nền màu theo tab (`data-ptab`), viền navy, nút vàng. Dựa vào `teacherHeader.css` và `assets/*.scoped.css` của Teacher.
-- Backend: `GET /parent/children/{id}/skills` (`SkillProgress`) có thêm `topicName`, `topicOrder`, `lessonTitle`, `lessonOrder` (lấy từ `lesson_skills` → `lessons` PUBLISHED → `topics`, ưu tiên role PRIMARY) để Parent thấy đúng tên Chủ đề/Bài học con thấy bên Student. Kỹ năng chưa gắn bài thì các trường này là null. Không đổi schema DB.
+- Backend: `GET /parent/children/{id}/skills` (`SkillProgress`) có thêm `topicName`, `topicOrder`, `lessonTitle`, `lessonOrder` (lấy từ `lesson_skills` → `lessons` PUBLISHED → `topics`, ưu tiên role PRIMARY) để Parent thấy đúng tên Chủ đề/Bài học con thấy bên Student. Kỹ năng chưa gắn bài thì các trường này là null. Số đếm của `skills` tính đến hết ngày `to` từ đầu (cùng mốc với mức thành thạo), để "Con làm rất tốt" không đi kèm "chưa làm bài nào". `GET /parent/children/{id}/assignments` và `…/assignments/{id}` có thêm `review`, `topicName`, `topicOrder`, `lessonTitle` (bài học đầu tiên của bài giao). Không đổi schema DB.
 - Phụ huynh vẫn chỉ xem. Không đổi RBAC.
 
 ## 5. Sự thật nghiệp vụ hay bị hiểu sai
@@ -53,7 +54,7 @@ Chi tiết: `TEACHER_FLOW_GUIDE.md`. Tóm tắt:
 - Chấm đúng/sai tuyệt đối, không có điểm từng phần.
 - **Không còn mã lỗi theo kỹ năng** (26/12). Lỗi của học sinh là **"câu đang sai"**: với mỗi câu hỏi, chỉ lần làm hợp lệ gần nhất (Luyện tập đã nộp hoặc Đánh giá đã hoàn tất) được tính; làm đúng lại thì câu hết sai. Áp dụng cho mọi dạng câu và mọi kỹ năng. Không còn BR-08, `STABLE_PATTERN`, `POTENTIAL_DIFFICULTY`.
 - Luyện tập **không** đổi mastery. Chỉ bài Đánh giá làm đủ bộ mới cập nhật mastery. Hồ sơ học sinh hiện hai tín hiệu tách bạch cho từng kỹ năng: **Mức thành thạo** (Đánh giá độc lập gần nhất) và **Câu đang sai**.
-- Đề xuất ôn tập tự cập nhật khi cô mở trang Hỗ trợ học sinh (hoặc bấm "Cập nhật"): mỗi (em, kỹ năng) còn câu đang sai có một đề xuất `PENDING`, bài gợi ý là chính câu đang sai. Cô bấm "Giao ôn tập" mới tạo bài; hệ thống không tự giao.
+- Gợi ý ôn tập **tính lúc đọc**: mỗi câu đang sai có một gợi ý, bài gợi ý là chính câu đó (hoặc bài luyện tập cùng tên nếu câu sai nằm trong bộ kiểm tra). Chỉ quyết định của cô (giao / đổi / bỏ qua) được lưu. Cô bấm "Giao ôn tập" mới tạo bài; hệ thống không tự giao. Bài ôn hiện ở tab **Ôn tập** của Bài đã giao.
 - Teacher chỉ giao được Bài tập (PRACTICE) hoặc Bộ đề (ASSESSMENT), không giao học liệu.
 - Hệ thống **không có** lịch dạy, điểm danh, chấm tay, thông báo. Đừng vẽ các phần này.
 

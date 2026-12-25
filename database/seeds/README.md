@@ -30,7 +30,7 @@ On first seed, the script creates a random password for the demo student account
 
 Assessment snapshots are immutable. Cleanup intentionally retains their completed sessions, question attempts, snapshots, and mastery rows. It removes pending/rejected demo-derived recommendations only when they have no attached assignment; approved/modified review history and the evidence supporting it remain. It also leaves demo users or assignments in place when later app activity, recommendations, parent links, or external assignment recipients depend on them. No Student/Admin/Auth/AI Tutor/grading behavior or curriculum content is changed.
 
-After the seed, Teacher recommendations still require the teacher to press **Cập nhật từ dữ liệu thật** for each class. The seed does not insert recommendation decisions. The catalog API has no question preview for exercises or assessment sets, so the Teacher library can show exercise titles, formats, and separate selectable questions, but it cannot show the complete child interaction without a future API addition.
+After the seed, the Teacher Support page already shows one suggested review per wrong question (they are worked out from the latest answers each time the page opens; **Cập nhật** reads them again). The seed does not insert recommendation decisions. The catalog API has no question preview for exercises or assessment sets, so the Teacher library can show exercise titles, formats, and separate selectable questions, but it cannot show the complete child interaction without a future API addition.
 
 The TuanKha practice attempts and snapshots are labelled with the demo marker in stored attempt/snapshot metadata. They are synthetic preview data and must not be treated as real student evidence. The seed does not generate AI Tutor conversations because that module is owned by Như.
 
@@ -67,8 +67,8 @@ Every demo account uses the shared demo password the team already knows; no pass
 
 ```powershell
 $env:DEMO_PASSWORD = '<the shared demo password>'
-.\database\seeds\refresh-demo-recommendations.ps1            # presses "Cập nhật" (the Support pages also do it when they open) and hands Quốc Huy a review assignment
-.\database\seeds\refresh-demo-recommendations.ps1 -SkipApprove   # only press "Cập nhật"
+.\database\seeds\refresh-demo-recommendations.ps1            # lists the suggestions (one per wrong question) and hands Quốc Huy a review assignment with all his wrong ordering questions
+.\database\seeds\refresh-demo-recommendations.ps1 -SkipApprove   # only list the suggestions
 ```
 
 Login is limited to 10 attempts per 15 minutes per account (in memory); restart the backend to clear it.

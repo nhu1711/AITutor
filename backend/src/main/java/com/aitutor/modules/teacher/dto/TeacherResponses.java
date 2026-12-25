@@ -45,7 +45,7 @@ public final class TeacherResponses {
 
   public record Assignment(long id, long classroomId, String title, String description,
       String kind, String status, Instant assignedAt, Instant availableFrom, Instant dueAt,
-      List<Long> contentIds, List<Long> studentIds) {}
+      List<Long> contentIds, List<Long> studentIds, boolean review) {}
 
   public record StudentAssignment(long id, String title, String kind, String classroomName,
       Instant availableFrom, Instant dueAt, String status, Instant completedAt,

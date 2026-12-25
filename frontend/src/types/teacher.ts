@@ -17,13 +17,12 @@ import type {
   teacherGradeSchema,
   teacherLearningSnapshotSchema,
   teacherMaterialPreviewSchema,
-  teacherRecommendationReviewResultSchema,
   teacherRecommendationSchema,
   teacherSkillHistorySchema,
   teacherStudentSchema,
   updateTeacherPracticeAssignmentSchema,
   updateTeacherClassSchema,
-  reviewTeacherRecommendationSchema,
+  suggestionRefSchema,
   batchReviewTeacherRecommendationSchema,
   teacherBatchRecommendationReviewResultSchema,
 } from "../schemas/teacher";
@@ -51,7 +50,6 @@ export type TeacherAttemptReview = Infer<typeof teacherAttemptReviewSchema>;
 export type TeacherRecommendation = Infer<typeof teacherRecommendationSchema>;
 export type TeacherLearningSnapshot = Infer<typeof teacherLearningSnapshotSchema>;
 export type TeacherSkillHistory = Infer<typeof teacherSkillHistorySchema>;
-export type TeacherRecommendationReviewResult = Infer<typeof teacherRecommendationReviewResultSchema>;
 export type TeacherBatchRecommendationReviewResult = Infer<typeof teacherBatchRecommendationReviewResultSchema>;
 /** Optional reporting period; `to` is exclusive. Mastery is always the current level. */
 export type TeacherLearningPeriod = { from?: string; to?: string };
@@ -62,5 +60,5 @@ export type EnrollTeacherStudentRequest = Infer<typeof enrollTeacherStudentSchem
 export type CreateTeacherAssignmentRequest = Infer<typeof createTeacherAssignmentSchema>;
 export type UpdateTeacherPracticeAssignmentRequest = Infer<typeof updateTeacherPracticeAssignmentSchema>;
 export type CreateTeacherAssessmentRequest = Infer<typeof createTeacherAssessmentSchema>;
-export type ReviewTeacherRecommendationRequest = Infer<typeof reviewTeacherRecommendationSchema>;
+export type TeacherSuggestionRef = Infer<typeof suggestionRefSchema>;
 export type BatchReviewTeacherRecommendationRequest = Infer<typeof batchReviewTeacherRecommendationSchema>;

@@ -42,6 +42,25 @@ export function groupByLesson(errors: TeacherCurrentError[]): LessonErrors[] {
   return [...lessons.values()].sort((a, b) => b.students.length - a.students.length || b.wrongCount - a.wrongCount || a.title.localeCompare(b.title, "vi"));
 }
 
+export type TopicLessons = { topic: string; lessons: LessonErrors[] };
+
+/**
+ * The lesson cards under the topic (chủ đề) each lesson belongs to, topics in curriculum order and the busiest lesson first
+ * inside a topic. Lessons whose topic is unknown end up under an empty topic name.
+ */
+export function groupLessonsByTopic(lessons: LessonErrors[], curriculum: { id: number; topicName: string }[]): TopicLessons[] {
+  const topicByLesson = new Map(curriculum.map((item) => [item.id, item.topicName]));
+  const order = new Map<string, number>();
+  curriculum.forEach((item, index) => { if (!order.has(item.topicName)) order.set(item.topicName, index); });
+  const topics = new Map<string, LessonErrors[]>();
+  for (const lesson of lessons) {
+    const topic = topicByLesson.get(lesson.lessonId) ?? "";
+    topics.set(topic, [...(topics.get(topic) ?? []), lesson]);
+  }
+  return [...topics].map(([topic, items]) => ({ topic, lessons: items }))
+    .sort((a, b) => (order.get(a.topic) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.topic) ?? Number.MAX_SAFE_INTEGER));
+}
+
 /** One card per student with wrong questions; the student with the most wrong questions first. */
 export function groupByStudent(errors: TeacherCurrentError[]): StudentErrors[] {
   const students = new Map<number, StudentErrors>();

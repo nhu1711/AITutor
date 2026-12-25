@@ -1,62 +1,54 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Send } from "lucide-react";
-import type { TeacherRecommendation } from "../../../types/teacher";
+import { Clock, RotateCcw, Send } from "lucide-react";
+import type { TeacherRecommendation, TeacherSuggestionRef } from "../../../types/teacher";
 import { ConfirmDialog } from "../../teacher-parent/components";
 import { teacherApi } from "../api/teacherApi";
+import { dayMonth } from "../campus/dates";
 import { stripSkillCode } from "../campus/TeacherVisuals";
 import { confirmSimilarAssignment, SimilarAssignmentConfirmationRequired, similarAssignmentDetail } from "./confirmSimilarAssignment";
+import { ExercisePicker, ExerciseThumb } from "./ExercisePicker";
 
 type Decision = "ACCEPTED" | "MODIFIED" | "REJECTED";
-export type ReviewRequest = { ids: number[]; decision: Decision; swapTo?: number };
+export type ReviewRequest = { items: TeacherSuggestionRef[]; decision: Decision; exerciseId?: number };
+/** Which exercise the teacher picked to replace the wrong question, by suggestion. */
+export type Swaps = Record<string, number>;
 
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : "Có lỗi xảy ra.");
 
+type Suggestion = Pick<TeacherRecommendation, "studentId" | "exerciseId" | "attemptId">;
+/** One suggestion = one wrong question of one student (answered wrongly in one attempt). */
+export const suggestionKey = (item: Suggestion) => `${item.studentId}:${item.exerciseId}:${item.attemptId}`;
+export const contextLabel = (context: string) => (context === "ASSESSMENT" ? "kiểm tra" : "luyện tập");
+
 /**
- * Wrong questions are recorded as soon as the child answers, so the suggestions are brought up to date with
- * the latest answers whenever a support page opens, and again on demand ("Cập nhật").
+ * Suggestions are worked out from the latest answers every time they are read, so refreshing is just reading again.
+ * The support pages do it when they open and on demand ("Cập nhật").
  */
-export function useSuggestionRefresh(classId: number | null, enabled: boolean, notify: (text: string) => void) {
+export function useSupportRefresh(classId: number | null) {
   const cache = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: () => teacherApi.refreshRecommendations(classId ?? 0),
-    onSuccess: async () => {
+  const [pending, setPending] = useState(false);
+  const refresh = useCallback(async () => {
+    setPending(true);
+    try {
       await Promise.all([
         cache.invalidateQueries({ queryKey: ["teacher", "recommendations", classId] }),
         cache.invalidateQueries({ queryKey: ["teacher", "current-errors", classId] }),
       ]);
-    },
-    onError: (error) => notify(errorText(error)),
-  });
-  const refreshedFor = useRef<number | null>(null);
-  const { mutate } = mutation;
-  useEffect(() => {
-    if (!enabled || classId === null || refreshedFor.current === classId) return;
-    refreshedFor.current = classId;
-    mutate();
-  }, [enabled, classId, mutate]);
-  return mutation;
+    } finally { setPending(false); }
+  }, [cache, classId]);
+  return { refresh, pending };
 }
 
-/** Approve (or skip) recommendations in one step; asks before assigning something similar to a recent assignment (BR-19). */
-export function useRecommendationReview(classId: number, recommendations: TeacherRecommendation[], notify: (text: string) => void) {
+/** Approve (or skip) suggestions in one step; asks before assigning something similar to a recent assignment (BR-19). */
+export function useRecommendationReview(classId: number, notify: (text: string) => void) {
   const cache = useQueryClient();
   const [similar, setSimilar] = useState<{ message: string; request: ReviewRequest } | null>(null);
   const mutation = useMutation({
     mutationFn: async ({ request, confirmed }: { request: ReviewRequest; confirmed: boolean }) => {
-      // The API groups one exercise per skill, so send one batch per skill.
-      const bySkill = new Map<string, number[]>();
-      for (const id of request.ids) {
-        const skill = recommendations.find((item) => item.id === id)?.skillCode ?? "";
-        bySkill.set(skill, [...(bySkill.get(skill) ?? []), id]);
-      }
-      for (const batch of bySkill.values()) {
-        const call = (ok: boolean) => teacherApi.reviewRecommendationGroup(classId, {
-          recommendationIds: batch, decision: request.decision, ...(request.swapTo ? { exerciseId: request.swapTo } : {}),
-        }, ok);
-        if (request.decision === "REJECTED" || confirmed) await call(confirmed);
-        else await confirmSimilarAssignment(call);
-      }
+      const call = (ok: boolean) => teacherApi.reviewRecommendationGroup(classId, request, ok);
+      if (request.decision === "REJECTED" || confirmed) await call(confirmed);
+      else await confirmSimilarAssignment(call);
       return request.decision;
     },
     onSuccess: async (decision) => {
@@ -79,54 +71,63 @@ export function useRecommendationReview(classId: number, recommendations: Teache
   return { submit: (request: ReviewRequest) => mutation.mutate({ request, confirmed: false }), busy: mutation.isPending, dialog };
 }
 
+const refOf = (item: TeacherRecommendation, swaps: Swaps): TeacherSuggestionRef => {
+  const picked = swaps[suggestionKey(item)];
+  return { studentId: item.studentId, exerciseId: item.exerciseId, attemptId: item.attemptId, ...(picked && picked !== item.suggestedExerciseId ? { assignExerciseId: picked } : {}) };
+};
+
 /**
- * Sticky bar: which recommendations are about to be assigned, the exercise and the two actions. When the students
- * chosen got different questions wrong, each of them redoes their own question unless the teacher picks one shared exercise.
+ * Sticky bar: how many wrong questions are about to be reviewed and the two actions. In a group the teacher can also pick one
+ * exercise everybody redoes; otherwise each child redoes the question they got wrong (or the one picked on its card).
  */
-export function ReviewBar({ chosen, emptyText, busy, onSubmit }: {
-  chosen: TeacherRecommendation[]; emptyText: string; busy: boolean; onSubmit: (request: ReviewRequest) => void;
+export function ReviewBar({ classId, chosen, swaps = {}, emptyText, busy, onSubmit, canShare = false }: {
+  classId: number; chosen: TeacherRecommendation[]; swaps?: Swaps; emptyText: string; busy: boolean; canShare?: boolean;
+  onSubmit: (request: ReviewRequest) => void;
 }) {
-  const [exerciseId, setExerciseId] = useState<number | null>(null);
+  const [shared, setShared] = useState<number | null>(null);
+  const [picking, setPicking] = useState(false);
   const first = chosen[0];
-  // One exercise per skill: the teacher can swap it only when everyone chosen shares the same skill.
   const sameSkill = first !== undefined && chosen.every((item) => item.skillCode === first.skillCode);
-  const mixed = sameSkill && chosen.some((item) => item.suggestedExerciseId !== first.suggestedExerciseId);
-  const selected = sameSkill && first.exerciseChoices.some((item) => item.id === exerciseId) ? exerciseId : null;
-  const modified = selected !== null && (mixed || selected !== first.suggestedExerciseId);
-  const ids = chosen.map((item) => item.id);
+  const choices = sameSkill ? first.exerciseChoices : [];
+  const sharedPick = canShare && shared !== null && choices.some((item) => item.id === shared) ? shared : null;
+  const items = chosen.map((item) => refOf(item, swaps));
+  const modified = sharedPick !== null || items.some((item) => item.assignExerciseId !== undefined);
+  const students = new Set(chosen.map((item) => item.studentId)).size;
   return <div className="tv4-bar" role="status">
-    <span>{first ? <>Đã chọn <b>{new Set(chosen.map((item) => item.studentId)).size} em</b> · {sameSkill ? <>Bài ôn:{" "}
-      {first.exerciseChoices.length > 1
-        ? <select aria-label="Bài ôn tập" value={selected ?? (mixed ? "" : first.suggestedExerciseId)}
-            onChange={(event) => setExerciseId(event.target.value ? Number(event.target.value) : null)}>
-            {mixed && <option value="">Mỗi em làm lại câu đã sai</option>}
-            {first.exerciseChoices.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
-        : <b>{first.suggestedExerciseTitle}</b>}</> : <b>{chosen.length} bài ôn theo từng kỹ năng</b>}</> : emptyText}</span>
+    <span>{first ? <>Đã chọn <b>{chosen.length} câu ôn</b> · {students} em
+      {canShare && sameSkill && choices.length > 1 && <>{" · "}<button type="button" className="tv4-link" onClick={() => setPicking(true)}>
+        Bài ôn: {sharedPick !== null ? choices.find((item) => item.id === sharedPick)?.title : "theo gợi ý riêng của từng em"}</button></>}</> : emptyText}</span>
     <span className="tv4-bar-actions">
-      <button type="button" className="tv4-link" disabled={!ids.length || busy} onClick={() => onSubmit({ ids, decision: "REJECTED" })}>Bỏ qua</button>
-      <button type="button" className="tv4-btn" disabled={!ids.length || busy}
-        onClick={() => onSubmit({ ids, decision: modified ? "MODIFIED" : "ACCEPTED", swapTo: modified ? selected : undefined })}>
+      <button type="button" className="tv4-link" disabled={!items.length || busy} onClick={() => onSubmit({ items, decision: "REJECTED" })}>Bỏ qua</button>
+      <button type="button" className="tv4-btn" disabled={!items.length || busy}
+        onClick={() => onSubmit({ items, decision: modified ? "MODIFIED" : "ACCEPTED", ...(sharedPick !== null ? { exerciseId: sharedPick } : {}) })}>
         <Send aria-hidden="true" size={17} />Giao ôn tập</button>
     </span>
+    {picking && <ExercisePicker classId={classId} choices={choices} selectedId={sharedPick} sharedLabel="Theo gợi ý riêng của từng em"
+      onPick={setShared} onClose={() => setPicking(false)} />}
   </div>;
 }
-/** One suggested review for a single student: the skill, why, which exercise (swappable) and the two actions. */
-export function RecommendationCard({ rec, busy, onSubmit }: { rec: TeacherRecommendation; busy: boolean; onSubmit: (request: ReviewRequest) => void }) {
-  const [exerciseId, setExerciseId] = useState(rec.suggestedExerciseId);
-  const modified = exerciseId !== rec.suggestedExerciseId;
-  return <article className="tv4-rec-card">
-    <h3>{stripSkillCode(rec.skillName)}</h3>
-    <p className="tv4-rec-why">Còn {rec.wrongQuestionCount} câu đang sai</p>
-    <p className="tv4-rec-exercise">Bài ôn:{" "}
-      {rec.exerciseChoices.length > 1
-        ? <select aria-label={`Bài ôn tập cho ${stripSkillCode(rec.skillName)}`} value={exerciseId} onChange={(event) => setExerciseId(Number(event.target.value))}>
-            {rec.exerciseChoices.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
-        : <b>{rec.suggestedExerciseTitle}</b>}</p>
-    <div className="tv4-rec-actions">
-      <button type="button" className="tv4-link" disabled={busy} onClick={() => onSubmit({ ids: [rec.id], decision: "REJECTED" })}>Bỏ qua</button>
-      <button type="button" className="tv4-btn" disabled={busy}
-        onClick={() => onSubmit({ ids: [rec.id], decision: modified ? "MODIFIED" : "ACCEPTED", swapTo: modified ? exerciseId : undefined })}>
-        <Send aria-hidden="true" size={17} />Giao ôn tập</button>
-    </div>
+
+/** One question the student got wrong and the review suggested for it: a picture, where it was wrong, and a way to swap the exercise. */
+export function SuggestionCard({ classId, item, checked, picked, onToggle, onSwap }: {
+  classId: number; item: TeacherRecommendation; checked: boolean; picked: number | undefined; onToggle: () => void; onSwap: (exerciseId: number | null) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const shownId = picked ?? item.suggestedExerciseId;
+  const swapped = shownId !== item.suggestedExerciseId;
+  const shownTitle = item.exerciseChoices.find((choice) => choice.id === shownId)?.title ?? item.suggestedExerciseTitle;
+  return <article className={`tv4-sug${checked ? " is-checked" : ""}`}>
+    <label className="tv4-sug-check"><input type="checkbox" checked={checked} onChange={onToggle} aria-label={`Chọn ${item.exerciseTitle}`} /></label>
+    <ExerciseThumb classId={classId} exerciseId={shownId} />
+    <h3>{shownTitle}</h3>
+    <p className="tv4-sug-lesson">{stripSkillCode(item.lessonTitle)}</p>
+    <p className="tv4-sug-wrong">Câu em sai: <b>{item.exerciseTitle}</b></p>
+    <span className={`tv4-src tv4-src--${item.context === "ASSESSMENT" ? "test" : "practice"}`}>
+      <Clock aria-hidden="true" size={12} />Sai khi {contextLabel(item.context)}{item.observedAt ? ` · ${dayMonth(item.observedAt)}` : ""}</span>
+    {swapped && <span className="tv4-sug-swap">Bạn đã đổi bài gợi ý</span>}
+    {item.exerciseChoices.length > 1 && <button type="button" className="tv4-link tv4-sug-change" onClick={() => setPicking(true)}>
+      <RotateCcw aria-hidden="true" size={13} />{swapped ? "Chọn bài khác" : "Đổi bài ôn"}</button>}
+    {picking && <ExercisePicker classId={classId} choices={item.exerciseChoices} selectedId={shownId} wrongId={item.exerciseId}
+      onPick={(id) => onSwap(id === item.suggestedExerciseId ? null : id)} onClose={() => setPicking(false)} />}
   </article>;
 }

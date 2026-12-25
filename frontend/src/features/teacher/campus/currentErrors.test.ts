@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TeacherCurrentError } from "../../../types/teacher";
-import { groupByLesson, groupByStudent, studentsNeedingSupport } from "./currentErrors";
+import { groupByLesson, groupByStudent, groupLessonsByTopic, studentsNeedingSupport } from "./currentErrors";
 
 let attempt = 1;
 const wrong = (studentId: number, fullName: string, lessonId: number, exerciseId: number, over: Partial<TeacherCurrentError> = {}): TeacherCurrentError => ({
@@ -40,5 +40,12 @@ describe("current errors", () => {
   it("returns nothing when no question is wrong", () => {
     expect(groupByLesson([])).toEqual([]);
     expect(groupByStudent([])).toEqual([]);
+  });
+  it("puts lessons under their topic in curriculum order and keeps lessons without a known topic apart", () => {
+    const lessons = groupByLesson([...errors, wrong(4, "Dũng", 3, 30)]);
+    const curriculum = [{ id: 2, topicName: "Chủ đề B" }, { id: 1, topicName: "Chủ đề A" }, { id: 9, topicName: "Chủ đề B" }];
+    const topics = groupLessonsByTopic(lessons, curriculum);
+    expect(topics.map((topic) => [topic.topic, topic.lessons.map((lesson) => lesson.lessonId)])).toEqual([["Chủ đề B", [2]], ["Chủ đề A", [1]], ["", [3]]]);
+    expect(groupLessonsByTopic(lessons, []).map((topic) => topic.topic)).toEqual([""]);
   });
 });

@@ -160,6 +160,19 @@ class TeacherParentSpecGapsDatabaseTest {
         .session(session(otherTeacher))).andExpect(status().isForbidden());
   }
 
+  /** The open suggestions of the class: one per question a student currently has wrong. */
+  private List<Map<String, Object>> openSuggestions(long teacherId, long classId) throws Exception {
+    JsonNode all = json.readTree(mvc.perform(get("/api/v1/teacher/classes/{id}/recommendations", classId)
+        .session(session(teacherId))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    List<Map<String, Object>> refs = new ArrayList<>();
+    for (JsonNode item : all) {
+      if (!"PENDING".equals(item.path("status").asText())) continue;
+      refs.add(Map.of("studentId", item.path("studentId").asLong(), "exerciseId", item.path("exerciseId").asLong(),
+          "attemptId", item.path("attemptId").asLong()));
+    }
+    return refs;
+  }
+
   @Test
   void recommendationsCanBeReviewedWithDueDateAndForAGroup() throws Exception {
     baseFixture();
@@ -169,46 +182,38 @@ class TeacherParentSpecGapsDatabaseTest {
     long third = student("gap-rec-c");
     long classId = classroom(teacherId, List.of(first, second, third));
     for (long studentId : List.of(first, second, third)) {
-      evidence(practiceAttempt(studentId, false, 0, "20 minutes"));
-      evidence(practiceAttempt(studentId, false, 0, "10 minutes"));
+      practiceAttempt(studentId, false, 0, "20 minutes");
+      practiceAttempt(studentId, false, 0, "10 minutes");
     }
-    JsonNode recommendations = json.readTree(mvc.perform(post(
-        "/api/v1/teacher/classes/{id}/recommendations/refresh", classId)
-        .session(session(teacherId)).with(csrf())).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString());
-    List<Long> groupIds = new ArrayList<>();
-    Long thirdRecommendation = null;
-    String skillCode = null;
-    for (JsonNode item : recommendations) {
-      if (!"PENDING".equals(item.path("status").asText())) continue;
-      skillCode = skillCode == null ? item.path("skillCode").asText() : skillCode;
-      if (!skillCode.equals(item.path("skillCode").asText())) continue;
-      if (item.path("studentId").asLong() == third) thirdRecommendation = item.path("id").asLong();
-      else groupIds.add(item.path("id").asLong());
+    List<Map<String, Object>> groupRefs = new ArrayList<>();
+    Map<String, Object> thirdRef = null;
+    for (Map<String, Object> ref : openSuggestions(teacherId, classId)) {
+      if ((long) ref.get("studentId") == third) thirdRef = ref;
+      else groupRefs.add(ref);
     }
-    assertEquals(2, groupIds.size(), "One recommendation per student with a stable pattern");
-    assertNotNull(thirdRecommendation);
+    assertEquals(2, groupRefs.size(), "One suggestion per student for the question they got wrong");
+    assertNotNull(thirdRef);
 
     // UC-18 step 4-6: due date is validated and stored on the created Practice assignment.
-    String pastDue = json.writeValueAsString(Map.of("decision", "ACCEPTED", "title", "Due date review",
-        "dueAt", Instant.now().minus(1, ChronoUnit.HOURS).toString()));
-    mvc.perform(post("/api/v1/teacher/recommendations/{id}/review", thirdRecommendation)
+    String pastDue = json.writeValueAsString(Map.of("items", List.of(thirdRef), "decision", "ACCEPTED",
+        "title", "Due date review", "dueAt", Instant.now().minus(1, ChronoUnit.HOURS).toString()));
+    mvc.perform(post("/api/v1/teacher/classes/{id}/recommendations/review-batch", classId)
         .session(session(teacherId)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(pastDue))
         .andExpect(status().isBadRequest());
-    assertEquals("PENDING", db.queryForObject("select status from aitutor.recommendations where id=?",
-        String.class, thirdRecommendation));
+    assertEquals(0, db.queryForObject("select count(*) from aitutor.recommendations where classroom_id=? "
+        + "and status<>'PENDING'", Integer.class, classId));
     Instant due = Instant.now().plus(3, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
-    String withDue = json.writeValueAsString(Map.of("decision", "ACCEPTED", "title", "Due date review",
-        "dueAt", due.toString()));
-    long singleAssignment = json.readTree(mvc.perform(post("/api/v1/teacher/recommendations/{id}/review",
-        thirdRecommendation).session(session(teacherId)).with(csrf())
+    String withDue = json.writeValueAsString(Map.of("items", List.of(thirdRef), "decision", "ACCEPTED",
+        "title", "Due date review", "dueAt", due.toString()));
+    long singleAssignment = json.readTree(mvc.perform(post("/api/v1/teacher/classes/{id}/recommendations/review-batch",
+        classId).session(session(teacherId)).with(csrf())
         .contentType(MediaType.APPLICATION_JSON).content(withDue)).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString()).path("assignmentId").asLong();
+        .andReturn().getResponse().getContentAsString()).path("assignmentIds").get(0).asLong();
     assertEquals(due, db.queryForObject("select due_at from aitutor.assignments where id=?",
         java.sql.Timestamp.class, singleAssignment).toInstant());
 
-    // UC-18 step 4: a group of recommendations for the same Skill becomes one assignment.
-    String batch = json.writeValueAsString(Map.of("recommendationIds", groupIds, "decision", "ACCEPTED",
+    // UC-18 step 4: students who review the same exercise share one assignment.
+    String batch = json.writeValueAsString(Map.of("items", groupRefs, "decision", "ACCEPTED",
         "title", "Group review", "dueAt", due.toString()));
     long otherTeacher = teacher("gap-rec-other");
     mvc.perform(post("/api/v1/teacher/classes/{id}/recommendations/review-batch", classId)
@@ -219,11 +224,13 @@ class TeacherParentSpecGapsDatabaseTest {
         .session(session(teacherId)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(batch))
         .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACCEPTED"))
         .andReturn().getResponse().getContentAsString());
-    long groupAssignment = result.path("assignmentId").asLong();
+    assertEquals(1, result.path("assignmentIds").size());
+    long groupAssignment = result.path("assignmentIds").get(0).asLong();
     assertEquals(2, db.queryForObject("select count(*) from aitutor.assignment_students where assignment_id=?",
         Integer.class, groupAssignment));
     assertEquals(2, db.queryForObject("select count(*) from aitutor.recommendations where assignment_id=? "
         + "and status='ACCEPTED'", Integer.class, groupAssignment));
+    // Already decided: asking again is refused.
     mvc.perform(post("/api/v1/teacher/classes/{id}/recommendations/review-batch", classId)
         .session(session(teacherId)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(batch))
         .andExpect(status().isBadRequest());
@@ -237,32 +244,28 @@ class TeacherParentSpecGapsDatabaseTest {
     long second = student("gap-reject-b");
     long classId = classroom(teacherId, List.of(first, second));
     for (long studentId : List.of(first, second)) {
-      evidence(practiceAttempt(studentId, false, 0, "20 minutes"));
-      evidence(practiceAttempt(studentId, false, 0, "10 minutes"));
+      practiceAttempt(studentId, false, 0, "20 minutes");
+      practiceAttempt(studentId, false, 0, "10 minutes");
     }
-    JsonNode recommendations = json.readTree(mvc.perform(post(
-        "/api/v1/teacher/classes/{id}/recommendations/refresh", classId)
-        .session(session(teacherId)).with(csrf())).andExpect(status().isOk())
-        .andReturn().getResponse().getContentAsString());
-    List<Long> ids = new ArrayList<>();
-    for (JsonNode item : recommendations) ids.add(item.path("id").asLong());
+    List<Map<String, Object>> refs = openSuggestions(teacherId, classId);
+    assertEquals(2, refs.size());
     long before = db.queryForObject("select count(*) from aitutor.assignments where classroom_id=?",
         Long.class, classId);
-    List<Long> duplicated = new ArrayList<>(ids);
-    duplicated.add(ids.get(0));
+    List<Map<String, Object>> duplicated = new ArrayList<>(refs);
+    duplicated.add(refs.get(0));
     mvc.perform(post("/api/v1/teacher/classes/{id}/recommendations/review-batch", classId)
         .session(session(teacherId)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-        .content(json.writeValueAsString(Map.of("recommendationIds", duplicated, "decision", "REJECTED"))))
+        .content(json.writeValueAsString(Map.of("items", duplicated, "decision", "REJECTED"))))
         .andExpect(status().isBadRequest());
     assertEquals(0, db.queryForObject("select count(*) from aitutor.recommendations where "
         + "classroom_id=? and status<>'PENDING'", Integer.class, classId), "A rejected batch changes nothing");
     mvc.perform(post("/api/v1/teacher/classes/{id}/recommendations/review-batch", classId)
         .session(session(teacherId)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-        .content(json.writeValueAsString(Map.of("recommendationIds", ids, "decision", "REJECTED"))))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.assignmentId").doesNotExist());
+        .content(json.writeValueAsString(Map.of("items", refs, "decision", "REJECTED"))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.assignmentIds").isEmpty());
     assertEquals(before, db.queryForObject("select count(*) from aitutor.assignments where classroom_id=?",
         Long.class, classId));
-    assertEquals(ids.size(), db.queryForObject("select count(*) from aitutor.recommendations where "
+    assertEquals(refs.size(), db.queryForObject("select count(*) from aitutor.recommendations where "
         + "classroom_id=? and status='REJECTED'", Integer.class, classId));
   }
 

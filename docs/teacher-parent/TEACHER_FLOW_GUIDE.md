@@ -136,10 +136,17 @@ Chỉ tính học sinh trong lớp đang chọn. Trang **Hỗ trợ học sinh**
 | `/teacher/assignments` | Bài tập + Giao bài | UC-12, 13 | `/classes/{id}/assignments`, `/assignments/{id}/students`, create/update/close |
 | `/teacher/library` | Kho học liệu | UC-11 | `/classes/{id}/curriculum`, `/content`, material preview |
 | `/teacher/reports` | Báo cáo lớp: tiến độ, kỹ năng thành thạo, thẻ từng em | UC-14 | `/classes/{id}/progress`, `/classes/{id}/skill-mastery`, current-errors |
-| `/teacher/errors` | **Hỗ trợ học sinh** (theo bài học / theo học sinh, giao ôn tập cho nhóm) | UC-16, 17, 18 | `/classes/{id}/current-errors`, `/classes/{id}/recommendations`, `…/recommendations/refresh`, `…/recommendations/review-batch` |
-| `/teacher/errors/students/:id` | Hỗ trợ một em: "Nên ôn ngay", "Câu đang sai", xem em đã trả lời gì | UC-16, 18 | current-errors, recommendations, `/classes/{id}/students/{id}/attempts/{id}/review` |
+| `/teacher/errors` | **Hỗ trợ học sinh** (thẻ bài học gom theo Chủ đề → nhóm học sinh kèm mức thành thạo → giao ôn tập cho nhóm) | UC-16, 17, 18 | `/classes/{id}/current-errors`, `/classes/{id}/recommendations`, `…/recommendations/review-batch` |
+| `/teacher/errors/students/:id` | Hỗ trợ một em: "Nên ôn ngay" (mỗi câu sai một gợi ý, có ảnh bài ôn, đổi bài ôn bằng bộ chọn ảnh), "Câu đang sai" tách khối Kiểm tra / Luyện tập, xem em đã trả lời gì | UC-16, 18 | current-errors, recommendations, `/classes/{id}/students/{id}/attempts/{id}/review` |
 
 `/teacher/recommendations` và `/teacher/analytics` chỉ còn là đường dẫn cũ, tự chuyển sang `/teacher/errors` và `/teacher/reports`.
+
+**Gợi ý ôn tập (cập nhật 26/12):**
+- Mỗi **câu đang sai** có đúng một gợi ý "Nên ôn ngay", **tính lúc đọc** từ lần làm gần nhất (không có endpoint `refresh`, không lưu gợi ý đang mở). Bảng `recommendations` chỉ lưu **quyết định của giáo viên** (giao / đổi bài / bỏ qua) với khóa `t{teacher}:c{lớp}:s{em}:q{bài}:a{lượt}`, nên không đổi schema.
+- Bài ôn gợi ý: chính bài sai nếu là bài luyện tập giao được; nếu câu sai nằm trong bộ kiểm tra thì lấy bài luyện tập cùng tên, rồi cùng kỹ năng gần tên nhất. `GET …/recommendations` trả `suggestedExerciseId/Title` cho từng gợi ý.
+- `POST …/recommendations/review-batch` nhận `items` (em + câu + lượt, có thể đổi `assignExerciseId`) và tạo một bài PRACTICE cho mỗi em. Bài này mang cờ `review` (có dòng `recommendations.assignment_id`), nên màn **Bài tập đã giao** có tab **Ôn tập** riêng và Parent thấy nhãn "Ôn tập".
+- Màn **Giảng dạy → Bài tập đã giao** gom bài theo **Chủ đề** và cho biết bài học nào của chủ đề đã được giao Luyện tập / Kiểm tra (bài bị Ngừng giao không tính).
+- Trang Báo cáo không cộng "bài đã giao" của cả lớp nữa mà đếm **số em nộp đủ bài được giao**.
 
 **Code:**
 - Khung và Tổng quan: `frontend/src/features/teacher/campus/`. CSS thiết kế V4 nằm trong `assets/*.scoped.css`, bọc dưới `.teacher-campus`. Phần cầu nối nằm ở `teacherCampus.css`.

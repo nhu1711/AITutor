@@ -510,7 +510,7 @@ public class TeacherCoreService {
         String.valueOf(row.get("title")), (String) row.get("description"), kind,
         String.valueOf(row.get("status")), time(row.get("assigned_at")),
         time(row.get("available_from")), time(row.get("due_at")),
-        repo.itemIds(id, kind), repo.assignedStudentIds(id));
+        repo.itemIds(id, kind), repo.assignedStudentIds(id), Boolean.TRUE.equals(row.get("review")));
   }
 
   private Long nullableLong(Object value) {

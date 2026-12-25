@@ -11,7 +11,8 @@ import { ChildGate } from "./ChildGate";
 import { useChildData } from "./ParentHomeContext";
 import { ParentPageHeader } from "./ParentPageHeader";
 import { RangePicker } from "./RangePicker";
-import { dayMonth, localDayOf, weekdayShort } from "./dates";
+import { dayMonth, firstName, localDayOf, weekdayShort } from "./dates";
+import { activitySentence } from "./insights";
 
 const SCALE = ["#f4f6ff", "#d6e4ff", "#9bbcff", "#4f86f7", "#2563eb"];
 const level = (count: number) => (count === 0 ? 0 : count <= 1 ? 1 : count <= 3 ? 2 : count <= 5 ? 3 : 4);
@@ -108,6 +109,7 @@ export function ParentActivityPage() {
   const selectedPractice = list.filter((item) => item.kind === "PRACTICE");
   const selectedAssessments = list.filter((item) => item.kind === "ASSESSMENT");
   const selectedCorrect = selectedPractice.filter((item) => item.correct === true).length;
+  const name = child ? firstName(child.fullName) : "Con";
 
   return (
     <ChildGate>
@@ -136,8 +138,9 @@ export function ParentActivityPage() {
             </div>
           </div>
           {report.data && <p className="ph-activity-summary">
-            {selectedDay ? <>Ngày {dayMonth(selectedDay)}: <strong>{list.length} lượt học</strong> · <strong>{selectedCorrect}/{selectedPractice.length} lượt luyện đúng</strong> · <strong>{selectedAssessments.length} bài kiểm tra</strong></>
-              : <>Trong khoảng này: <strong>{report.data.studyTimeMs ? `${Math.floor(report.data.studyTimeMs / 60000)} phút học` : "chưa ghi thời gian học"}</strong> · <strong>{report.data.practiceAttempts} lượt luyện, {report.data.practiceCorrect} đúng</strong> · <strong>{report.data.completedAssessments} bài kiểm tra</strong></>}
+            {selectedDay
+              ? activitySentence(name, { practice: selectedPractice.length, correct: selectedCorrect, assessments: selectedAssessments.length }, `Ngày ${dayMonth(selectedDay)}`)
+              : activitySentence(name, { studyMs: report.data.studyTimeMs, practice: report.data.practiceAttempts, correct: report.data.practiceCorrect, assessments: report.data.completedAssessments }, "Trong khoảng ngày đã chọn")}
           </p>}
           {selectedDay && <button type="button" className="link ph-clear-day" onClick={() => setSelectedDay(null)}>Bỏ lọc ngày {dayMonth(selectedDay)}</button>}
           {progress.isLoading ? <p className="muted">Đang tải…</p> : progress.error ? <p role="alert">{errorMessage(progress.error)}</p>

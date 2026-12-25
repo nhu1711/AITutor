@@ -21,12 +21,12 @@ export function learnState(skill: ParentSkillProgress): LearnState {
     : { key: "new", label: "Chưa học", stars: 0 };
 }
 
-/** One sentence about the child's results on this lesson. */
+/** One sentence about the child's results on this lesson (all of the child's work on it, not just the chosen days). */
 export function lessonLine(skill: ParentSkillProgress) {
   const parts: string[] = [];
-  if (skill.practiceAttempts) parts.push(`Luyện đúng ${skill.practiceCorrect}/${skill.practiceAttempts} lượt`);
+  if (skill.practiceAttempts) parts.push(`Luyện tập đúng ${skill.practiceCorrect}/${skill.practiceAttempts} lượt`);
   if (skill.latestAssessmentTotal !== null) parts.push(`Kiểm tra gần nhất ${skill.latestAssessmentCorrect}/${skill.latestAssessmentTotal} câu`);
-  return parts.join(" · ") || "Chưa làm bài nào trong khoảng này";
+  return parts.join(" · ") || "Chưa làm bài nào";
 }
 
 /** A short suggestion a parent can act on. */
@@ -39,37 +39,94 @@ export function parentTip(skill: ParentSkillProgress, name: string) {
   return `${name} chưa học bài này.`;
 }
 
-export type TopicGroup = { name: string; order: number; started: ParentSkillProgress[]; total: number };
+export type TopicGroup = {
+  /** Name as the parent reads it. */
+  name: string;
+  /** Name as stored (used to find the topic's picture). */
+  raw: string;
+  order: number;
+  /** Lessons the child has started, and every lesson of the topic, both in lesson order. */
+  started: ParentSkillProgress[];
+  all: ParentSkillProgress[];
+  total: number;
+};
 
-/** Topics in curriculum order, each with the lessons the child has started (in lesson order). */
+/** Topics in curriculum order, each with its lessons (and the ones the child has started). */
 export function topicGroups(skills: ParentSkillProgress[]): TopicGroup[] {
   const map = new Map<string, TopicGroup>();
   for (const skill of skills) {
     const name = skill.topicName ? parentTitle(skill.topicName) : "Bài học khác";
-    const group = map.get(name) ?? { name, order: skill.topicOrder ?? 9999, started: [], total: 0 };
+    const group = map.get(name) ?? { name, raw: skill.topicName ?? "", order: skill.topicOrder ?? 9999, started: [], all: [], total: 0 };
     group.total += 1;
+    group.all.push(skill);
     if (skillTouched(skill)) group.started.push(skill);
     group.order = Math.min(group.order, skill.topicOrder ?? 9999);
     map.set(name, group);
   }
   const lessonOrder = (skill: ParentSkillProgress) => skill.lessonOrder ?? 9999;
+  const inOrder = (a: ParentSkillProgress, b: ParentSkillProgress) => lessonOrder(a) - lessonOrder(b) || a.skillCode.localeCompare(b.skillCode);
   return [...map.values()]
-    .map((group) => ({ ...group, started: group.started.sort((a, b) => lessonOrder(a) - lessonOrder(b) || a.skillCode.localeCompare(b.skillCode)) }))
+    .map((group) => ({ ...group, started: group.started.sort(inOrder), all: group.all.sort(inOrder) }))
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
 
 export type ArtKind = "count" | "compare" | "add" | "sub" | "shapes";
-const KINDS: ArtKind[] = ["count", "compare", "add", "sub", "shapes"];
+/** Same order as the topic cards of the Teacher library (Giảng dạy), so a topic has the same picture for teacher and parent. */
+export const ART_KINDS: ArtKind[] = ["count", "compare", "add", "sub", "shapes"];
+/** Same order as the lesson cards of the Teacher library: each lesson has its own cat. */
+export const LESSON_CATS = ["catemy", "orange", "yellow", "blue", "pinkpatch", "black"] as const;
 
-/** Picks the Student-style illustration from what the lesson is about; unknown titles get a stable pick. */
-export function artKind(title: string): ArtKind {
-  const text = title.toLowerCase();
-  if (/cộng|gộp|thêm/.test(text)) return "add";
-  if (/trừ|bớt|tách/.test(text)) return "sub";
-  if (/so sánh|lớn hơn|bé hơn|thứ tự|sắp/.test(text)) return "compare";
-  if (/hình|khối/.test(text)) return "shapes";
-  if (/đếm|số|chục|đơn vị|nhóm/.test(text)) return "count";
-  let hash = 0;
-  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return KINDS[hash % KINDS.length];
+/** Where a topic / lesson sits in the curriculum; this alone decides its picture (as in the Teacher library). */
+export type ArtSlot = { topic: number; lesson: number };
+export const UNKNOWN_SLOT: ArtSlot = { topic: 0, lesson: 0 };
+export const artKind = (slot: ArtSlot): ArtKind => ART_KINDS[slot.topic % ART_KINDS.length];
+export const lessonCat = (slot: ArtSlot) => LESSON_CATS[(slot.topic + slot.lesson + 1) % LESSON_CATS.length];
+
+const sameText = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
+/**
+ * Pictures follow the position in the curriculum, exactly like the Teacher's library: the topic picture is chosen by the
+ * topic's order among topics, the lesson cat by the lesson's order inside its topic.
+ */
+export function artSlots(skills: ParentSkillProgress[]) {
+  const topics = [...new Set(skills.filter((skill) => skill.topicName).sort((a, b) => (a.topicOrder ?? 9999) - (b.topicOrder ?? 9999)).map((skill) => skill.topicName as string))];
+  const lessonsOf = (topic: string) => skills.filter((skill) => sameText(skill.topicName, topic))
+    .sort((a, b) => (a.lessonOrder ?? 9999) - (b.lessonOrder ?? 9999) || a.skillCode.localeCompare(b.skillCode));
+  const topicIndex = (topic: string | null | undefined) => Math.max(0, topics.findIndex((name) => sameText(name, topic)));
+  return {
+    topics,
+    topicSlot: (topic: string | null | undefined): ArtSlot => ({ topic: topicIndex(topic), lesson: 0 }),
+    /** Slot of a skill's lesson. */
+    skillSlot: (skill: ParentSkillProgress): ArtSlot => ({
+      topic: topicIndex(skill.topicName), lesson: Math.max(0, lessonsOf(skill.topicName ?? "").findIndex((item) => item.skillCode === skill.skillCode)),
+    }),
+    /** Slot of work given for a lesson (found by the lesson's title; the topic alone when the lesson is unknown). */
+    lessonSlot: (topic: string | null | undefined, lessonTitle: string | null | undefined): ArtSlot => {
+      const lessons = lessonsOf(topic ?? "");
+      const found = lessonTitle ? lessons.findIndex((item) => sameText(item.lessonTitle, lessonTitle)) : -1;
+      return { topic: topicIndex(topic), lesson: Math.max(0, found) };
+    },
+  };
+}
+export type ArtSlots = ReturnType<typeof artSlots>;
+
+/** The three kinds of work in "Bài được giao", in the order the teacher's Assignments page lists them. */
+export type WorkKind = "ASSESSMENT" | "PRACTICE" | "REVIEW";
+export const WORK_KINDS: WorkKind[] = ["ASSESSMENT", "PRACTICE", "REVIEW"];
+export const WORK_LABEL: Record<WorkKind, string> = { ASSESSMENT: "Kiểm tra", PRACTICE: "Luyện tập", REVIEW: "Ôn tập" };
+export const workKind = (item: { kind: string; review?: boolean }): WorkKind =>
+  item.kind === "ASSESSMENT" ? "ASSESSMENT" : item.review ? "REVIEW" : "PRACTICE";
+
+export type WorkTopic<T> = { name: string; raw: string; order: number; items: T[] };
+
+/** Assigned work under the topic it belongs to, topics in curriculum order and work without a known topic last. */
+export function groupWorkByTopic<T extends { topicName: string | null; topicOrder: number | null }>(items: T[]): WorkTopic<T>[] {
+  const map = new Map<string, WorkTopic<T>>();
+  for (const item of items) {
+    const name = item.topicName ? parentTitle(item.topicName) : "Chủ đề khác";
+    const group = map.get(name) ?? { name, raw: item.topicName ?? "", order: item.topicOrder ?? 9999, items: [] };
+    group.items.push(item);
+    map.set(name, group);
+  }
+  return [...map.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "vi"));
 }

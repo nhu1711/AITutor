@@ -170,7 +170,7 @@ function assignedPractice() {
   return {
     id: 91, classroomId: 10, title: "Bài NUM-01", description: "Làm cẩn thận",
     kind: "PRACTICE" as const, status: "PUBLISHED", assignedAt: "2026-12-13T08:00:00Z",
-    availableFrom: null, dueAt: null, contentIds: [101], studentIds: [42],
+    availableFrom: null, dueAt: null, contentIds: [101], studentIds: [42], review: false,
   };
 }
 
@@ -197,6 +197,41 @@ describe("TeacherCorePage", () => {
     fireEvent.click(screen.getByRole("button", { name: /Kiểm tra/ }));
     expect(screen.getByText("Kiểm tra số")).toBeInTheDocument();
     expect(screen.queryByText("Luyện tập đếm")).not.toBeInTheDocument();
+  });
+
+  it("keeps review assignments (made from support suggestions) in their own Ôn tập tab, apart from free practice", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.assignments).mockResolvedValue([
+      { ...assignedPractice(), title: "Luyện tập đếm" },
+      { ...assignedPractice(), id: 93, title: "Ôn tập Sắp thứ tự", review: true },
+      { ...assignedPractice(), id: 92, kind: "ASSESSMENT", title: "Kiểm tra số" },
+    ]);
+    renderCampusAssignmentsPage();
+    expect(await screen.findByText("Ôn tập Sắp thứ tự")).toBeInTheDocument();
+    const tabs = screen.getByRole("group", { name: "Lọc bài đã giao" });
+    fireEvent.click(within(tabs).getByRole("button", { name: /^Ôn tập/ }));
+    expect(screen.getByText("Ôn tập Sắp thứ tự")).toBeInTheDocument();
+    expect(screen.queryByText("Luyện tập đếm")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kiểm tra số")).not.toBeInTheDocument();
+    fireEvent.click(within(tabs).getByRole("button", { name: /^Luyện tập/ }));
+    expect(screen.getByText("Luyện tập đếm")).toBeInTheDocument();
+    expect(screen.queryByText("Ôn tập Sắp thứ tự")).not.toBeInTheDocument();
+  });
+
+  it("lists assigned work under its topic and shows which lessons still have no practice or test", async () => {
+    mockBaseClassData();
+    vi.mocked(teacherApi.assignments).mockResolvedValue([{ ...assignedPractice(), title: "Luyện tập đếm" }]);
+    renderCampusAssignmentsPage();
+    const topic = await screen.findByRole("region", { name: "Chủ đề Các số từ 0 đến 10" });
+    expect(within(topic).getByText("Luyện tập đếm")).toBeInTheDocument();
+    expect(within(topic).getByText("Đủ 0/1 bài học")).toBeInTheDocument();
+    expect(within(topic).getByTitle("Đã giao luyện tập")).toBeInTheDocument();
+    expect(within(topic).getByTitle("Chưa giao kiểm tra")).toBeInTheDocument();
+    // A topic nothing was given in is still listed (under "Tất cả"), so the gap is visible.
+    const other = screen.getByRole("region", { name: "Chủ đề Phép cộng, phép trừ trong phạm vi 10" });
+    expect(within(other).getByText("Chưa giao bài nào trong chủ đề này.")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("group", { name: "Lọc bài đã giao" })).getByRole("button", { name: /^Kiểm tra/ }));
+    expect(screen.queryByRole("region", { name: "Chủ đề Phép cộng, phép trừ trong phạm vi 10" })).not.toBeInTheDocument();
   });
 
   it("opens the curriculum in place when starting an assignment and returns to the assigned list after selection", async () => {

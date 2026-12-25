@@ -62,7 +62,9 @@ export function TeacherSkillHistoryPage() {
   const here = `${location.pathname}${location.search}`;
   const failed = roster.error ?? learning.error ?? history.error;
   const loading = roster.isLoading || learning.isLoading || history.isLoading;
-  const practicePercent = skill?.practiceAttempts ? Math.round((skill.practiceCorrect / skill.practiceAttempts) * 100) : null;
+  const practiceAttempts = skill?.practiceAttempts ?? 0;
+  const practiceRight = skill?.practiceCorrect ?? 0;
+  const practiceWrong = Math.max(0, practiceAttempts - practiceRight);
 
   if (!campus) return null;
   return <div className="tv4-support tv4-profile">
@@ -79,7 +81,7 @@ export function TeacherSkillHistoryPage() {
           <div className="tv4-pf-stat"><span>Kiểm tra gần nhất</span>
             <b>{skill?.latestAssessmentCorrect != null && skill.latestAssessmentTotal != null ? <>{skill.latestAssessmentCorrect}<small>/{skill.latestAssessmentTotal}</small></> : "–"}</b>
             <em>{skill?.latestAssessedAt ? `ngày ${dayMonth(skill.latestAssessedAt)}` : "Chưa có bài kiểm tra"}</em></div>
-          <div className="tv4-pf-stat"><span>Luyện tập làm đúng</span><b>{practicePercent === null ? "–" : `${practicePercent}%`}</b><em>{skill?.practiceCorrect ?? 0}/{skill?.practiceAttempts ?? 0} lượt</em></div>
+          <div className="tv4-pf-stat"><span>Luyện tập</span><b>{practiceAttempts > 0 ? <>{practiceRight}<small> đúng</small></> : "–"}</b><em>{practiceAttempts > 0 ? `${practiceWrong} câu sai` : "Chưa luyện tập"}</em></div>
           <div className={`tv4-pf-stat ${wrong.length ? "is-alert" : "is-ok"}`}><span>Câu đang sai</span><b>{wrong.length}</b><em>{wrong.length ? "Lần làm gần nhất còn sai" : "Không còn câu nào sai"}</em></div>
         </section>
 
@@ -108,7 +110,7 @@ export function TeacherSkillHistoryPage() {
           <div className="tv4-panel-head"><h2>Luyện tập</h2><span className="tv4-panel-note">Luyện tập không làm đổi mức thành thạo</span></div>
           {practice.length === 0 ? <p className="tv4-panel-empty">Chưa luyện tập kỹ năng này.</p>
             : <ul className="tv4-pf-practice-list">{practice.map((group) => <li key={group.code}>
-              <div className="tv4-pf-ex"><b>{group.title}</b><span className="tv4-chip tv4-chip--code">{group.code}</span><small>{group.attempts.length} lượt</small></div>
+              <div className="tv4-pf-ex"><b>{group.title}</b><small>{group.attempts.length} lần làm</small></div>
               <div className="tv4-pf-attempts">{group.attempts.map((attempt) => <AttemptButton key={attempt.attemptId} attempt={attempt} label={when(attempt.submittedAt)}
                 onOpen={() => setOpened({ attempt, title: group.title, kind: "Luyện tập" })} />)}</div>
             </li>)}</ul>}
@@ -119,8 +121,6 @@ export function TeacherSkillHistoryPage() {
       chips={<>
         <span className="tv4-chip">{opened.kind}</span>
         {opened.attempt.submittedAt && <span className="tv4-chip"><Clock aria-hidden="true" size={13} />{dayMonth(opened.attempt.submittedAt)} · {hourMinute(opened.attempt.submittedAt)}</span>}
-        <span className="tv4-chip">Lượt {opened.attempt.attemptNumber}</span>
-        <span className="tv4-chip tv4-chip--code">{opened.attempt.exerciseCode}</span>
         {opened.attempt.hintCount > 0 && <span className="tv4-chip">{opened.attempt.hintCount} gợi ý</span>}
       </>} />}
   </div>;

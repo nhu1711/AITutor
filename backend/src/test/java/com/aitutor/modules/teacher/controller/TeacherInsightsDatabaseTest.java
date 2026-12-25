@@ -130,10 +130,10 @@ class TeacherInsightsDatabaseTest {
         .param("from", "2028-01-01T00:00:00Z").param("to", "2027-01-01T00:00:00Z")
         .session(session(teacherId)))
         .andExpect(status().isBadRequest());
-    var refresh = mvc.perform(post("/api/v1/teacher/classes/{id}/recommendations/refresh", classId)
-        .session(session(teacherId)).with(csrf()).contentType(MediaType.APPLICATION_JSON))
+    var suggestions = mvc.perform(get("/api/v1/teacher/classes/{id}/recommendations", classId)
+        .session(session(teacherId)))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    assertEquals("[]", refresh);
+    assertEquals("[]", suggestions);
     assertNotEquals(teacherId, otherTeacherId);
   }
 

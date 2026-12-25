@@ -156,7 +156,8 @@ public class TeacherInsightsRepository {
   public List<Map<String, Object>> currentErrors(long classroomId) {
     return db.queryForList(LATEST_ANSWERS
         + "select u.id student_id,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,"
-        + "l.id lesson_id,l.code lesson_code,l.title lesson_title,sk.code skill_code,sk.name skill_name,"
+        + "l.id lesson_id,l.code lesson_code,l.title lesson_title,sk.id skill_id,sk.code skill_code,sk.name skill_name,"
+        + "coalesce(m.mastery_level,'NOT_STARTED') mastery_level,"
         + "e.id exercise_id,e.code exercise_code,e.title exercise_title,la.attempt_id,la.context,"
         + "la.attempt_number,la.submitted_at observed_at "
         + "from latest_answers la join roster r on r.student_id=la.student_id "
@@ -166,52 +167,8 @@ public class TeacherInsightsRepository {
         + "join aitutor.lessons l on l.id=ls.lesson_id and l.status='PUBLISHED' "
         + "join aitutor.topics t on t.id=l.topic_id and t.grade_id=r.grade_id "
         + "join aitutor.exercises e on e.id=la.exercise_id "
+        + "left join aitutor.mastery m on m.student_id=la.student_id and m.skill_id=sk.id "
         + "where la.is_correct=false order by la.submitted_at desc,la.attempt_id desc", classroomId);
-  }
-
-  /**
-   * One signal per student and skill that still has a wrong question: how many, the latest one, and the
-   * exercise to suggest (the latest wrong question itself when it can be assigned, otherwise another
-   * approved exercise of the skill the student has not answered correctly yet).
-   */
-  public List<Map<String, Object>> recommendationSignals(long classroomId) {
-    return db.queryForList(LATEST_ANSWERS + """
-        , wrong as (
-          select la.student_id,la.skill_id,count(*) wrong_count,max(la.submitted_at) last_wrong_at,
-            (array_agg(la.attempt_id order by la.submitted_at desc,la.attempt_id desc))[1] latest_attempt_id,
-            (array_agg(la.exercise_id order by la.submitted_at desc,la.attempt_id desc))[1] latest_exercise_id,
-            (array_agg(la.context order by la.submitted_at desc,la.attempt_id desc))[1] latest_context
-          from latest_answers la join roster r on r.student_id=la.student_id
-          join aitutor.skills sk on sk.id=la.skill_id and sk.grade_id=r.grade_id and sk.review_status='APPROVED'
-          where la.is_correct=false group by la.student_id,la.skill_id
-        )
-        select w.student_id,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,s.id skill_id,
-          s.code skill_code,s.name skill_name,coalesce(m.mastery_level,'NOT_STARTED') mastery_level,
-          w.wrong_count,w.last_wrong_at,w.latest_attempt_id,w.latest_context,
-          latest.title latest_exercise_title,ex.id exercise_id,ex.title exercise_title
-        from wrong w
-        join aitutor.users u on u.id=w.student_id and u.role='STUDENT'
-        join aitutor.skills s on s.id=w.skill_id
-        join aitutor.exercises latest on latest.id=w.latest_exercise_id
-        left join aitutor.mastery m on m.student_id=w.student_id and m.skill_id=w.skill_id
-        left join lateral (
-          select e.id,e.title from aitutor.exercises e
-          join aitutor.exercise_skills es on es.exercise_id=e.id and es.skill_id=w.skill_id
-          left join lateral (
-            select a.id,a.is_correct from aitutor.attempts a
-            where a.student_id=w.student_id and a.exercise_id=e.id and a.status='SUBMITTED'
-            order by a.submitted_at desc nulls last,a.id desc limit 1
-          ) last_attempt on true
-          where e.status='APPROVED' and exists (
-            select 1 from aitutor.lesson_exercises le join aitutor.lessons published_lesson
-              on published_lesson.id=le.lesson_id and published_lesson.status='PUBLISHED'
-            where le.exercise_id=e.id)
-          order by case when e.id=w.latest_exercise_id then 0
-              when last_attempt.id is null or last_attempt.is_correct=false then 1 else 2 end,e.id
-          limit 1
-        ) ex on true
-        order by coalesce(nullif(btrim(u.full_name),''),u.username),s.code
-        """, classroomId);
   }
 
   public List<Map<String, Object>> exerciseChoices(long skillId) {
@@ -221,59 +178,30 @@ public class TeacherInsightsRepository {
         + "where le.exercise_id=e.id and l.status='PUBLISHED') order by e.title,e.id", skillId);
   }
 
-  /** A new suggestion, or the refreshed figures of the pending one with the same key; reviewed ones are never touched. */
-  public void upsertRecommendation(String key, long teacherId, long classroomId, long studentId,
-      long skillId, long exerciseId, String reason, int wrongQuestionCount, String masteryLevel,
-      java.time.Instant observedAt) {
-    db.update("insert into aitutor.recommendations(student_id,skill_id,reason,recommendation_type,exercise_id,"
-        + "priority,status,teacher_id,classroom_id,recommendation_key,source_evidence_count,source_mastery_level,evidence_observed_at) "
-        + "values(?,?,?,'REVIEW',?,2,'PENDING',?,?,?,?,?,?) "
-        + "on conflict (recommendation_key) do update set reason=excluded.reason,exercise_id=excluded.exercise_id,"
-        + "source_evidence_count=excluded.source_evidence_count,source_mastery_level=excluded.source_mastery_level,"
-        + "evidence_observed_at=excluded.evidence_observed_at where aitutor.recommendations.status='PENDING'",
-        studentId, skillId, reason, exerciseId, teacherId, classroomId, key, wrongQuestionCount,
-        masteryLevel, Timestamp.from(observedAt));
-  }
-
   /**
-   * Pending suggestions whose basis no longer holds (the question was answered correctly, or a newer
-   * wrong answer replaced it). Reviewed suggestions are history and stay.
+   * Suggestions are never stored while they are open: they are derived from the current errors. Only a decision
+   * of the teacher is stored (as a reviewed row), keyed by the wrong answer it was about, so it also hides that
+   * suggestion until the student answers the question wrongly again.
    */
-  public int deleteStalePending(long teacherId, long classroomId, java.util.Collection<String> currentKeys) {
-    if (currentKeys.isEmpty())
-      return db.update("delete from aitutor.recommendations where teacher_id=? and classroom_id=? and status='PENDING'",
-          teacherId, classroomId);
-    var args = new java.util.ArrayList<Object>(List.of(teacherId, classroomId));
-    args.addAll(currentKeys);
-    String marks = String.join(",", java.util.Collections.nCopies(currentKeys.size(), "?"));
-    return db.update("delete from aitutor.recommendations where teacher_id=? and classroom_id=? and status='PENDING' "
-        + "and recommendation_key not in (" + marks + ")", args.toArray());
+  public long insertReview(String key, long teacherId, long classroomId, long studentId, long skillId,
+      long exerciseId, String reason, String masteryLevel, java.time.Instant observedAt, String status,
+      Long assignmentId) {
+    return db.queryForObject("insert into aitutor.recommendations(student_id,skill_id,reason,recommendation_type,"
+        + "exercise_id,priority,status,teacher_id,classroom_id,recommendation_key,source_evidence_count,"
+        + "source_mastery_level,evidence_observed_at,assignment_id,reviewed_at) "
+        + "values(?,?,?,'REVIEW',?,2,?,?,?,?,1,?,?,?,now()) returning id", Long.class,
+        studentId, skillId, reason, exerciseId, status, teacherId, classroomId, key, masteryLevel,
+        Timestamp.from(observedAt), assignmentId);
   }
 
-  public List<Map<String, Object>> recommendations(long teacherId, long classroomId) {
-    return db.queryForList("select r.id,r.student_id,coalesce(nullif(btrim(u.full_name),''),u.username) student_name,"
-        + "s.id skill_id,s.code skill_code,s.name skill_name,"
-        + "r.recommendation_type,r.reason,r.exercise_id,ex.title exercise_title,r.status,r.assignment_id,"
-        + "r.source_evidence_count,r.source_mastery_level,r.evidence_observed_at "
+  /** What the teacher has already decided for this class, newest first (history; open suggestions are not stored). */
+  public List<Map<String, Object>> reviewedRecommendations(long teacherId, long classroomId) {
+    return db.queryForList("select r.id,r.recommendation_key,r.student_id,"
+        + "coalesce(nullif(btrim(u.full_name),''),u.username) student_name,r.exercise_id,ex.title exercise_title,"
+        + "r.status,r.assignment_id,r.source_mastery_level,r.evidence_observed_at "
         + "from aitutor.recommendations r join aitutor.users u on u.id=r.student_id "
-        + "left join aitutor.skills s on s.id=r.skill_id left join aitutor.exercises ex on ex.id=r.exercise_id "
-        + "where r.teacher_id=? and r.classroom_id=? "
-        // A pending suggestion for a student who has left the class cannot be turned into work any
-        // more; reviewed ones stay as history.
-        + "and (r.status<>'PENDING' or exists(select 1 from aitutor.classroom_students cs "
-        + "where cs.classroom_id=r.classroom_id and cs.student_id=r.student_id)) "
-        + "order by case r.status when 'PENDING' then 0 else 1 end,r.created_at desc,r.id desc",
-        teacherId, classroomId);
-  }
-
-  public Map<String, Object> recommendationForUpdate(long teacherId, long recommendationId) {
-    var rows = db.queryForList("select id,student_id,skill_id,exercise_id,classroom_id,status,assignment_id "
-        + "from aitutor.recommendations where teacher_id=? and id=? for update", teacherId, recommendationId);
-    return rows.isEmpty() ? null : rows.get(0);
-  }
-
-  public void review(long recommendationId, String status, Long assignmentId) {
-    db.update("update aitutor.recommendations set status=?,assignment_id=?,reviewed_at=now() where id=?",
-        status, assignmentId, recommendationId);
+        + "left join aitutor.exercises ex on ex.id=r.exercise_id "
+        + "where r.teacher_id=? and r.classroom_id=? and r.status<>'PENDING' "
+        + "order by r.reviewed_at desc nulls last,r.id desc", teacherId, classroomId);
   }
 }
