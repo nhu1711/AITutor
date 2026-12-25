@@ -57,6 +57,26 @@ describe("Teacher campus", () => {
     expect(screen.getByText("Chưa có đủ bằng chứng lỗi cần theo dõi.")).toBeInTheDocument();
   });
 
+  it("counts only students who repeat an error as needing support (a single mistake is only watched)", async () => {
+    vi.mocked(teacherApi.classes).mockResolvedValue([
+      { id: 1, name: "Lớp fixture", classCode: "FX-1", gradeId: 1, schoolYear: null, studentCount: 3 },
+    ]);
+    vi.mocked(teacherApi.assignments).mockResolvedValue([]);
+    vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 1, students: [] });
+    const group = (patternStatus: "STABLE_PATTERN" | "POTENTIAL_DIFFICULTY", studentId: number, name: string) => ({
+      lessonId: 1, lessonCode: "L1", lessonTitle: "Đếm", errorCode: "COUNT_SKIP", errorName: "Đếm sót", patternStatus,
+      skillCodes: ["NUM-01"], occurrences: 2,
+      students: [{ studentId, fullName: name, attemptCount: patternStatus === "STABLE_PATTERN" ? 2 : 1, occurrences: 2, lastObservedAt: null }],
+    });
+    vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([group("STABLE_PATTERN", 1, "Bé Lặp"), group("POTENTIAL_DIFFICULTY", 2, "Bé Một Lần")]);
+
+    renderAt("/teacher");
+    expect(await screen.findByText("Bé Lặp")).toBeInTheDocument();
+    expect(screen.queryByText("Bé Một Lần")).not.toBeInTheDocument();
+    const metric = screen.getByRole("link", { name: /Cần hỗ trợ/ });
+    expect(within(metric).getByText("1")).toBeInTheDocument();
+  });
+
   it("invites a teacher without classes to create one", async () => {
     vi.mocked(teacherApi.classes).mockResolvedValue([]);
     renderAt("/teacher");

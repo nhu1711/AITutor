@@ -31,7 +31,7 @@ import { getInteractiveLessonByKey } from "../../learning/data/interactiveLesson
 import { TeacherExerciseSessionPreview } from "./TeacherExerciseSessionPreview";
 import { TeacherLessonAssignment } from "./TeacherLessonAssignment";
 import { teacherApi } from "../api/teacherApi";
-import { confirmSimilarAssignment, SimilarAssignmentConfirmationRequired } from "./confirmSimilarAssignment";
+import { confirmSimilarAssignment, SimilarAssignmentConfirmationRequired, similarAssignmentDetail } from "./confirmSimilarAssignment";
 import { useTeacherData } from "../hooks/useTeacher";
 import type { TeacherContent } from "../../../types/teacher";
 import { ConfirmDialog } from "../../teacher-parent/components";
@@ -421,7 +421,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
     const nextIds = state.contentIds.filter((id): id is number => typeof id === "number" && valid.has(id));
     if (!nextIds.length) return;
     setContentIds(nextIds);
-    const firstSelected = allContent.find((item) => item.id === nextIds[0]);
+    const firstSelected = allContent.find((item) => item.id === nextIds[0] && item.kind === (kind === "ASSESSMENT" ? "ASSESSMENT" : "EXERCISE"));
     setAssignmentLessonCode(typeof state.lessonCode === "string" ? state.lessonCode : firstSelected?.lessonCode ?? undefined);
     setAssignMode(kind === "ASSESSMENT" ? "EXISTING_ASSESSMENT" : "PRACTICE");
     setActiveTab("assign");
@@ -526,11 +526,13 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
   );
 
   const selectedContentItems = useMemo(() => {
-    const byId = new Map(allContent.map((item) => [item.id, item]));
+    // Exercises, assessments and materials number their ids separately, so the id alone can match the wrong item.
+    const wanted = assignMode === "EXISTING_ASSESSMENT" ? "ASSESSMENT" : "EXERCISE";
+    const byId = new Map(allContent.filter((item) => item.kind === wanted).map((item) => [item.id, item]));
     return contentIds
       .map((id) => byId.get(id))
       .filter((item): item is TeacherContent => Boolean(item));
-  }, [allContent, contentIds]);
+  }, [allContent, contentIds, assignMode]);
 
   const filteredAssignments = useMemo(() => allAssignments.filter((item) => {
     if (assignedKindFilter !== "ALL" && item.kind !== assignedKindFilter) return false;
@@ -621,6 +623,8 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
         gradeId: createGradeId,
         schoolYear: year || undefined,
       });
+      // The class list must already contain the new class, or the header context falls back to the first class.
+      await cache.invalidateQueries({ queryKey: ["teacher", "classes"] });
       setClassId(created.id);
       setName("");
       setYear("");
@@ -1655,7 +1659,7 @@ export function TeacherCorePage({ section }: { section?: CoreSection } = {}) {
             setSimilarAssignment(null);
             void action(async () => { await pending.retry(); clearAssignmentForm(); }, "Đã giao bài thành công.");
           }}>
-          {similarAssignment && <pre className="tc-similar-warning">{similarAssignment.message}</pre>}
+          {similarAssignment && <pre className="tc-similar-warning">{similarAssignmentDetail(similarAssignment.message)}</pre>}
         </ConfirmDialog>
       </div>
     </Frame>

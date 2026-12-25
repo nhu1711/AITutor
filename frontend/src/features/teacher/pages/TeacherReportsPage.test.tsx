@@ -7,7 +7,7 @@ import { TeacherReportsPage } from "./TeacherReportsPage";
 
 const campus = vi.hoisted(() => ({ value: { classId: 5 as number | null, classes: [], pendingApproval: false, setClassId: () => undefined } }));
 vi.mock("../campus/TeacherClassContext", () => ({ useTeacherCampus: () => campus.value }));
-vi.mock("../api/teacherApi", () => ({ teacherApi: { classProgress: vi.fn(), skillMastery: vi.fn(), studentLearning: vi.fn() } }));
+vi.mock("../api/teacherApi", () => ({ teacherApi: { classProgress: vi.fn(), skillMastery: vi.fn(), studentLearning: vi.fn(), difficultyGroups: vi.fn().mockResolvedValue([]) } }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); campus.value = { ...campus.value, classId: 5 }; });
 
@@ -25,7 +25,13 @@ function renderPage() {
 }
 
 describe("TeacherReportsPage", () => {
-  it("puts students needing attention first and links each to the standalone profile", async () => {
+  const group = (patternStatus: "STABLE_PATTERN" | "POTENTIAL_DIFFICULTY", studentId: number) => ({
+    lessonId: 1, lessonCode: "L1", lessonTitle: "Đếm", errorCode: "COUNT_SKIP", errorName: "Đếm sót", patternStatus, skillCodes: ["NUM-01"], occurrences: 2,
+    students: [{ studentId, fullName: `HS ${studentId}`, attemptCount: patternStatus === "STABLE_PATTERN" ? 2 : 1, occurrences: 2, lastObservedAt: "2026-12-01T00:00:00Z" }],
+  });
+
+  it("puts students who repeat an error first, like the support page, and links each to the standalone profile", async () => {
+    vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([group("STABLE_PATTERN", 2), group("POTENTIAL_DIFFICULTY", 1)]);
     vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 5, students: [
       progress(1, "Bình", { assessedSkills: 2, masteredSkills: 2, assessmentAccuracyPercent: 90 }),
       progress(2, "An", { assessedSkills: 2, masteredSkills: 0, assessmentAccuracyPercent: 30 }),
@@ -34,11 +40,22 @@ describe("TeacherReportsPage", () => {
     vi.mocked(teacherApi.skillMastery).mockResolvedValue([skill("NUM-01", "Đếm", { mastered: 1, developing: 2, notStarted: 0 })]);
     renderPage();
 
-    const links = await screen.findAllByRole("link", { name: /Cần chú ý|Thành thạo|Chưa kiểm tra/ });
+    const links = await screen.findAllByRole("link", { name: /Cần hỗ trợ|Thành thạo|Chưa kiểm tra/ });
     const students = links.filter((link) => link.getAttribute("href")?.includes("/learning"));
     expect(students.map((link) => link.textContent)).toEqual([expect.stringContaining("An"), expect.stringContaining("Cúc"), expect.stringContaining("Bình")]);
     expect(students[0]).toHaveAttribute("href", "/teacher/students/2/learning");
     expect(teacherApi.studentLearning).not.toHaveBeenCalled();
+  });
+
+  it("marks a student who finished under half of the assigned work as behind instead of mastered", async () => {
+    vi.mocked(teacherApi.classProgress).mockResolvedValue({ classroomId: 5, students: [
+      progress(1, "Nam", { assessedSkills: 1, masteredSkills: 1, assessmentAccuracyPercent: 80, assignedWork: 16, completedWork: 3 }),
+    ] });
+    vi.mocked(teacherApi.skillMastery).mockResolvedValue([]);
+    renderPage();
+
+    expect(await screen.findByText("Chậm bài")).toBeInTheDocument();
+    expect(screen.queryByText("Thành thạo")).not.toBeInTheDocument();
   });
 
   it("lists the weakest skills and filters the class progress when one is chosen", async () => {

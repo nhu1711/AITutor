@@ -10,8 +10,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 @Profile("database")
 public class TeacherCoreRepository {
-  /** Seed material (V8) whose title only repeats the lesson; Student still loads it by code, so it is hidden from the teacher library instead of deleted. */
+  /**
+   * Seed material (V8) whose title only repeats the lesson. Student still loads it by code, so it is never deleted;
+   * the teacher library hides it only while the lesson has another approved material, otherwise "Học bài" would be empty.
+   */
   private static final String HIDDEN_MATERIAL_CODE = "MAT-NUM-COUNT";
+  private static final String NOT_REDUNDANT_MATERIAL = "(m.code<>'" + HIDDEN_MATERIAL_CODE + "' or exists (select 1 "
+      + "from aitutor.lesson_materials other join aitutor.learning_materials om on om.id=other.material_id "
+      + "where other.lesson_id=lm.lesson_id and om.id<>m.id and om.status='APPROVED'))";
   private final JdbcTemplate db;
 
   public TeacherCoreRepository(JdbcTemplate db) { this.db = db; }
@@ -127,7 +133,7 @@ public class TeacherCoreRepository {
         + "join aitutor.grades g on g.id=t.grade_id "
         + "left join lateral (select s.code,s.name from aitutor.lesson_skills ls "
         + "join aitutor.skills s on s.id=ls.skill_id where ls.lesson_id=l.id order by s.code limit 1) sk on true "
-        + "where m.status='APPROVED' and m.code<>'" + HIDDEN_MATERIAL_CODE + "' and l.status='PUBLISHED' and g.id=? "
+        + "where m.status='APPROVED' and " + NOT_REDUNDANT_MATERIAL + " and l.status='PUBLISHED' and g.id=? "
         + "union all select e.id,'EXERCISE',e.code,e.title,s.grade_id,"
         + "les.subject_name,les.topic_name,les.lesson_code,les.lesson_title,"
         + "s.code,s.name,ver.exercise_type,"
@@ -180,7 +186,7 @@ public class TeacherCoreRepository {
         + "join aitutor.lesson_materials lm on lm.material_id=m.id "
         + "join aitutor.lessons l on l.id=lm.lesson_id "
         + "join aitutor.topics t on t.id=l.topic_id "
-        + "where m.id=? and m.status='APPROVED' and m.code<>'" + HIDDEN_MATERIAL_CODE + "' and l.status='PUBLISHED' "
+        + "where m.id=? and m.status='APPROVED' and " + NOT_REDUNDANT_MATERIAL + " and l.status='PUBLISHED' "
         + "and t.grade_id=? and t.status='PUBLISHED'", materialId, gradeId);
     return rows.isEmpty() ? null : rows.get(0);
   }

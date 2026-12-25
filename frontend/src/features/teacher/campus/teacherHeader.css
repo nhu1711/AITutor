@@ -74,3 +74,12 @@
 .teacher-campus.tc-v4 .tc-student-progress { background: #e6e9f7; border: 2px solid #1b2559; }
 .teacher-campus.tc-v4 .tc-student-progress i { background: #00b86b; }
 .teacher-campus.tc-v4 .tc-student-class-summary { background: #fff; border: 2.5px solid #1b2559; border-radius: 14px; }
+
+/* Confirm dialogs inside the Teacher campus: same look as the rest of V4 (the legacy button reset would strip .tp-btn) */
+.teacher-campus.tc-v4 .tp-dialog { border: 2.5px solid #1b2559; border-radius: 18px; box-shadow: 0 8px 0 #1b2559; color: #1b2559; }
+.teacher-campus.tc-v4 .tp-dialog h2 { color: #1b2559; font-weight: 900; }
+.teacher-campus.tc-v4 .tp-dialog-body { color: #1b2559; }
+.teacher-campus.tc-v4 .tp-dialog .tp-btn { min-height: 42px; padding: 8px 18px; border: 2px solid #1b2559; border-radius: 10px; font-weight: 900; white-space: nowrap; color: #1b2559; }
+.teacher-campus.tc-v4 .tp-dialog .tp-btn.is-primary { background: #ffdd1a; box-shadow: 0 4px 0 #1b2559; }
+.teacher-campus.tc-v4 .tp-dialog .tp-btn.is-ghost { background: #fff; }
+.teacher-campus.tc-v4 .tp-dialog .tp-btn.is-danger { background: #ff5a4f; color: #fff; box-shadow: 0 4px 0 #1b2559; }
