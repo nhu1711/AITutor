@@ -94,7 +94,7 @@ describe("Parent home", () => {
   it("summarises the week from real report and activities", async () => {
     renderAt("/parent");
     expect(await screen.findByRole("heading", { name: "Tuần này An học 3/7 ngày" })).toBeInTheDocument();
-    expect(screen.getByText("1/2 đã nộp")).toBeInTheDocument();
+    expect(screen.getByText("1/2 đã xong")).toBeInTheDocument();
     expect(screen.getByText("9 phút")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /đúng\. Tự làm đúng: 1, Đúng nhờ gợi ý: 1, Chưa đúng: 1/ })).toBeInTheDocument();
     expect(screen.getByText("1 gợi ý, 1 lần hỏi trợ lý AI")).toBeInTheDocument();
@@ -190,6 +190,20 @@ describe("Parent home", () => {
     fireEvent.click(screen.getByRole("button", { name: /Nguyễn Minh Khoa/ }));
     await waitFor(() => expect(screen.queryByRole("link", { name: /Quay lại/ })).not.toBeInTheDocument());
     expect(await screen.findByRole("heading", { name: /Khoa đang học gì/ })).toBeInTheDocument();
+  });
+
+  it("numbers repeated exercise names and explains a missing assignment in plain words", async () => {
+    vi.mocked(parentApi.assignmentDetail).mockResolvedValueOnce({ ...assignment({ assignmentId: 9, title: "Cộng" }), completedAt: null,
+      contentTitles: ["Cùng thêm vào", "Cùng thêm vào", "Đếm táo"], practiceAttempts: 0, practiceCorrect: 0, assessmentCorrect: null, assessmentTotal: null });
+    renderAt("/parent/assignments/9");
+    expect(await screen.findByText("Cùng thêm vào · bài 1")).toBeInTheDocument();
+    expect(screen.getByText("Cùng thêm vào · bài 2")).toBeInTheDocument();
+    expect(screen.getByText("Đếm táo")).toBeInTheDocument();
+    cleanup();
+    vi.mocked(parentApi.assignmentDetail).mockRejectedValueOnce(new Error("Assigned activity unavailable"));
+    renderAt("/parent/assignments/404");
+    expect(await screen.findByText("Không tìm thấy bài được giao này")).toBeInTheDocument();
+    expect(screen.queryByText(/Assigned activity/)).not.toBeInTheDocument();
   });
 
   it("shows the learning log grouped by day with a kind filter", async () => {

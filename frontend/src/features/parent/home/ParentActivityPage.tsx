@@ -152,7 +152,7 @@ export function ParentActivityPage() {
                   const assessments = items.filter((item) => item.kind === "ASSESSMENT");
                   const hints = practiceItems.reduce((sum, item) => sum + item.hintCount, 0);
                   const result = assessments.length
-                    ? assessments.map((item) => item.totalCount === null ? "chưa có điểm" : `đúng ${item.correctCount}/${item.totalCount} câu`).join(" · ")
+                    ? assessments.map((item) => item.totalCount === null ? "Chưa có điểm" : `Đúng ${item.correctCount}/${item.totalCount} câu`).join(" · ")
                     : `${practiceItems.length} lượt (${correct} đúng, ${wrong} chưa đúng)`;
                   const lesson = items[0].skillCodes.split(",").map((code) => code.trim()).find((code) => knownSkills.has(code));
                   const body = <><strong>{parentTitle(title)}</strong><span>{result}{hints > 0 ? ` · ${hints} gợi ý dùng` : ""}</span></>;

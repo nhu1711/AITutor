@@ -106,7 +106,7 @@ export function ParentOverviewPage() {
           <Metric to="/parent/learning" tone="gold" sticker="grade" label="Bài kiểm tra"
             value={r ? (r.assessmentAccuracyPercent === null ? `${r.completedAssessments} bài` : `${r.completedAssessments} bài · ${r.assessmentAccuracyPercent}%`) : "…"} />
           <Metric to="/parent/assignments" tone="blue" sticker="tasks" label="Bài được giao"
-            value={r ? `${r.completedWork}/${r.assignedWork} đã nộp` : "…"} />
+            value={assignments.data ? `${items.filter((item) => item.status === "COMPLETED").length}/${items.length} đã xong` : "…"} />
           <Metric to="/parent/activity" tone="rose" sticker="clock" label="Thời gian học"
             value={r ? durationLabel(r.studyTimeMs).replace(/ \d+ giây$/, "") : "…"} />
         </div>
