@@ -16,3 +16,8 @@ export async function confirmSimilarAssignment<T>(submit: (confirmed: boolean) =
     throw new SimilarAssignmentConfirmationRequired(error.message, () => submit(true));
   }
 }
+
+const SIMILAR_PREFIX = "Có bài giao tương tự:";
+
+/** The dialog title already says "Có bài giao tương tự", so show only the details. */
+export const similarAssignmentDetail = (message: string) => message.replace(SIMILAR_PREFIX, "").trim();

@@ -33,3 +33,40 @@ Assessment snapshots are immutable. Cleanup intentionally retains their complete
 After the seed, Teacher recommendations still require the teacher to press **Cập nhật từ dữ liệu thật** for each class. The seed does not insert recommendation decisions. The catalog API has no question preview for exercises or assessment sets, so the Teacher library can show exercise titles, formats, and separate selectable questions, but it cannot show the complete child interaction without a future API addition.
 
 The TuanKha practice attempts and snapshots are labelled with the demo marker in stored attempt/snapshot metadata. They are synthetic preview data and must not be treated as real student evidence. The seed does not generate AI Tutor conversations because that module is owned by Như.
+
+## Demo reset (Lớp 1A for `demo_teacher`)
+
+`demo_reset_wipe.sql` + `demo_reset_seed.sql` rebuild one small, readable class for live demos in a **single transaction**. Dates are relative to the day you run it, so run it again on the morning of every demo.
+
+```powershell
+.\database\seeds\run-demo-reset.ps1 -Mode DryRun   # prints the report, rolls back
+.\database\seeds\run-demo-reset.ps1 -Mode Apply    # commits (do not pipe the output into Select-Object -First)
+```
+
+What is wiped: only demo rows — the classes, assignments, attempts, sessions, snapshots, recommendations, AI tutor sessions, parent links and mastery of `demo_teacher` and of the demo students (`demo_hs%`, `demo_kha_tp26_%`, `demo_moi%`) and parents (`demo_parent%`). Real accounts, Kha's own class and its `[DEMO-KHA-TP26]` assignments, and the whole catalogue are untouched. The two immutability triggers are disabled inside the transaction only and re-enabled before it ends.
+
+What is built:
+
+| Account | Story |
+| --- | --- |
+| `demo_hs01` Gia Hân | mastered every skill |
+| `demo_hs02` Minh Khôi, `demo_hs07` Khánh Linh | good; Linh has one isolated mistake (watched, not flagged) |
+| `demo_hs03` Bảo Anh | repeats "chưa chọn đủ đồ vật" on NUM-01 (4 times); parent child of `demo_parent` |
+| `demo_hs04` Tuấn Kiệt, `demo_hs05` Thanh Mai | repeat a NUM-01 error (3 and 2 times) |
+| `demo_hs06` Quốc Huy | repeats "thứ tự số chưa đúng" on NUM-04 (5 times) |
+| `demo_hs08` Nhật Nam | fell behind (3 of 16 pieces of work done) |
+| `demo_hs09` Thảo Vy | relies on hints, NUM-05 still developing |
+| `demo_hs10`–`demo_hs13` | not in any class: used live for "Thêm học sinh" and for the new class |
+| `demo_parent` / `demo_parent2` | parent with one linked child / parent with no child (link by code live) |
+
+Eight lessons of topics 1 and 2 (NUM-01…NUM-07 and NUM-14) are assigned to the nine students as practice + assessment (16 assignments). **Nothing from topic 3 onwards is assigned**, so assigning "Chục và đơn vị" live raises no similar-assignment warning (BR-19).
+
+Every demo account uses the shared demo password the team already knows; no password is stored in the repository. After the reset, start the backend (`SPRING_PROFILES_ACTIVE=database`), then create the recommendation lists through the real API:
+
+```powershell
+$env:DEMO_PASSWORD = '<the shared demo password>'
+.\database\seeds\refresh-demo-recommendations.ps1            # presses "Cập nhật" and hands Quốc Huy a review assignment
+.\database\seeds\refresh-demo-recommendations.ps1 -SkipApprove   # only press "Cập nhật"
+```
+
+Login is limited to 10 attempts per 15 minutes per account (in memory); restart the backend to clear it.

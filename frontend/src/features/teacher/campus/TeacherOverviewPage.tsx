@@ -94,7 +94,8 @@ export function TeacherOverviewPage() {
   const support = useMemo(() => {
     const byStudent = new Map<number, { name: string; lessonId: number; lesson: string; error: string; occurrences: number }>();
     for (const group of difficulty.data ?? []) {
-      if (isRecogniserError(group.errorCode)) continue;
+      // BR-08: one wrong answer is only worth watching, so only a repeated error counts as "needs support".
+      if (group.patternStatus !== "STABLE_PATTERN" || isRecogniserError(group.errorCode)) continue;
       for (const student of group.students) {
         const known = byStudent.get(student.studentId);
         if (!known || student.occurrences > known.occurrences) {

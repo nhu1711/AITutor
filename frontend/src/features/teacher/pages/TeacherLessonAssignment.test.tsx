@@ -50,6 +50,9 @@ it("shows the selected lesson's real activity preview and assigns the selected s
   expect(await screen.findByRole("heading", { name: "Cùng đếm quả táo" })).toBeInTheDocument();
   expect(screen.getByLabelText("Lớp nhận bài")).toHaveValue("10");
   expect(screen.queryByText(/bài luyện tập sẽ được giao cùng lúc/)).not.toBeInTheDocument();
+  // The deadline is pre-filled (three days ahead, 20:00) so the class can be assigned in one click, and it stays editable.
+  expect((screen.getByLabelText("Hạn hoàn thành") as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}T20:00$/);
+  expect(screen.getByRole("button", { name: "Giao bài cho lớp" })).toBeEnabled();
   fireEvent.change(screen.getByLabelText("Hạn hoàn thành"), { target: { value: "2099-01-01T10:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Giao bài cho lớp" }));
   expect(onAssign).toHaveBeenCalledWith("PRACTICE", "Luyện tập: Đếm đối tượng trong phạm vi 10", [1, 2], "2099-01-01T10:00");
@@ -75,4 +78,19 @@ it("blocks a selection that mixes lesson codes instead of offering it for assign
   expect(screen.getByRole("heading", { name: "Nội dung không cùng bài học" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Giao bài cho lớp" })).not.toBeInTheDocument();
   expect(onAssign).not.toHaveBeenCalled();
+});
+
+it("ignores a material or assessment that shares a numeric id with the selected exercises", () => {
+  vi.mocked(teacherApi.contentPreview).mockResolvedValue({ id: 1, kind: "EXERCISE", title: "Câu hỏi", questions: [] });
+  renderAssignment({
+    initialLessonCode: "L1", initialContentIds: [1, 2],
+    content: [
+      { id: 1, code: "M1", kind: "MATERIAL", title: "Học liệu bài khác", gradeId: 1, lessonCode: "L2" },
+      { id: 2, code: "A2", kind: "ASSESSMENT", title: "Kiểm tra bài khác", gradeId: 1, lessonCode: "L2" },
+      { id: 1, code: "Q1", kind: "EXERCISE", title: "Đếm đối tượng trong phạm vi 10", gradeId: 1, lessonCode: "L1" },
+      { id: 2, code: "Q2", kind: "EXERCISE", title: "Chạm đếm ngôi sao", gradeId: 1, lessonCode: "L1" },
+    ],
+  });
+  expect(screen.queryByText("Nội dung không cùng bài học")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Giao bài cho lớp" })).toBeInTheDocument();
 });

@@ -4,6 +4,7 @@ import { Award, ClipboardCheck, Sparkles, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import type { TeacherProgressFilters, TeacherSkillMastery, TeacherStudentProgress } from "../../../types/teacher";
 import { teacherApi } from "../api/teacherApi";
+import { studentsNeedingSupport } from "../campus/supportErrors";
 import { useTeacherCampus } from "../campus/TeacherClassContext";
 import { TeacherCat, TeacherPageHeader } from "../campus/TeacherPageHeader";
 import { stripSkillCode } from "../campus/TeacherVisuals";
@@ -16,18 +17,21 @@ function localDateBoundary(value: string, addDays = 0) {
   return new Date(year, month - 1, day + addDays).toISOString();
 }
 
-type Status = "attention" | "progress" | "mastered" | "unassessed";
+type Status = "attention" | "behind" | "progress" | "mastered" | "unassessed";
 const STATUS: Record<Status, { label: string; order: number }> = {
-  attention: { label: "Cần chú ý", order: 0 },
-  progress: { label: "Đang tiến bộ", order: 1 },
-  unassessed: { label: "Chưa kiểm tra", order: 2 },
-  mastered: { label: "Thành thạo", order: 3 },
+  attention: { label: "Cần hỗ trợ", order: 0 },
+  behind: { label: "Chậm bài", order: 1 },
+  progress: { label: "Đang tiến bộ", order: 2 },
+  unassessed: { label: "Chưa kiểm tra", order: 3 },
+  mastered: { label: "Thành thạo", order: 4 },
 };
 
-/** Same threshold as the student list: a class assessment below 50% needs the teacher's attention. */
-function statusOf(student: TeacherStudentProgress): Status {
+/** "Cần hỗ trợ" means the same as on the support page: the student repeats the same error. */
+function statusOf(student: TeacherStudentProgress, needSupport: Set<number>): Status {
+  if (needSupport.has(student.studentId)) return "attention";
+  // A student who finished under half of a real workload is behind, whatever the few results look like.
+  if (student.assignedWork >= 4 && student.completedWork / student.assignedWork < 0.5) return "behind";
   if (student.assessedSkills === 0) return "unassessed";
-  if (student.assessmentAccuracyPercent !== null && student.assessmentAccuracyPercent < 50) return "attention";
   return student.masteredSkills >= student.assessedSkills ? "mastered" : "progress";
 }
 
@@ -66,9 +70,11 @@ export function TeacherReportsPage() {
     enabled: enabled && !invalidPeriod,
   });
   const skills = useQuery({ queryKey: ["teacher", "skill-mastery", classId], queryFn: () => teacherApi.skillMastery(classId ?? 0), enabled });
+  const difficulty = useQuery({ queryKey: ["teacher", "difficulty-groups", classId], queryFn: () => teacherApi.difficultyGroups(classId ?? 0), enabled });
+  const needSupport = useMemo(() => studentsNeedingSupport(difficulty.data ?? []), [difficulty.data]);
 
   const students = useMemo(() => [...(progress.data?.students ?? [])].sort((a, b) =>
-    STATUS[statusOf(a)].order - STATUS[statusOf(b)].order || a.fullName.localeCompare(b.fullName, "vi")), [progress.data?.students]);
+    STATUS[statusOf(a, needSupport)].order - STATUS[statusOf(b, needSupport)].order || a.fullName.localeCompare(b.fullName, "vi")), [progress.data?.students, needSupport]);
   const summary = useMemo(() => {
     const all = progress.data?.students ?? [];
     const accuracy = all.map((item) => item.assessmentAccuracyPercent).filter((value): value is number => value !== null);
@@ -76,10 +82,10 @@ export function TeacherReportsPage() {
       assigned: all.reduce((sum, item) => sum + item.assignedWork, 0),
       completed: all.reduce((sum, item) => sum + item.completedWork, 0),
       accuracy: accuracy.length ? Math.round(accuracy.reduce((sum, value) => sum + value, 0) / accuracy.length) : null,
-      mastered: all.filter((item) => statusOf(item) === "mastered").length,
-      attention: all.filter((item) => statusOf(item) === "attention").length,
+      mastered: all.filter((item) => statusOf(item, needSupport) === "mastered").length,
+      attention: all.filter((item) => statusOf(item, needSupport) === "attention").length,
     };
-  }, [progress.data?.students]);
+  }, [progress.data?.students, needSupport]);
   const weakSkills = useMemo(() => (skills.data ?? [])
     .filter((item) => item.totalStudents > item.notStarted)
     .sort((a, b) => (a.mastered + a.nearlyMastered) / a.totalStudents - (b.mastered + b.nearlyMastered) / b.totalStudents), [skills.data]);
@@ -121,7 +127,7 @@ export function TeacherReportsPage() {
           <div className="tv4-tile"><ClipboardCheck aria-hidden="true" size={22} /><strong>{summary.completed}/{summary.assigned}</strong><span>Bài giao đã làm · {percent}%</span></div>
           <div className="tv4-tile"><Sparkles aria-hidden="true" size={22} /><strong>{summary.accuracy === null ? "—" : `${summary.accuracy}%`}</strong><span>Kiểm tra đúng trung bình</span></div>
           <div className="tv4-tile"><Award aria-hidden="true" size={22} /><strong>{summary.mastered}</strong><span>Em thành thạo</span></div>
-          <Link className="tv4-tile tv4-tile--alert" to="/teacher/errors"><TeacherCat seed={7} className="tv4-cat" /><strong>{summary.attention}</strong><span>Em cần chú ý</span></Link>
+          <Link className="tv4-tile tv4-tile--alert" to="/teacher/errors"><TeacherCat seed={7} className="tv4-cat" /><strong>{summary.attention}</strong><span>Em cần hỗ trợ</span></Link>
         </div>
 
         <section className="tv4-skills">
@@ -145,7 +151,7 @@ export function TeacherReportsPage() {
           <div className="tv4-block-head"><h2>Học sinh</h2>
             {chosenSkill && <button type="button" className="tv4-focus" onClick={() => setSkillCode("")}>{stripSkillCode(chosenSkill.skillName)}<X aria-hidden="true" size={15} /></button>}</div>
           <ul className="tv4-report-grid">{students.map((student) => {
-            const status = statusOf(student);
+            const status = statusOf(student, needSupport);
             return <li key={student.studentId}>
               <Link className={`tv4-report-card is-${status}`} to={`/teacher/students/${student.studentId}/learning`} state={{ from: `${location.pathname}${location.search}` }}>
                 <span className="tv4-report-top"><TeacherCat seed={student.studentId} className="tv4-cat" /><span className="tv4-report-name">{student.fullName}</span></span>

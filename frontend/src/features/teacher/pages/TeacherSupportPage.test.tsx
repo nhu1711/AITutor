@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -47,6 +47,39 @@ describe("TeacherSupportPage", () => {
     expect(await screen.findByRole("checkbox", { name: "Chọn An Nhiên" })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: /Giao ôn tập/ }));
     await waitFor(() => expect(teacherApi.reviewRecommendationGroup).toHaveBeenCalledWith(1, { recommendationIds: [11, 12], decision: "ACCEPTED" }, false));
+  });
+
+  it("counts only students who repeat an error and marks single mistakes as 'watch' (BR-08)", async () => {
+    vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([
+      group("ORDER_WRONG_POSITION", "Thứ tự số chưa đúng", [student(1, "An Nhiên")]),
+      { ...group("ORDER_WRONG_POSITION", "Thứ tự số chưa đúng", [{ ...student(2, "Bảo Anh"), attemptCount: 1 }]), patternStatus: "POTENTIAL_DIFFICULTY" as const },
+      { ...group("ORDER_GAP", "Bỏ sót số", [{ ...student(3, "Chi Mai"), attemptCount: 1 }]), lessonId: 8, patternStatus: "POTENTIAL_DIFFICULTY" as const },
+    ]);
+    vi.mocked(teacherApi.evidenceGroups).mockResolvedValue([]);
+    vi.mocked(teacherApi.recommendations).mockResolvedValue([rec(11, 1, "An Nhiên")]);
+
+    renderPage();
+    expect(await screen.findByText("⚠ 1 em cần giúp")).toBeInTheDocument();
+    expect(screen.getByText("1 em · 1 bài")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Xem nhóm/ }));
+    expect(await screen.findByText("Mới sai 1 lần, cần theo dõi thêm")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Chọn Bảo Anh" })).toBeDisabled();
+  });
+
+  it("switches to a by-student view and opens one student's page", async () => {
+    vi.mocked(teacherApi.difficultyGroups).mockResolvedValue([
+      group("ORDER_WRONG_POSITION", "Thứ tự số chưa đúng", [student(1, "An Nhiên"), student(2, "Bảo Anh")]),
+      { ...group("ORDER_GAP", "Bỏ sót số", [student(1, "An Nhiên")]), lessonId: 8, lessonTitle: "Điền số" },
+    ]);
+    vi.mocked(teacherApi.evidenceGroups).mockResolvedValue([]);
+    vi.mocked(teacherApi.recommendations).mockResolvedValue([rec(11, 1, "An Nhiên")]);
+
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Theo học sinh/ }));
+    const cards = await screen.findAllByRole("link", { name: /Xem em này/ });
+    expect(cards.map((card) => card.getAttribute("href"))).toEqual(["/teacher/errors/students/1", "/teacher/errors/students/2"]);
+    expect(within(cards[0]).getByText("2 bài cần ôn")).toBeInTheDocument();
+    expect(within(cards[0]).getByText("1 đề xuất ôn tập")).toBeInTheDocument();
   });
 
   it("lets the teacher swap the review exercise and shows who already got one", async () => {

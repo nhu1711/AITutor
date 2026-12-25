@@ -58,6 +58,15 @@ function TeacherAssignmentActivityCard({ item, classId, index, kind }: {
   </article>;
 }
 
+/** Suggested deadline for the date field: three days from now at 20:00 local time, which the teacher can still change. */
+function defaultDueInput() {
+  const due = new Date();
+  due.setDate(due.getDate() + 3);
+  due.setHours(20, 0, 0, 0);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${due.getFullYear()}-${pad(due.getMonth() + 1)}-${pad(due.getDate())}T${pad(due.getHours())}:${pad(due.getMinutes())}`;
+}
+
 export function TeacherLessonAssignment({ curriculum, content, classes, selectedClassId, studentCount, busy, initialLessonCode, initialKind, initialContentIds, onClassChange, onChooseFromLibrary, onAssign }: {
   curriculum: TeacherCurriculumLesson[];
   content: TeacherContent[];
@@ -72,9 +81,11 @@ export function TeacherLessonAssignment({ curriculum, content, classes, selected
   onChooseFromLibrary: () => void;
   onAssign: (kind: AssignmentKind, title: string, ids: number[], due: string) => void;
 }) {
-  const [due, setDue] = useState("");
+  const [due, setDue] = useState(defaultDueInput);
+  // Ids repeat across exercises, assessments and materials, so look each one up within the kind being assigned.
+  const wantedKind = initialKind ? (initialKind === "ASSESSMENT" ? "ASSESSMENT" : "EXERCISE") : undefined;
   const selected = initialContentIds
-    .map((id) => content.find((item) => item.id === id))
+    .map((id) => content.find((item) => item.id === id && (!wantedKind || item.kind === wantedKind)))
     .filter((item): item is TeacherContent => Boolean(item));
   const selectedLessonCode = selected.find((item) => item.lessonCode)?.lessonCode ?? initialLessonCode;
   const lesson = curriculum.find((item) => item.code === selectedLessonCode);
