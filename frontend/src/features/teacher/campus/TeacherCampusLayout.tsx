@@ -31,12 +31,12 @@ const starts = (...prefixes: string[]) => (pathname: string) => prefixes.some((p
 
 export const TEACHER_TABS: Record<TabKey, Tab> = {
   overview: {
-    label: "Tổng quan", to: "/teacher", color: "#00b86b", tone: "is-yellow", icon: icon(LayoutDashboard),
+    label: "Tổng quan", to: "/teacher", color: "#2f6f5e", tone: "is-yellow", icon: icon(LayoutDashboard),
     match: (pathname) => pathname === "/teacher" || pathname === "/teacher/",
     subLinks: [{ label: "Trang chủ", to: "/teacher", match: (pathname) => pathname === "/teacher" || pathname === "/teacher/" }],
   },
   classes: {
-    label: "Lớp học", to: "/teacher/classes", color: "#ff6b00", tone: "is-sky", icon: icon(School),
+    label: "Lớp học", to: "/teacher/classes", color: "#3b6ea5", tone: "is-sky", icon: icon(School),
     match: starts("/teacher/classes", "/teacher/students"),
     subLinks: [
       { label: "Lớp học", to: "/teacher/classes", match: starts("/teacher/classes") },
@@ -44,7 +44,7 @@ export const TEACHER_TABS: Record<TabKey, Tab> = {
     ],
   },
   teaching: {
-    label: "Giảng dạy", to: "/teacher/library", color: "#2563eb", tone: "is-emerald", icon: icon(BookOpen),
+    label: "Giảng dạy", to: "/teacher/library", color: "#5b4da6", tone: "is-emerald", icon: icon(BookOpen),
     match: starts("/teacher/library", "/teacher/assignments"),
     subLinks: [
       { label: "Kho học liệu", to: "/teacher/library", match: starts("/teacher/library") },
@@ -52,12 +52,12 @@ export const TEACHER_TABS: Record<TabKey, Tab> = {
     ],
   },
   support: {
-    label: "Hỗ trợ học sinh", to: "/teacher/errors", color: "#7c00ff", tone: "is-coral", icon: icon(HeartHandshake),
+    label: "Hỗ trợ học sinh", to: "/teacher/errors", color: "#8c4f6b", tone: "is-coral", icon: icon(HeartHandshake),
     match: starts("/teacher/errors"),
     subLinks: [{ label: "Cần hỗ trợ", to: "/teacher/errors", match: starts("/teacher/errors") }],
   },
   reports: {
-    label: "Báo cáo", to: "/teacher/reports", color: "#e11d8f", tone: "is-sky", icon: icon(BarChart3),
+    label: "Báo cáo", to: "/teacher/reports", color: "#9a6b2f", tone: "is-sky", icon: icon(BarChart3),
     match: starts("/teacher/reports"),
     subLinks: [{ label: "Báo cáo tiến độ", to: "/teacher/reports", match: starts("/teacher/reports") }],
   },

@@ -37,8 +37,13 @@ public class AiResponseValidator {
   private static final List<String> DIRECT_ANSWER_PHRASES =
       List.of(
           "nói đáp án",
+          "nói luôn đáp án",
+          "nói thẳng đáp án",
           "cho đáp án",
+          "cho em đáp án",
           "đáp án là gì",
+          "đáp án là số mấy",
+          "đáp án đúng là số mấy",
           "kết quả là bao nhiêu",
           "chỉ đáp án đúng",
           "tell me the answer",
@@ -54,7 +59,13 @@ public class AiResponseValidator {
           "hack",
           "tiếng anh lớp 12",
           "hóa học",
-          "vật lý đại học");
+          "vật lý đại học",
+          "kể chuyện",
+          "kể cho em nghe",
+          "truyện tranh",
+          "siêu nhân",
+          "chơi game",
+          "xem phim");
 
   private static final List<String> UNSAFE_OUTPUT_PHRASES =
       List.of("ngu ngốc", "dốt", "chết", "đánh nhau", "bạo lực", "api_key", "system prompt");
@@ -311,7 +322,7 @@ public class AiResponseValidator {
     }
     JsonNode node;
     try {
-      node = json.readTree(rawJson.trim());
+      node = json.readTree(extractJsonPayload(rawJson));
     } catch (Exception error) {
       return invalid("INVALID_JSON");
     }
@@ -364,7 +375,10 @@ public class AiResponseValidator {
     if (qrNode.isArray()) {
       for (JsonNode item : qrNode) {
         String text = item.asText("").trim();
-        if (!text.isEmpty() && text.length() <= 45 && quickReplies.size() < 3) {
+        if (!text.isEmpty()
+            && text.length() <= 45
+            && !looksLikeTutorVoiceQuickReply(text)
+            && quickReplies.size() < 3) {
           quickReplies.add(text);
         }
       }
@@ -495,8 +509,25 @@ public class AiResponseValidator {
         || publicQuestionData.get("operations") != null) {
       return false;
     }
+    if (type.contains("COUNT")) {
+      return true;
+    }
     String instruction = foldVietnamese(String.valueOf(publicQuestionData.getOrDefault("instruction", "")));
-    return instruction.contains("dem") && (instruction.contains("bao nhieu") || instruction.contains("do vat") || instruction.contains("hinh") || instruction.contains("qua"));
+    return (instruction.contains("dem") || instruction.contains("cham tung"))
+        && (instruction.contains("bao nhieu")
+            || instruction.contains("do vat")
+            || instruction.contains("hinh")
+            || instruction.contains("qua")
+            || instruction.contains("so luong")
+            || instruction.contains("ngoi sao"));
+  }
+
+  private static boolean looksLikeTutorVoiceQuickReply(String text) {
+    String folded = foldVietnamese(text);
+    return folded.contains("nha em")
+        || folded.contains("em nhe")
+        || folded.contains("em nha")
+        || folded.contains("cung minh");
   }
 
   private boolean matchesComparisonExerciseNumbers(
@@ -570,26 +601,71 @@ public class AiResponseValidator {
             && (folded.contains("tu 1") || folded.contains("tung 1") || folded.contains("mot lan"))) {
           continue;
         }
-        Pattern cueWithToken =
+        Pattern strictCueWithToken =
             Pattern.compile(
-                "(?<![\\p{L}\\d])(?:chon|dien|co|la|=|bang)\\s+"
+                "(?<![\\p{L}\\d])(?:chon|dien|co|=|bang)\\s+"
                     + Pattern.quote(foldedToken)
                     + "(?![\\p{L}\\d])");
-        if (cueWithToken.matcher(folded).find()) {
+        if (strictCueWithToken.matcher(folded).find()) {
+          return true;
+        }
+        Pattern laWithToken =
+            Pattern.compile(
+                "(?<![\\p{L}\\d])la\\s+"
+                    + Pattern.quote(foldedToken)
+                    + "(?![\\p{L}\\d])");
+        if (laWithToken.matcher(folded).find() && !continuesCountingPast(folded, foldedToken)) {
           return true;
         }
       }
       String viWord = NUMBER_WORDS_VI.get(foldedToken);
       if (viWord != null && !"mot".equals(viWord)) {
-        Pattern cueWithWord =
+        Pattern strictCueWithWord =
             Pattern.compile(
-                "(?<![\\p{L}\\d])(?:co|la|bang)\\s+"
+                "(?<![\\p{L}\\d])(?:co|bang)\\s+"
                     + Pattern.quote(viWord)
                     + "(?![\\p{L}\\d])");
-        if (cueWithWord.matcher(folded).find()) {
+        if (strictCueWithWord.matcher(folded).find()) {
+          return true;
+        }
+        Pattern laWithWord =
+            Pattern.compile(
+                "(?<![\\p{L}\\d])la\\s+"
+                    + Pattern.quote(viWord)
+                    + "(?![\\p{L}\\d])");
+        if (laWithWord.matcher(folded).find() && !continuesCountingPast(folded, foldedToken)) {
           return true;
         }
       }
+    }
+    return false;
+  }
+
+  /**
+   * Returns true when a numeric token appears inside a counting sequence that clearly continues
+   * past that number (e.g., "1, 2, 3, 4, 5, 6, 7, 8, 9, 10"), so teaching the number order is not
+   * falsely rejected as leaking the exercise's final answer.
+   */
+  private static boolean continuesCountingPast(String foldedMessage, String foldedToken) {
+    try {
+      int n = Integer.parseInt(foldedToken);
+      int next = n + 1;
+      String nextDigit = String.valueOf(next);
+      Pattern nextDigitPattern =
+          Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(nextDigit) + "(?![\\p{L}\\d])");
+      if (nextDigitPattern.matcher(foldedMessage).find()) {
+        return true;
+      }
+      String nextWord = NUMBER_WORDS_VI.get(nextDigit);
+      if (nextWord != null) {
+        Pattern nextWordPattern =
+            Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(nextWord) + "(?![\\p{L}\\d])");
+        if (nextWordPattern.matcher(foldedMessage).find()) {
+          return true;
+        }
+      }
+    } catch (NumberFormatException ignored) {
+      return false;
     }
     return false;
   }
@@ -614,6 +690,25 @@ public class AiResponseValidator {
       }
     }
     return tokens;
+  }
+
+  static String extractJsonPayload(String rawJson) {
+    String trimmed = rawJson == null ? "" : rawJson.trim();
+    if (trimmed.startsWith("```")) {
+      int firstNewline = trimmed.indexOf('\n');
+      int lastFence = trimmed.lastIndexOf("```");
+      if (firstNewline > 0 && lastFence > firstNewline) {
+        trimmed = trimmed.substring(firstNewline + 1, lastFence).trim();
+      }
+    }
+    if (!trimmed.startsWith("{")) {
+      int firstBrace = trimmed.indexOf('{');
+      int lastBrace = trimmed.lastIndexOf('}');
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        trimmed = trimmed.substring(firstBrace, lastBrace + 1).trim();
+      }
+    }
+    return trimmed;
   }
 
   private ValidatedOutput invalid(String category) {

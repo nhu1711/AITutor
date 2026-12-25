@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { CatemyAvatarSvg } from "../../../components/ui/CatemyMascot";
 import { adminAuthApi } from "../api/adminAuthApi";
 import "../pages/admin.css";
 
@@ -85,11 +86,10 @@ export function AdminLayout({ children }: PropsWithChildren) {
       <div className="admin-shell">
         <header className="admin-mobile-bar">
           <div className="admin-brand">
-            <img
-              className="admin-brand-logo"
-              src="/images/catemy-logov2.png"
-              alt="Catemy Quản trị"
-            />
+            <span className="admin-brand-mark" aria-label="Catemy Quản trị">
+              <CatemyAvatarSvg className="admin-brand-logo" aria-hidden="true" />
+              <span className="admin-brand-name">CATEMY</span>
+            </span>
             <span className="admin-mfa-badge">
               <ShieldCheck aria-hidden="true" size={14} />
               MFA
@@ -117,11 +117,10 @@ export function AdminLayout({ children }: PropsWithChildren) {
         <aside className={`admin-sidebar ${sidebarOpen ? "is-open" : ""}`}>
           <div className="admin-sidebar-top">
             <div className="admin-brand">
-              <img
-                className="admin-brand-logo"
-                src="/images/catemy-logov2.png"
-                alt="Catemy Quản trị"
-              />
+              <span className="admin-brand-mark" aria-label="Catemy Quản trị">
+                <CatemyAvatarSvg className="admin-brand-logo" aria-hidden="true" />
+                <span className="admin-brand-name">CATEMY</span>
+              </span>
               <span className="admin-mfa-badge">
                 <ShieldCheck aria-hidden="true" size={13} />
                 ADMIN · MFA

@@ -1,6 +1,7 @@
 package com.aitutor.modules.aitutor.service;
 
 import java.util.List;
+import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -14,12 +15,35 @@ public class TutoringStrategyEngine {
       List<String> allowedStrategies,
       int previousTries,
       List<String> recentErrorCodes) {
+    return decide(
+        requestType,
+        currentSupportLevel,
+        maxSupportLevel,
+        allowedStrategies,
+        previousTries,
+        recentErrorCodes,
+        null);
+  }
+
+  public StrategyDecision decide(
+      String requestType,
+      int currentSupportLevel,
+      int maxSupportLevel,
+      List<String> allowedStrategies,
+      int previousTries,
+      List<String> recentErrorCodes,
+      String studentMessage) {
     int clampedMax = Math.max(1, Math.min(3, maxSupportLevel));
     int targetLevel;
     if ("NEXT_STEP".equals(requestType)) {
       targetLevel = Math.min(clampedMax, Math.max(1, currentSupportLevel + 1));
     } else if ("STUDENT_REPLY".equals(requestType)) {
-      targetLevel = Math.min(clampedMax, Math.max(1, currentSupportLevel));
+      if (studentIndicatesStuck(studentMessage)) {
+        targetLevel =
+            currentSupportLevel == 0 ? 1 : Math.min(clampedMax, currentSupportLevel + 1);
+      } else {
+        targetLevel = Math.min(clampedMax, Math.max(1, currentSupportLevel));
+      }
     } else {
       // HINT_REQUEST
       targetLevel =
@@ -60,5 +84,19 @@ public class TutoringStrategyEngine {
                         : "GUIDING_QUESTION");
 
     return new StrategyDecision(targetLevel, chosen);
+  }
+
+  private static boolean studentIndicatesStuck(String studentMessage) {
+    if (studentMessage == null || studentMessage.isBlank()) return false;
+    String lower = studentMessage.trim().toLowerCase(Locale.ROOT);
+    return lower.contains("không biết")
+        || lower.contains("ko biết")
+        || lower.contains("chưa hiểu")
+        || lower.contains("không hiểu")
+        || lower.contains("làm mẫu")
+        || lower.contains("từng bước")
+        || lower.contains("ví dụ")
+        || lower.contains("quên")
+        || lower.contains("khó");
   }
 }

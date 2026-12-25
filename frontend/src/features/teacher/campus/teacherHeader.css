@@ -13,12 +13,12 @@
 .teacher-campus.tc-v4 .horizon { display: none; }
 
 /* ===== Student-style theme for every Teacher page (loaded with the layout; 3-class selectors win over page CSS) ===== */
-.teacher-campus.tc-v4 { --ink: #1b2559; --purple: #7c00ff; --lav: #f1ebff; --border: #1b2559; --muted: #55608a; font-weight: 600; }
-.teacher-campus.tc-v4[data-tab="overview"] { background: linear-gradient(135deg, #c21fff 0%, #7a3bff 100%); }
-.teacher-campus.tc-v4[data-tab="classes"]  { background: linear-gradient(135deg, #00d2ff 0%, #00e8a5 100%); }
-.teacher-campus.tc-v4[data-tab="teaching"] { background: linear-gradient(135deg, #c21fff 0%, #7a3bff 100%); }
-.teacher-campus.tc-v4[data-tab="support"]  { background: linear-gradient(135deg, #7c00ff 0%, #b44dff 100%); }
-.teacher-campus.tc-v4[data-tab="reports"]  { background: linear-gradient(135deg, #ffe01b 0%, #ffd000 100%); }
+.teacher-campus.tc-v4 { --ink: #1b2559; --purple: #5b4da6; --lav: #f1effa; --border: #1b2559; --muted: #55608a; font-weight: 600; }
+.teacher-campus.tc-v4[data-tab="overview"] { background: linear-gradient(180deg, #edf6f3 0%, #f7faf9 100%); }
+.teacher-campus.tc-v4[data-tab="classes"]  { background: linear-gradient(180deg, #eef4fb 0%, #f7f9fc 100%); }
+.teacher-campus.tc-v4[data-tab="teaching"] { background: linear-gradient(180deg, #f1effa 0%, #f8f7fc 100%); }
+.teacher-campus.tc-v4[data-tab="support"]  { background: linear-gradient(180deg, #f8eff4 0%, #fbf7f9 100%); }
+.teacher-campus.tc-v4[data-tab="reports"]  { background: linear-gradient(180deg, #fbf5ea 0%, #fcfaf6 100%); }
 .teacher-campus.tc-v4 main { display: block; }
 .teacher-campus.tc-v4 #page { display: grid; gap: 18px; align-content: start; }
 
@@ -32,8 +32,8 @@
 .tv4-header-action { display: flex; gap: 10px; flex-wrap: wrap; }
 .tv4-cat { width: 48px; height: 48px; border-radius: 12px; border: 2px solid #1b2559; flex: none; }
 .tv4-cat--lg { width: 56px; height: 56px; }
-.tv4-sub { margin: -6px 4px 0; color: #fff; font-weight: 700; }
-.teacher-campus.tc-v4[data-tab="reports"] .tv4-sub { color: #1b2559; }
+.tv4-sub { margin: -6px 4px 0; color: #424d78; font-weight: 700; }
+.teacher-campus.tc-v4[data-tab="reports"] .tv4-sub { color: #424d78; }
 
 /* Buttons: yellow with the navy bottom edge */
 .tv4-btn, .teacher-campus.tc-v4 .button, .teacher-campus.tc-v4 .btn.primary, .teacher-campus.tc-v4 a.btn.primary {

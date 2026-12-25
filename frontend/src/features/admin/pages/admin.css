@@ -117,9 +117,24 @@
   gap: 0.55rem;
 }
 
+.admin-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 .admin-brand-logo {
-  height: 28px;
-  width: auto;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.admin-brand-name {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--adm-ink);
+  line-height: 1;
 }
 
 .admin-mfa-badge {

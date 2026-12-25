@@ -316,7 +316,8 @@ public class AiTutorService {
             config.maxSupportLevel(),
             config.allowedStrategies(),
             prevTries,
-            recentErrors);
+            recentErrors,
+            studentMsg);
 
     // BR-18 Emergency check #1 (before LLM call)
     if (configService.isEmergencyDisabled()) {
@@ -359,7 +360,15 @@ public class AiTutorService {
           requestType,
           decision.supportLevel(),
           currentLevel,
-          config);
+          config,
+          0,
+          null,
+          studentMsg,
+          true,
+          str(ctx.get("skill_code")),
+          publicQuestion,
+          privateAnswerKey,
+          existingInteractions);
     }
 
     String providerTokenUsageJson = encode(providerResponse.tokenUsage());
@@ -385,6 +394,34 @@ public class AiTutorService {
             config.allowedStrategies(),
             publicQuestion,
             privateAnswerKey);
+
+    // Retry up to 3 times (4 total attempts) with a targeted self-correction instruction before
+    // ever falling back, so the student receives a live Gemini response whenever the API is healthy.
+    if (!validated.valid()
+        && isRetryableValidationFailure(validated.failureCategory())
+        && !(("ANSWER_LEAKAGE".equals(validated.failureCategory()))
+            && validator.studentMentionedAnswerAttempt(studentMsg))
+        && !configService.isEmergencyDisabled()) {
+      for (int retryAttempt = 1; retryAttempt <= 3 && !validated.valid(); retryAttempt++) {
+        if (configService.isEmergencyDisabled()) break;
+        var correctiveReq = buildSelfCorrectionRequest(promptReq, validated.failureCategory());
+        try {
+          var retryResponse = provider.generate(correctiveReq);
+          var retryValidated =
+              validator.validateProviderOutput(
+                  retryResponse.rawJson(),
+                  decision.supportLevel(),
+                  config.allowedStrategies(),
+                  publicQuestion,
+                  privateAnswerKey);
+          providerResponse = retryResponse;
+          providerTokenUsageJson = encode(retryResponse.tokenUsage());
+          validated = retryValidated;
+        } catch (Exception ignored) {
+          break;
+        }
+      }
+    }
 
     if (!validated.valid()) {
       logSafe(
@@ -437,7 +474,13 @@ public class AiTutorService {
           currentLevel,
           config,
           providerResponse.latencyMs(),
-          providerTokenUsageJson);
+          providerTokenUsageJson,
+          studentMsg,
+          false,
+          str(ctx.get("skill_code")),
+          publicQuestion,
+          privateAnswerKey,
+          existingInteractions);
     }
 
     int updatedLevel = Math.max(currentLevel, validated.supportLevel());
@@ -476,17 +519,53 @@ public class AiTutorService {
 
     AiVisualAid resolvedVisualAid = validated.visualAid();
     boolean steppingToLevel2 = currentLevel < 2 && validated.supportLevel() >= 2;
+    String lowerStudent = studentMsg == null ? "" : studentMsg.toLowerCase(Locale.ROOT);
+    String lowerReply = validated.message() == null ? "" : validated.message().toLowerCase(Locale.ROOT);
     boolean askedForExample =
-        studentMsg != null
-            && (studentMsg.toLowerCase(Locale.ROOT).contains("ví dụ")
-                || studentMsg.toLowerCase(Locale.ROOT).contains("minh họa"));
-    if (resolvedVisualAid == null
+        lowerStudent.contains("ví dụ")
+            || lowerStudent.contains("minh họa")
+            || lowerStudent.contains("làm mẫu")
+            || lowerStudent.contains("từng bước")
+            || lowerStudent.contains("xem hình");
+    boolean replyMentionsVisualExample =
+        lowerReply.contains("ví dụ")
+            || lowerReply.contains("dưới đây")
+            || lowerReply.contains("mẫu")
+            || lowerReply.contains("viên kẹo")
+            || lowerReply.contains("chiếc kẹo")
+            || lowerReply.contains("nhóm quả táo");
+    boolean studentStillStuck =
+        lowerStudent.contains("không biết")
+            || lowerStudent.contains("ko biết")
+            || lowerStudent.contains("chưa hiểu")
+            || lowerStudent.contains("không hiểu")
+            || lowerStudent.contains("từng bước");
+    boolean needsCountingRuler =
+        !"OUT_OF_SCOPE_REFUSAL".equals(validated.responseType())
+            && AiResponseValidator.isCountingObjectsExercise(publicQuestion)
+            && (validated.supportLevel() >= 3 || nextTurn >= 3)
+            && studentStillStuck
+            && resolveExpectedCount(publicQuestion, privateAnswerKey) >= 4;
+    if (needsCountingRuler) {
+      resolvedVisualAid = buildCountingRulerVisualAid(str(ctx.get("skill_code")));
+    } else if (resolvedVisualAid == null
         && !"OUT_OF_SCOPE_REFUSAL".equals(validated.responseType())
-        && (steppingToLevel2 || askedForExample)) {
+        && (steppingToLevel2 || askedForExample || replyMentionsVisualExample)) {
       resolvedVisualAid =
           defaultSafeVisualAid(
-              str(ctx.get("skill_code")), studentMsg, publicQuestion, privateAnswerKey);
+              str(ctx.get("skill_code")),
+              studentMsg,
+              validated.message(),
+              publicQuestion,
+              privateAnswerKey);
     }
+
+    List<String> enrichedQuickReplies =
+        enrichQuickRepliesForLevel(
+            validated.quickReplies(),
+            validated.responseType(),
+            validated.supportLevel(),
+            publicQuestion);
 
     return toInteractResponse(
         "AI_HINT_GENERATED",
@@ -494,7 +573,7 @@ public class AiTutorService {
         validated.supportLevel(),
         validated.message(),
         validated.requiresStudentResponse(),
-        validated.quickReplies(),
+        enrichedQuickReplies,
         nextTurn,
         config.maxTurnsPerAttempt(),
         interactionId,
@@ -523,40 +602,42 @@ public class AiTutorService {
       String requestType,
       int targetLevel,
       int currentLevel,
-      AiTutorConfigVersionItem config) {
-    return fallbackOrUnavailable(
-        requestId,
-        sessionId,
-        attemptId,
-        exerciseVersionId,
-        turnNumber,
-        requestType,
-        targetLevel,
-        currentLevel,
-        config,
-        0,
-        null);
-  }
-
-  private AiTutorInteractResponse fallbackOrUnavailable(
-      String requestId,
-      long sessionId,
-      long attemptId,
-      long exerciseVersionId,
-      int turnNumber,
-      String requestType,
-      int targetLevel,
-      int currentLevel,
       AiTutorConfigVersionItem config,
       int latencyMs,
-      String tokenUsageJson) {
+      String tokenUsageJson,
+      String studentMsg,
+      boolean providerFailure,
+      String skillCode,
+      Map<String, Object> publicQuestion,
+      Map<String, Object> privateAnswerKey,
+      List<Map<String, Object>> existingInteractions) {
     if (config.allowApprovedHintFallback()) {
       var editorial = repo.findApprovedEditorialHint(exerciseVersionId, targetLevel);
       if (editorial != null) {
         Map<String, Object> content = parseMap(str(editorial.get("content_json")));
-        String text = str(content.get("text"));
-        if (text != null && !text.isBlank()) {
+        String rawText = str(content.get("text"));
+        if (rawText != null && !rawText.isBlank()) {
+          int priorFallbackCount = countPriorFallbacks(existingInteractions);
           int level = Math.min(config.maxSupportLevel(), Math.max(1, intVal(editorial.get("level"))));
+          AiVisualAid fallbackAid = null;
+          if (!providerFailure && AiResponseValidator.isCountingObjectsExercise(publicQuestion)) {
+            if ((targetLevel >= 3 || turnNumber >= 3)
+                && resolveExpectedCount(publicQuestion, privateAnswerKey) >= 4) {
+              fallbackAid = buildCountingRulerVisualAid(skillCode);
+            } else if (targetLevel >= 2 || turnNumber >= 2) {
+              fallbackAid =
+                  defaultSafeVisualAid(skillCode, studentMsg, "", publicQuestion, privateAnswerKey);
+            }
+          }
+          String text =
+              providerFailure
+                  ? "AI Tutor tạm thời hơi bận nên mình gửi tạm gợi ý sẵn nhé! "
+                      + rawText.trim()
+                      + " Em có thể bấm nút Thử lại bên dưới để kết nối lại ngay nha!"
+                  : formatConversationalFallback(
+                      rawText.trim(), studentMsg, priorFallbackCount, fallbackAid != null);
+          int effectiveTurns = providerFailure ? Math.max(0, turnNumber - 1) : turnNumber;
+          String modelTag = providerFailure ? "provider-fallback" : "editorial-fallback";
           long interactionId =
               repo.insertInteraction(
                   sessionId,
@@ -569,23 +650,26 @@ public class AiTutorService {
                   "APPROVED_HINT_FALLBACK",
                   AiPromptBuilder.PROMPT_VERSION,
                   config.id(),
-                  "editorial-fallback",
+                  modelTag,
                   latencyMs,
                   tokenUsageJson);
-          repo.updateSessionProgress(sessionId, Math.max(currentLevel, level), turnNumber);
+          repo.updateSessionProgress(sessionId, Math.max(currentLevel, level), effectiveTurns);
           repo.recordHintUsageEditorial(
               attemptId, longVal(editorial.get("id")), level, str(editorial.get("content_json")));
-          logSafe(requestId, config.versionNumber(), "editorial-fallback", latencyMs, "APPROVED_HINT_FALLBACK");
+          logSafe(requestId, config.versionNumber(), modelTag, latencyMs, "APPROVED_HINT_FALLBACK");
           return toInteractResponse(
               "APPROVED_HINT_FALLBACK",
               "FOCUSED_HINT",
               level,
               text,
               false,
-              List.of("Em làm bài tiếp nhé"),
-              turnNumber,
+              providerFailure
+                  ? List.of("Em làm bài tiếp nhé")
+                  : List.of("Em làm bài tiếp nhé", "Chỉ em ví dụ nhỏ hơn"),
+              effectiveTurns,
               config.maxTurnsPerAttempt(),
-              interactionId);
+              interactionId,
+              fallbackAid);
         }
       }
     }
@@ -599,6 +683,250 @@ public class AiTutorService {
         "fallback-none",
         latencyMs,
         tokenUsageJson);
+  }
+
+  /**
+   * Ensures Grade 1 students always have one clear, clickable quick-reply chip that escalates to
+   * the next scaffolding level (Level 1 -> Level 2 example -> Level 3 step-by-step / counting
+   * ruler) without needing to know how to type a complex prompt.
+   */
+  private static List<String> enrichQuickRepliesForLevel(
+      List<String> modelReplies,
+      String responseType,
+      int supportLevel,
+      Map<String, Object> publicQuestion) {
+    if ("OUT_OF_SCOPE_REFUSAL".equals(responseType)) {
+      return List.of("Em làm bài tiếp nhé");
+    }
+    String escalationChip;
+    if (supportLevel <= 1) {
+      escalationChip = "Làm mẫu cho em xem đi";
+    } else if (supportLevel == 2) {
+      escalationChip =
+          AiResponseValidator.isCountingObjectsExercise(publicQuestion)
+              ? "Em quên thứ tự số, chỉ từng bước với"
+              : "Chỉ em từng bước với";
+    } else {
+      escalationChip = "Chỉ em thêm một bước nữa";
+    }
+
+    var result = new java.util.ArrayList<String>();
+    if (modelReplies != null) {
+      for (String chip : modelReplies) {
+        if (chip == null || chip.isBlank()) continue;
+        String trimmed = chip.trim();
+        if (!trimmed.equalsIgnoreCase(escalationChip) && result.size() < 2) {
+          result.add(trimmed);
+        }
+      }
+    }
+    result.add(escalationChip);
+    return List.copyOf(result);
+  }
+
+  private static boolean isRetryableValidationFailure(String failureCategory) {
+    if (failureCategory == null) return false;
+    return "INVALID_JSON".equals(failureCategory)
+        || "EMPTY_OUTPUT".equals(failureCategory)
+        || "UNSUPPORTED_RESPONSE_TYPE".equals(failureCategory)
+        || "INVALID_MESSAGE_LENGTH".equals(failureCategory)
+        || "ANSWER_LEAKAGE".equals(failureCategory);
+  }
+
+  private static AiTutorProvider.ProviderRequest buildSelfCorrectionRequest(
+      AiTutorProvider.ProviderRequest original, String failureCategory) {
+    String correctionNote =
+        "ANSWER_LEAKAGE".equals(failureCategory)
+            ? "\n\n=== LƯU Ý SỬA LỖI (BR-07) ===\n"
+                + "Phản hồi trước vô tình nhắc tới đáp án của bài tập. Hãy viết lại gợi ý ấm áp, ngắn gọn, "
+                + "TUYỆT ĐỐI KHÔNG nêu đáp án cuối cùng của bài, chỉ hướng dẫn từng bước nhỏ hoặc đưa ví dụ khác số đáp án."
+            : "\n\n=== LƯU Ý SỬA LỖI ĐỊNH DẠNG ===\n"
+                + "Phản hồi trước bị lỗi định dạng JSON hoặc độ dài. Hãy trả về DUY NHẤT 1 đối tượng JSON hợp lệ, "
+                + "ngắn gọn (message dưới 500 ký tự) theo đúng schema yêu cầu.";
+    return new AiTutorProvider.ProviderRequest(
+        original.promptVersion(),
+        original.systemInstruction(),
+        original.userPrompt() + correctionNote,
+        original.targetStrategy(),
+        original.targetSupportLevel(),
+        original.timeoutMs(),
+        original.conversationHistory());
+  }
+
+  private static int countPriorFallbacks(List<Map<String, Object>> existingInteractions) {
+    if (existingInteractions == null || existingInteractions.isEmpty()) return 0;
+    int count = 0;
+    for (var row : existingInteractions) {
+      if ("APPROVED_HINT_FALLBACK".equals(String.valueOf(row.get("outcome")))) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  private String formatConversationalFallback(
+      String approvedHint, String studentMsg, int priorFallbackCount, boolean hasVisualAid) {
+    String lower = studentMsg == null ? "" : studentMsg.trim().toLowerCase(Locale.ROOT);
+    if (lower.contains("không biết")
+        || lower.contains("ko biết")
+        || lower.contains("chưa hiểu")
+        || lower.contains("không hiểu")
+        || lower.contains("quên")
+        || lower.contains("từng bước")
+        || lower.contains("khó")) {
+      if (hasVisualAid) {
+        return switch (priorFallbackCount % 3) {
+          case 0 ->
+              "Mình cùng xem hình hỗ trợ ngay bên dưới nhé! "
+                  + approvedHint
+                  + " Em chạm từng ô để luyện trước rồi quay lại đếm trên bài tập nha!";
+          case 1 ->
+              "Để dễ nhớ hơn, em bấm vào từng ô ở thẻ bên dưới để nghe đọc chậm theo thứ tự nhé! "
+                  + approvedHint;
+          default ->
+              "Mình thử cách trực quan hơn nha: em bấm nghe từng bước ở thẻ bên dưới, rồi áp dụng ngay lên bài tập của mình nhé! ("
+                  + approvedHint
+                  + ")";
+        };
+      }
+      return switch (priorFallbackCount % 3) {
+        case 0 ->
+            "Không sao đâu em, mình làm từ từ từng bước nhé! "
+                + approvedHint
+                + " Em thử chạm từ cái đầu tiên bên trái xem sao nha!";
+        case 1 ->
+            "Mình chia nhỏ ra cho dễ nhé! Em chỉ cần nhớ mẹo này: "
+                + approvedHint
+                + " Thử làm từng cái một rồi nói mình biết em đếm tới đâu rồi nhé!";
+        default ->
+            "Em cứ bình tĩnh, làm chậm từng chút một thôi: "
+                + approvedHint
+                + " Xong bước đầu tiên thì em chọn kết quả trên bài thử xem nhé!";
+      };
+    }
+    if (validator.studentMentionedAnswerAttempt(studentMsg)) {
+      return "Em đã tự suy nghĩ rất đáng khen, nhưng mình cùng kiểm tra lại một chút nhé! "
+          + approvedHint
+          + " Em thử làm lại chậm rãi xem ra số mấy nha!";
+    }
+    return "Để mình gợi ý nhanh cho em nhé: "
+        + approvedHint
+        + " Em thử áp dụng ngay vào bài tập xem thế nào nha!";
+  }
+
+  private static int extractMentionedExampleCount(String replyMessage, int fallbackCount) {
+    if (replyMessage == null || replyMessage.isBlank()) return fallbackCount;
+    String lower = replyMessage.toLowerCase(Locale.ROOT);
+    // 1. Match explicit digit before an example noun (e.g., "4 bông hoa", "2 viên kẹo", "3 chiếc kẹo")
+    var digitMatcher =
+        java.util.regex.Pattern.compile(
+                "(?<!\\d)([1-9])\\s+(?:viên kẹo|chiếc kẹo|cái kẹo|quả táo|trái táo|bông hoa|cây bút|chiếc bút|bút chì|ngôi sao)")
+            .matcher(lower);
+    if (digitMatcher.find()) {
+      int parsed = Integer.parseInt(digitMatcher.group(1));
+      if (parsed >= 1 && parsed <= 8) {
+        return parsed;
+      }
+    }
+    // 2. Match Vietnamese number words before an example noun (e.g., "hai viên kẹo", "bốn bông hoa")
+    var wordMap =
+        List.of(
+            Map.entry("tám", 8),
+            Map.entry("bảy", 7),
+            Map.entry("sáu", 6),
+            Map.entry("năm", 5),
+            Map.entry("bốn", 4),
+            Map.entry("ba", 3),
+            Map.entry("hai", 2));
+    for (var entry : wordMap) {
+      var wordMatcher =
+          java.util.regex.Pattern.compile(
+                  "(?<![\\p{L}\\d])"
+                      + entry.getKey()
+                      + "\\s+(?:viên kẹo|chiếc kẹo|cái kẹo|quả táo|trái táo|bông hoa|cây bút|chiếc bút|bút chì|ngôi sao)")
+              .matcher(lower);
+      if (wordMatcher.find()) {
+        return entry.getValue();
+      }
+    }
+    // 3. Match short explicit counting sequence in example text (e.g., "1, 2, 3, 4" or "1, 2, 3" or "1, 2")
+    if (lower.contains("1, 2, 3, 4, 5") || lower.contains("một, hai, ba, bốn, năm")) return 5;
+    if (lower.contains("1, 2, 3, 4") || lower.contains("một, hai, ba, bốn")) return 4;
+    if (lower.contains("1, 2, 3") || lower.contains("một, hai, ba")) return 3;
+    if (lower.contains("1, 2") || lower.contains("một, hai")) return 2;
+    return fallbackCount;
+  }
+
+  private static int resolveExpectedCount(
+      Map<String, Object> publicQuestion, Map<String, Object> privateAnswerKey) {
+    if (privateAnswerKey != null && !privateAnswerKey.isEmpty()) {
+      for (String key : List.of("count", "value", "correctNumber")) {
+        Object raw = privateAnswerKey.get(key);
+        if (raw != null) {
+          try {
+            return Integer.parseInt(String.valueOf(raw).trim());
+          } catch (NumberFormatException ignored) {
+            // fall through
+          }
+        }
+      }
+      Object optionId = privateAnswerKey.get("optionId");
+      if (optionId != null
+          && publicQuestion != null
+          && publicQuestion.get("options") instanceof List<?> opts) {
+        for (Object item : opts) {
+          if (item instanceof Map<?, ?> opt
+              && String.valueOf(optionId).equals(String.valueOf(opt.get("id")))) {
+            Object label = opt.get("label");
+            if (label != null) {
+              try {
+                return Integer.parseInt(String.valueOf(label).trim());
+              } catch (NumberFormatException ignored) {
+                // fall through
+              }
+            }
+          }
+        }
+      }
+    }
+    if (publicQuestion != null && publicQuestion.get("objects") instanceof List<?> objs) {
+      return objs.size();
+    }
+    return -1;
+  }
+
+  private static AiVisualAid buildCountingRulerVisualAid(String skillCode) {
+    String code = skillCode == null ? "" : skillCode.trim().toUpperCase(Locale.ROOT);
+    if (code.matches("NUM-0[5-7]")) {
+      return new AiVisualAid(
+          "NUMBER_SEQUENCE_EXAMPLE",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          List.of(11, 12, 13, 14, 15, 16, 17, 18, 19, 20),
+          "Thước tập đếm 11 → 20: Em bấm từng số để nghe đọc thứ tự trước – sau rồi đếm bài của mình nhé!");
+    }
+    return new AiVisualAid(
+        "NUMBER_SEQUENCE_EXAMPLE",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
+        "Thước tập đếm 1 → 10: Em bấm từng số để nghe đọc thứ tự trước – sau rồi đếm bài của mình nhé!");
   }
 
   private AiTutorInteractResponse recordUnavailable(
@@ -698,11 +1026,11 @@ public class AiTutorService {
   private AiVisualAid defaultSafeVisualAid(
       String skillCode,
       String studentMessage,
+      String replyMessage,
       Map<String, Object> publicQuestion,
       Map<String, Object> privateAnswerKey) {
     String code = skillCode == null ? "" : skillCode.trim().toUpperCase(Locale.ROOT);
-    String lowerMsg =
-        studentMessage == null ? "" : studentMessage.trim().toLowerCase(Locale.ROOT);
+    String lowerReply = replyMessage == null ? "" : replyMessage.trim().toLowerCase(Locale.ROOT);
     String ansVal =
         privateAnswerKey == null
             ? ""
@@ -838,13 +1166,26 @@ public class AiTutorService {
           "Ví dụ: 1 bó chục và " + ones + " que rời");
     }
 
-    if (AiResponseValidator.isCountingObjectsExercise(publicQuestion)
-        && !lowerMsg.contains("không biết")
-        && !lowerMsg.contains("ko biết")) {
-      int sampleCount = "3".equals(ansVal) ? 4 : 3;
+    if (AiResponseValidator.isCountingObjectsExercise(publicQuestion)) {
+      int sampleCount = extractMentionedExampleCount(replyMessage, 3);
+      String item = "apple";
+      String itemLabel = "quả táo";
+      if (lowerReply.contains("kẹo")) {
+        item = "candy";
+        itemLabel = "viên kẹo";
+      } else if (lowerReply.contains("hoa")) {
+        item = "flower";
+        itemLabel = "bông hoa";
+      } else if (lowerReply.contains("bút")) {
+        item = "pencil";
+        itemLabel = "cây bút chì";
+      } else if (lowerReply.contains("ngôi sao")) {
+        item = "star";
+        itemLabel = "ngôi sao";
+      }
       return new AiVisualAid(
           "COUNTING_OBJECTS",
-          "apple",
+          item,
           sampleCount,
           null,
           null,
@@ -855,7 +1196,7 @@ public class AiTutorService {
           null,
           null,
           null,
-          "Ví dụ: Chạm từng quả táo để đếm từ 1 đến " + sampleCount);
+          "Ví dụ mẫu: Chạm từng " + itemLabel + " để đếm từ 1 đến " + sampleCount);
     }
 
     return null;

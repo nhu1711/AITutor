@@ -25,7 +25,7 @@ export const aiTutorApi = {
       source: "real",
       method: "POST",
       body,
-      signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(30000) : undefined,
+      signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(120000) : undefined,
     });
     return aiTutorInteractResponseSchema.parse(raw);
   },

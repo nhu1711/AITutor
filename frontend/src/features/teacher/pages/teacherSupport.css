@@ -16,7 +16,7 @@
 
 .tv4-group { display: grid; gap: 14px; }
 .tv4-group-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.tv4-group-head h2 { margin: 0; color: #fff; font-size: 22px; font-weight: 900; }
+.tv4-group-head h2 { margin: 0; color: #1b2559; font-size: 22px; font-weight: 900; }
 .tv4-back { display: inline-flex; align-items: center; gap: 4px; background: #fff; border: 2px solid #1b2559; border-radius: 10px; padding: 6px 12px; font-weight: 900; color: #1b2559; cursor: pointer; }
 .tv4-students { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .tv4-student { background: #fff; border: 2.5px solid #1b2559; border-radius: 14px; padding: 10px 14px; }

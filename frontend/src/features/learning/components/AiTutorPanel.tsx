@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { Mic, MicOff, RotateCcw, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
 import { CatemyAvatarSvg } from "../../../components/ui/CatemyMascot";
 import type {
@@ -28,6 +28,26 @@ function errorMessage(error: unknown) {
     : "AI Tutor tạm thời chưa phản hồi được. Em vẫn có thể tiếp tục làm bài luyện tập nhé.";
 }
 
+function isProviderBusyMessage(msg: AiTutorMessage) {
+  return (
+    msg.outcome === "AI_UNAVAILABLE" ||
+    (msg.outcome === "APPROVED_HINT_FALLBACK" &&
+      msg.message.startsWith("AI Tutor tạm thời hơi bận"))
+  );
+}
+
+function isLevelUpQuickReply(label: string) {
+  const lower = label.toLowerCase();
+  return (
+    lower.includes("làm mẫu") ||
+    lower.includes("từng bước") ||
+    lower.includes("quên thứ tự") ||
+    lower.includes("thêm một bước") ||
+    lower.includes("ví dụ nhỏ hơn") ||
+    lower.includes("gợi ý thêm")
+  );
+}
+
 export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<AiTutorState | null>(null);
@@ -46,7 +66,7 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [listening, setListening] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState("");
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const stopSpeechRef = useRef<(() => void) | null>(null);
   const speechSupported = isVietnameseSpeechSupported();
 
@@ -70,7 +90,13 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
 
   useEffect(() => {
     if (!open) return;
-    messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    if (typeof container.scrollTo === "function") {
+      container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+    } else {
+      container.scrollTop = container.scrollHeight;
+    }
   }, [open, messages, sending]);
 
   useEffect(() => {
@@ -100,16 +126,21 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
 
   if (!runId) return null;
 
-  async function sendRequest(requestType: AiTutorRequestType, studentMessage?: string) {
+  async function sendRequest(
+    requestType: AiTutorRequestType,
+    studentMessage?: string,
+    options?: { regenerate?: boolean },
+  ) {
     if (!runId || sending) return;
     const cleanText = studentMessage?.trim() ?? "";
+    const isRegenerate = Boolean(options?.regenerate);
     setSending(true);
     setError("");
     setStatusNotice("");
 
     const bubbleText =
       cleanText || (requestType === "HINT_REQUEST" ? "Gợi ý cho em" : "");
-    if (bubbleText) {
+    if (bubbleText && !isRegenerate) {
       setMessages((prev) => [
         ...prev,
         {
@@ -134,7 +165,12 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
       });
       if (response.interaction) {
         const added = response.interaction;
-        setMessages((prev) => [...prev, added]);
+        setMessages((prev) => {
+          if (isRegenerate && prev.length > 0 && prev[prev.length - 1].role !== "STUDENT") {
+            return [...prev.slice(0, -1), added];
+          }
+          return [...prev, added];
+        });
         if (response.visualAid) {
           const aid = response.visualAid;
           setVisualAids((prev) => ({ ...prev, [added.id]: aid }));
@@ -164,6 +200,20 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
     } finally {
       setSending(false);
     }
+  }
+
+  function handleRegenerateLast() {
+    if (sending) return;
+    const lastStudent = [...messages].reverse().find((m) => m.role === "STUDENT");
+    const reqType: AiTutorRequestType =
+      lastStudent?.requestType === "HINT_REQUEST" ||
+      lastStudent?.requestType === "NEXT_STEP" ||
+      lastStudent?.requestType === "STUDENT_REPLY"
+        ? lastStudent.requestType
+        : lastStudent?.message
+          ? "STUDENT_REPLY"
+          : "HINT_REQUEST";
+    void sendRequest(reqType, lastStudent?.message ?? "", { regenerate: true });
   }
 
   const turnLimitReached = Boolean(state && state.usedTurns >= state.maxTurns);
@@ -305,46 +355,70 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
 
           {!loading && (!state || state.available) ? (
             <>
-              <div className="ai-tutor-messages" aria-live="polite">
+              <div
+                ref={messagesContainerRef}
+                className="ai-tutor-messages"
+                aria-live="polite"
+              >
                 {messages.length === 0 ? (
                   <p className="ai-tutor-empty">
                     Em bấm <strong>Gợi ý cho em</strong> hoặc gõ câu hỏi ngắn bên dưới nhé!
                   </p>
                 ) : (
-                  messages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`ai-tutor-bubble ai-tutor-bubble--${msg.role.toLowerCase()}`}
-                    >
-                      <p>{msg.message}</p>
-                      {msg.role === "AI_TUTOR" && visualAids[msg.id] ? (
-                        <AiVisualAidCard aid={visualAids[msg.id]} />
-                      ) : null}
-                      {msg.role === "AI_TUTOR" ? (
-                        <div className="ai-tutor-bubble-meta">
-                          {msg.outcome === "APPROVED_HINT_FALLBACK" ? (
-                            <span className="ai-tutor-tag">Gợi ý đã duyệt</span>
-                          ) : null}
-                          <button
-                            type="button"
-                            className="ai-tutor-speak-btn"
-                            aria-label="Đọc to gợi ý"
-                            onClick={() => speakVietnamese(msg.message)}
-                          >
-                            <Volume2 aria-hidden="true" size={16} />
-                            <span>Nghe</span>
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  ))
+                  messages.map((msg, msgIndex) => {
+                    const isLatestAssistant =
+                      msg.role !== "STUDENT" && msgIndex === messages.length - 1;
+                    const providerBusy = isProviderBusyMessage(msg);
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`ai-tutor-bubble ai-tutor-bubble--${msg.role.toLowerCase()}${providerBusy ? " ai-tutor-bubble--busy" : ""}`}
+                      >
+                        <p>{msg.message}</p>
+                        {msg.role === "AI_TUTOR" && visualAids[msg.id] ? (
+                          <AiVisualAidCard aid={visualAids[msg.id]} />
+                        ) : null}
+                        {msg.role !== "STUDENT" ? (
+                          <div className="ai-tutor-bubble-meta">
+                            {providerBusy ? (
+                              <span className="ai-tutor-tag ai-tutor-tag--busy">AI tạm bận</span>
+                            ) : msg.outcome === "APPROVED_HINT_FALLBACK" ? (
+                              <span className="ai-tutor-tag">Gợi ý đã duyệt</span>
+                            ) : null}
+                            {msg.role === "AI_TUTOR" ? (
+                              <button
+                                type="button"
+                                className="ai-tutor-speak-btn"
+                                aria-label="Đọc to gợi ý"
+                                onClick={() => speakVietnamese(msg.message)}
+                              >
+                                <Volume2 aria-hidden="true" size={16} />
+                                <span>Nghe</span>
+                              </button>
+                            ) : null}
+                            {isLatestAssistant && (!turnLimitReached || providerBusy) ? (
+                              <button
+                                type="button"
+                                className={`ai-tutor-retry-btn${providerBusy ? " is-primary" : ""}`}
+                                aria-label={providerBusy ? "Thử kết nối lại AI Tutor" : "Hỏi lại câu này"}
+                                disabled={sending}
+                                onClick={handleRegenerateLast}
+                              >
+                                <RotateCcw aria-hidden="true" size={15} />
+                                <span>{providerBusy ? "Thử lại" : "Hỏi lại"}</span>
+                              </button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })
                 )}
                 {sending ? (
                   <p className="ai-tutor-status" role="status">
                     AI Tutor đang suy nghĩ gợi ý cho em…
                   </p>
                 ) : null}
-                <div ref={messagesEndRef} />
               </div>
 
               {turnLimitReached ? (
@@ -367,27 +441,30 @@ export function AiTutorPanel({ runId, onRestart }: AiTutorPanelProps) {
                     </button>
                     {quickReplies
                       .filter((label) => label !== "Gợi ý cho em")
-                      .map((label) => (
-                        <button
-                          key={label}
-                          type="button"
-                          className="ai-tutor-chip-btn"
-                          disabled={sending}
-                          onClick={() => {
-                            if (label === "Em làm bài tiếp nhé" || label === "Em bấm Kiểm tra ngay") {
-                              setOpen(false);
-                              return;
-                            }
-                            if (label.toLowerCase().includes("gợi ý thêm") || label.toLowerCase().includes("từng bước")) {
-                              void sendRequest("NEXT_STEP", label);
-                            } else {
-                              void sendRequest("STUDENT_REPLY", label);
-                            }
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                      .map((label) => {
+                        const isLevelUp = isLevelUpQuickReply(label);
+                        return (
+                          <button
+                            key={label}
+                            type="button"
+                            className={`ai-tutor-chip-btn${isLevelUp ? " ai-tutor-chip-btn--levelup" : ""}`}
+                            disabled={sending}
+                            onClick={() => {
+                              if (label === "Em làm bài tiếp nhé" || label === "Em bấm Kiểm tra ngay") {
+                                setOpen(false);
+                                return;
+                              }
+                              if (isLevelUp) {
+                                void sendRequest("NEXT_STEP", label);
+                              } else {
+                                void sendRequest("STUDENT_REPLY", label);
+                              }
+                            }}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
                   </div>
 
                   {voiceNotice ? (

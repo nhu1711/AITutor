@@ -111,7 +111,7 @@ export function AiVisualAidCard({ aid }: { aid: AiVisualAid }) {
 
       {aid.kind === "NUMBER_SEQUENCE_EXAMPLE" && aid.sequence && aid.sequence.length > 0 ? (
         <div className="ai-visual-seq" role="list" aria-label="Dãy số ví dụ">
-          {aid.sequence.slice(0, 5).map((val, idx) =>
+          {aid.sequence.slice(0, 10).map((val, idx) =>
             val === null ? (
               <span
                 key={`seq-${idx}`}
