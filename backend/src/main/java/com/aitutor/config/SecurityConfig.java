@@ -56,6 +56,7 @@ public class SecurityConfig {
                 a.requestMatchers(
                         "/error",
                         "/actuator/health",
+                        "/api/v1/health",
                         "/oauth2/**",
                         "/login/oauth2/**",
                         "/api/v1/catalog/**",
