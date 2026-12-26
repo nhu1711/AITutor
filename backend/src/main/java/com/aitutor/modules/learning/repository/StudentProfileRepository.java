@@ -250,6 +250,31 @@ public class StudentProfileRepository {
         limit);
   }
 
+  /** Answers a student gave in one completed test session, in the order they were answered. */
+  public List<Map<String, Object>> assessmentQuestions(long student, long sessionId) {
+    return db.queryForList(
+        """
+        select a.id,
+               e.title,
+               a.answer_data::text as answer,
+               a.is_correct,
+               v.question_data::text as question
+          from aitutor.attempts a
+          join aitutor.exercises e on e.id = a.exercise_id
+          join aitutor.exercise_versions v
+            on v.id = a.exercise_version_id
+           and v.exercise_id = a.exercise_id
+         where a.assessment_session_id = ?
+           and a.student_id = ?
+           and a.context = 'ASSESSMENT'
+           and a.status in ('SUBMITTED', 'GRADED')
+           and a.submitted_at is not null
+         order by a.id
+        """,
+        sessionId,
+        student);
+  }
+
   public List<Map<String, Object>> assessment(long student, long id) {
     return db.queryForList(
         """

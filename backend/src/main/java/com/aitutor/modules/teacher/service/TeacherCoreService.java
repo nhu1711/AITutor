@@ -493,7 +493,7 @@ public class TeacherCoreService {
           String.valueOf(row.get("assignment_type")), String.valueOf(row.get("classroom_name")),
           time(row.get("available_from")), time(row.get("due_at")),
           String.valueOf(row.get("student_status")), time(row.get("completed_at")),
-          repo.publicContentIds(id));
+          repo.publicContentIds(id), Boolean.TRUE.equals(row.get("review")));
     }).toList();
   }
 

@@ -87,7 +87,11 @@ public class StudentProfileService {
       Integer correctCount,
       Integer totalCount,
       String recordedMastery,
-      boolean snapshotAvailable) {}
+      boolean snapshotAvailable,
+      List<AssessmentQuestion> questions) {}
+
+  /** One question of a completed test: what the student answered and whether it was right (never the answer key). */
+  public record AssessmentQuestion(String title, String answerText, Boolean correct) {}
 
   public record Skill(
       Integer gradeNumber,
@@ -460,7 +464,15 @@ public class StudentProfileService {
         number(row.get(snapshot ? "snapshot_correct" : "correct_count")),
         number(row.get(snapshot ? "valid_count" : "total_count")),
         snapshot ? str(row.get("mastery_level")) : null,
-        snapshot);
+        snapshot,
+        repo.assessmentQuestions(student, id).stream()
+            .map(
+                question ->
+                    new AssessmentQuestion(
+                        str(question.get("title")),
+                        parseAnswer(question.get("answer"), question.get("question")),
+                        (Boolean) question.get("is_correct")))
+            .toList());
   }
 
   public List<Skill> skills(long student) {

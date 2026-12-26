@@ -218,15 +218,15 @@ describe("TeacherCorePage", () => {
     expect(screen.queryByText("Ôn tập Sắp thứ tự")).not.toBeInTheDocument();
   });
 
-  it("lists assigned work under its topic and shows which lessons still have no practice or test", async () => {
+  it("lists assigned work under its topic with how many of its lessons are covered, without per-lesson tiles", async () => {
     mockBaseClassData();
     vi.mocked(teacherApi.assignments).mockResolvedValue([{ ...assignedPractice(), title: "Luyện tập đếm" }]);
     renderCampusAssignmentsPage();
     const topic = await screen.findByRole("region", { name: "Chủ đề Các số từ 0 đến 10" });
     expect(within(topic).getByText("Luyện tập đếm")).toBeInTheDocument();
     expect(within(topic).getByText("Đủ 0/1 bài học")).toBeInTheDocument();
-    expect(within(topic).getByTitle("Đã giao luyện tập")).toBeInTheDocument();
-    expect(within(topic).getByTitle("Chưa giao kiểm tra")).toBeInTheDocument();
+    expect(within(topic).queryByTitle("Đã giao luyện tập")).not.toBeInTheDocument();
+    expect(within(topic).queryByLabelText("Các bài học trong chủ đề")).not.toBeInTheDocument();
     // A topic nothing was given in is still listed (under "Tất cả"), so the gap is visible.
     const other = screen.getByRole("region", { name: "Chủ đề Phép cộng, phép trừ trong phạm vi 10" });
     expect(within(other).getByText("Chưa giao bài nào trong chủ đề này.")).toBeInTheDocument();

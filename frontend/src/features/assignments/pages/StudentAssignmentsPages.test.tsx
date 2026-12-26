@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -150,6 +150,44 @@ describe("UC-04 Student Assignments", () => {
     fireEvent.click(screen.getByRole("button", { name: /Đã hoàn thành/ }));
     expect(screen.getByText("Kiểm tra tuần 1")).toBeInTheDocument();
     expect(screen.queryByText("Luyện tập đếm số")).not.toBeInTheDocument();
+  });
+
+  it("labels work the teacher handed out as a review as Ôn tập, apart from plain practice", async () => {
+    const future = new Date(Date.now() + 3600_000).toISOString();
+    vi.mocked(studentAssignmentApi.list).mockResolvedValue([
+      {
+        id: 21,
+        title: "Ôn tập Đếm đối tượng trong phạm vi 10",
+        kind: "PRACTICE",
+        classroomName: "Lớp 1A",
+        availableFrom: null,
+        dueAt: future,
+        status: "ASSIGNED",
+        completedAt: null,
+        publicContentIds: ["exercise-n01-01", "exercise-n01-02"],
+        review: true,
+      },
+      {
+        id: 22,
+        title: "Luyện tập viết số",
+        kind: "PRACTICE",
+        classroomName: "Lớp 1A",
+        availableFrom: null,
+        dueAt: future,
+        status: "ASSIGNED",
+        completedAt: null,
+        publicContentIds: ["exercise-n01-03"],
+        review: false,
+      },
+    ]);
+
+    renderWithRouter("/student/assignments");
+
+    const review = (await screen.findByText("Ôn tập Đếm đối tượng trong phạm vi 10")).closest("article")!;
+    expect(within(review).getByText("Ôn tập")).toBeInTheDocument();
+    expect(within(review).queryByText("Luyện tập")).not.toBeInTheDocument();
+    const plain = screen.getByText("Luyện tập viết số").closest("article")!;
+    expect(within(plain).getByText("Luyện tập")).toBeInTheDocument();
   });
 
   it("opens and submits an assigned practice exercise and shows completion banner", async () => {

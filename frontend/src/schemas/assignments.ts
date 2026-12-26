@@ -13,6 +13,7 @@ export const studentAssignmentSchema = z.object({
   status: z.enum(["ASSIGNED", "IN_PROGRESS", "COMPLETED"]),
   completedAt: nullableText,
   publicContentIds: z.array(z.string()),
+  review: z.boolean().optional(),
 });
 
 export const studentAssignmentExerciseItemSchema = z.object({

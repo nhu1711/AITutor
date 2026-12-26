@@ -31,6 +31,7 @@ import {
   type PracticeDetail,
   type Skill,
 } from "../../student-profile/api";
+import { AssessmentQuestionList } from "../../student-profile/AssessmentQuestionList";
 import "../../student-profile/studentProfileV4.css";
 
 const real = true;
@@ -694,9 +695,10 @@ function ActivityDetail({
                   Bài làm cũ có thông tin giới hạn.
                 </p>
               )}
-              <p className="profile-muted">
-                Chi tiết đáp án chưa được công bố.
-              </p>
+              <AssessmentQuestionList
+                questions={query.data.questions}
+                answerLabel="Học sinh chọn"
+              />
             </>
           )}
           <p className="profile-detail-time">

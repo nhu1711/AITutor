@@ -68,7 +68,7 @@ public class AssignmentLearningService {
         String.valueOf(row.get("assignment_type")), String.valueOf(row.get("classroom_name")),
         time(row.get("available_from")), time(row.get("due_at")),
         String.valueOf(row.get("student_status")), time(row.get("completed_at")),
-        teacherContent.publicContentIds(assignmentId));
+        teacherContent.publicContentIds(assignmentId), Boolean.TRUE.equals(row.get("review")));
   }
 
   private Instant time(Object value) { return value instanceof Date date ? date.toInstant() : null; }

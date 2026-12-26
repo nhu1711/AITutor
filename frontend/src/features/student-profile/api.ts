@@ -67,6 +67,13 @@ export type AssessmentDetail = {
   totalCount: number | null;
   recordedMastery: string | null;
   snapshotAvailable: boolean;
+  questions?: AssessmentQuestion[];
+};
+
+export type AssessmentQuestion = {
+  title: string;
+  answerText: string;
+  correct: boolean | null;
 };
 
 export type Skill = {

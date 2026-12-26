@@ -35,6 +35,7 @@ import {
   type PracticeDetail,
   type Skill,
 } from "./api";
+import { AssessmentQuestionList } from "./AssessmentQuestionList";
 import "./studentProfileV4.css";
 
 const real = import.meta.env.PROD || import.meta.env.VITE_API_MODE === "real";
@@ -788,9 +789,10 @@ function ActivityDetail({
                   Bài làm cũ có thông tin giới hạn.
                 </p>
               )}
-              <p className="profile-muted">
-                Chi tiết đáp án chưa được công bố.
-              </p>
+              <AssessmentQuestionList
+                questions={query.data.questions}
+                answerLabel="Em chọn"
+              />
             </>
           )}
           <p className="profile-detail-time">

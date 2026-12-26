@@ -15,7 +15,8 @@ public class AssignmentLearningRepository {
 
   public Map<String, Object> assigned(long studentId, long assignmentId, boolean lock) {
     var rows = db.queryForList("select a.id,a.classroom_id,a.title,a.assignment_type,a.status,"
-        + "a.available_from,a.due_at,x.status student_status,x.completed_at,c.name classroom_name "
+        + "a.available_from,a.due_at,x.status student_status,x.completed_at,c.name classroom_name,"
+        + "exists(select 1 from aitutor.recommendations r where r.assignment_id=a.id) review "
         + "from aitutor.assignment_students x join aitutor.assignments a on a.id=x.assignment_id "
         + "join aitutor.classrooms c on c.id=a.classroom_id "
         + "where x.student_id=? and x.assignment_id=?" + (lock ? " for update of x,a" : ""),

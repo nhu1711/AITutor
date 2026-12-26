@@ -373,11 +373,4 @@
 .teacher-campus .tc-topic-badge{margin-left:auto;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:900;border:2px solid #1b2559}
 .teacher-campus .tc-topic-badge.is-full{background:#e0f8ea;color:#0a7a3e}
 .teacher-campus .tc-topic-badge.is-part{background:#fff4d6;color:#8a5a00}
-.teacher-campus .tc-cover{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
-.teacher-campus .tc-cover li{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:8px 12px;background:#fff;border:2px solid #c9cde8;border-radius:12px;color:#1b2559}
-.teacher-campus .tc-cover li.is-full{border-color:#0a7a3e;background:#f3fcf7}
-.teacher-campus .tc-cover li.is-part{border-color:#e0a21c}
-.teacher-campus .tc-cover li b{flex:1 1 100%;font-size:14px;font-weight:900;line-height:1.25}
-.teacher-campus .tc-cover-flag{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px 2px 7px;font-size:12px;font-weight:800;background:#f1f2f9;color:#7a82a8}
-.teacher-campus .tc-cover-flag.is-on{background:#e0f8ea;color:#0a7a3e}
 .teacher-campus .tc-topic-empty{margin:0;padding:12px 14px;border:2px dashed #c9cde8;border-radius:12px;font-weight:800;color:#55608a}

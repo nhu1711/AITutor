@@ -49,7 +49,7 @@ public final class TeacherResponses {
 
   public record StudentAssignment(long id, String title, String kind, String classroomName,
       Instant availableFrom, Instant dueAt, String status, Instant completedAt,
-      List<String> publicContentIds) {}
+      List<String> publicContentIds, boolean review) {}
   public record AssignmentStudentStatus(long studentId, String fullName, String status,
       Instant completedAt, int attemptCount, int correctCount) {}
 }

@@ -253,7 +253,7 @@ export function StudentAssignmentsPage() {
                         >
                           {assignment.kind === "PRACTICE" ? (
                             <>
-                              <Sparkles aria-hidden="true" size={14} /> Luyện tập
+                              <Sparkles aria-hidden="true" size={14} /> {assignment.review ? "Ôn tập" : "Luyện tập"}
                             </>
                           ) : (
                             <>

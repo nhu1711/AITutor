@@ -272,6 +272,35 @@ it("shows curriculum context and completed assessment summary without revealing 
   ).not.toBeInTheDocument();
 });
 
+it("lists every question of a finished test with what the student chose and whether it was right", async () => {
+  mockedApi.assessment.mockResolvedValueOnce({
+    gradeName: "Lớp 1",
+    subjectName: "Toán",
+    topicName: "Các số từ 0 đến 10",
+    title: "Kiểm tra",
+    lessonTitle: "Đếm số",
+    skillName: "Đếm đối tượng trong phạm vi 10",
+    completedAt: "2026-12-03T10:00:00Z",
+    correctCount: 1,
+    totalCount: 2,
+    recordedMastery: "DEVELOPING",
+    snapshotAvailable: true,
+    questions: [
+      { title: "Cùng đếm con cá", answerText: "6", correct: true },
+      { title: "Kéo đồ vật vào khay", answerText: "Đã chuyển 10 đồ vật", correct: false },
+    ],
+  });
+  view("/student/profile/results");
+  fireEvent.click(await screen.findByRole("button", { name: /Kiểm tra/ }));
+  expect(await screen.findByText("Từng câu trong bài (2 câu)")).toBeInTheDocument();
+  expect(screen.getByText("Câu 1: Cùng đếm con cá")).toBeInTheDocument();
+  expect(screen.getByText("Em chọn: 6")).toBeInTheDocument();
+  expect(screen.getByText("Câu 2: Kéo đồ vật vào khay")).toBeInTheDocument();
+  expect(screen.getByText("Em chọn: Đã chuyển 10 đồ vật")).toBeInTheDocument();
+  expect(screen.getAllByText("Chưa đúng").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Chi tiết đáp án chưa được công bố.")).not.toBeInTheDocument();
+});
+
 it("shows completed practice progression timeline and handles inaccessible (404) results safely", async () => {
   view("/student/profile/results");
   const practiceCard = await screen.findByRole("button", { name: /Đếm quả táo/ });
