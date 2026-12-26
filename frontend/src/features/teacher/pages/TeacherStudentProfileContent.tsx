@@ -31,7 +31,7 @@ import {
   type PracticeDetail,
   type Skill,
 } from "../../student-profile/api";
-import { AssessmentQuestionList } from "../../student-profile/AssessmentQuestionList";
+import { AssessmentQuestionList, QuestionPicture } from "../../student-profile/AssessmentQuestionList";
 import "../../student-profile/studentProfileV4.css";
 
 const real = true;
@@ -534,6 +534,7 @@ function ActivityDetail({
     query.data?.subjectName ?? resolvedSubject,
   ]);
   const topicText = query.data?.topicName ?? resolvedTopic;
+  const practiceQuestion = query.data && "answerText" in query.data ? query.data.question : undefined;
 
   return (
     <aside
@@ -618,6 +619,13 @@ function ActivityDetail({
                     : "Chưa đúng"}
               </p>
               <p>Đã dùng {query.data.hintCount} gợi ý</p>
+              <QuestionPicture
+                title={query.data.title}
+                question={practiceQuestion}
+                answer={query.data.answer}
+                correct={query.data.correct}
+                answeredLabel="Học sinh đã trả lời"
+              />
               {query.data.attempts && query.data.attempts.length > 1 ? (
                 <section
                   className="profile-attempt-timeline"
@@ -664,6 +672,13 @@ function ActivityDetail({
                               <span className="profile-item-meta">
                                 {attempt.hintCount} gợi ý · {formatDate(attempt.completedAt)}
                               </span>
+                              <QuestionPicture
+                                title={query.data.title}
+                                question={practiceQuestion}
+                                answer={attempt.answer}
+                                correct={attempt.correct}
+                                answeredLabel="Học sinh đã trả lời"
+                              />
                             </li>
                           ))}
                         </ol>

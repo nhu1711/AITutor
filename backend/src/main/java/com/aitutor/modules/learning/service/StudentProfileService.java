@@ -59,7 +59,8 @@ public class StudentProfileService {
       String answerText,
       Boolean correct,
       int hintCount,
-      String completedAt) {}
+      String completedAt,
+      JsonNode answer) {}
 
   public record PracticeDetail(
       String gradeName,
@@ -74,7 +75,9 @@ public class StudentProfileService {
       String completedAt,
       int attemptCount,
       int correctAttemptCount,
-      List<PracticeAttemptItem> attempts) {}
+      List<PracticeAttemptItem> attempts,
+      JsonNode question,
+      JsonNode answer) {}
 
   public record AssessmentDetail(
       String gradeName,
@@ -301,7 +304,8 @@ public class StudentProfileService {
                   parseAnswer(attemptRow.get("answer"), attemptRow.get("question")),
                   (Boolean) attemptRow.get("is_correct"),
                   attemptHints == null ? 0 : attemptHints,
-                  str(attemptRow.get("submitted_at"))));
+                  str(attemptRow.get("submitted_at")),
+                  tree(attemptRow.get("answer"))));
           fallbackNumber--;
         }
       }
@@ -320,7 +324,9 @@ public class StudentProfileService {
         str(row.get("submitted_at")),
         attemptCount,
         correctAttemptCount,
-        List.copyOf(historyItems));
+        List.copyOf(historyItems),
+        tree(row.get("question")),
+        tree(row.get("answer")));
   }
 
   private JsonNode tree(Object raw) {

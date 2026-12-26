@@ -152,7 +152,12 @@ public class TeacherInsightsRepository {
       )
       """;
 
-  /** Questions each student of the class currently has wrong, newest first (one row per student and question). */
+  /**
+   * Questions each student of the class currently has wrong, newest first (one row per student and question).
+   * A question the teacher sent back for review stops counting once the child has answered the review exercise
+   * correctly (latest answer to it since the decision): a test question cannot be practised itself, so its review
+   * is the practice exercise assigned in its place.
+   */
   public List<Map<String, Object>> currentErrors(long classroomId) {
     return db.queryForList(LATEST_ANSWERS
         + "select u.id student_id,coalesce(nullif(btrim(u.full_name),''),u.username) full_name,"
@@ -168,7 +173,15 @@ public class TeacherInsightsRepository {
         + "join aitutor.topics t on t.id=l.topic_id and t.grade_id=r.grade_id "
         + "join aitutor.exercises e on e.id=la.exercise_id "
         + "left join aitutor.mastery m on m.student_id=la.student_id and m.skill_id=sk.id "
-        + "where la.is_correct=false order by la.submitted_at desc,la.attempt_id desc", classroomId);
+        + "where la.is_correct=false "
+        + "and not exists(select 1 from aitutor.recommendations rc where rc.student_id=la.student_id "
+        + "and rc.classroom_id=? and rc.status in ('ACCEPTED','MODIFIED') and rc.exercise_id is not null "
+        + "and rc.recommendation_key like '%:q'||la.exercise_id||':a'||la.attempt_id "
+        + "and (select pa.is_correct from aitutor.attempts pa where pa.student_id=rc.student_id "
+        + "and pa.exercise_id=rc.exercise_id and pa.context='PRACTICE' and pa.status='SUBMITTED' "
+        + "and pa.submitted_at is not null and pa.submitted_at>=rc.reviewed_at "
+        + "order by pa.submitted_at desc,pa.id desc limit 1) is true) "
+        + "order by la.submitted_at desc,la.attempt_id desc", classroomId, classroomId);
   }
 
   public List<Map<String, Object>> exerciseChoices(long skillId) {

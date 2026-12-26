@@ -335,6 +335,30 @@ it("shows completed practice progression timeline and handles inaccessible (404)
   ).toBeInTheDocument();
 });
 
+it("opens a practice question to its picture and the answer chosen on each try", async () => {
+  const question = { type: "MULTIPLE_CHOICE", instruction: "Có bao nhiêu quả táo?", options: [{ id: "a", label: "2" }, { id: "b", label: "3" }] };
+  mockedApi.practice.mockResolvedValueOnce({
+    gradeName: "Lớp 1", subjectName: "Toán", topicName: "Các số từ 0 đến 10", lessonTitle: "Đếm số",
+    title: "Đếm quả táo", instruction: "Đếm rồi chọn.", answerText: "3", correct: true, hintCount: 0,
+    completedAt: "2026-12-03T10:00:00Z", attemptCount: 2, correctAttemptCount: 1, question,
+    answer: { type: "MULTIPLE_CHOICE", optionId: "b" },
+    attempts: [
+      { id: 2, attemptNumber: 2, answerText: "3", correct: true, hintCount: 0, completedAt: "2026-12-03T10:00:00Z", answer: { type: "MULTIPLE_CHOICE", optionId: "b" } },
+      { id: 1, attemptNumber: 1, answerText: "2", correct: false, hintCount: 1, completedAt: "2026-12-02T10:00:00Z", answer: { type: "MULTIPLE_CHOICE", optionId: "a" } },
+    ],
+  });
+  view("/student/profile/results");
+  fireEvent.click(await screen.findByRole("button", { name: /Đếm quả táo/ }));
+  expect(await screen.findByText(/Em đã trả lời:/)).toBeInTheDocument();
+  // Latest try plus one toggle per try in the timeline.
+  const toggles = screen.getAllByRole("button", { name: /Xem hình câu hỏi/ });
+  expect(toggles).toHaveLength(3);
+  fireEvent.click(toggles[0]);
+  expect(await screen.findByText("Có bao nhiêu quả táo?")).toBeInTheDocument();
+  expect(screen.getByText("Em đã trả lời")).toBeInTheDocument();
+  expect(screen.queryByText("Đáp án")).not.toBeInTheDocument();
+});
+
 it("labels legacy completed assessment sessions without fabricating mastery", async () => {
   mockedApi.assessment.mockResolvedValueOnce({
     gradeName: "Lớp 1",

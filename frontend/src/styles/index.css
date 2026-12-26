@@ -1099,6 +1099,10 @@ select:focus-visible {
   transform: rotate(180deg);
 }
 
+.profile-question-picture {
+  margin-top: 6px;
+}
+
 .profile-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

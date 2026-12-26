@@ -85,7 +85,10 @@ export function TeacherSupportStudentPage() {
   const pending = useMemo(() => mine.filter((item) => item.status === "PENDING")
     .sort((a, b) => Number(b.context === "ASSESSMENT") - Number(a.context === "ASSESSMENT") || a.lessonTitle.localeCompare(b.lessonTitle, "vi")
       || a.exerciseTitle.localeCompare(b.exerciseTitle, "vi")), [mine]);
-  const deliveredCount = mine.filter((item) => item.status === "ACCEPTED" || item.status === "MODIFIED").length;
+  const delivered = mine.filter((item) => item.status === "ACCEPTED" || item.status === "MODIFIED");
+  const deliveredCount = delivered.length;
+  // Two wrong questions can be reviewed with the same exercise, so count the assignments the student actually got.
+  const deliveredAssignments = new Set(delivered.map((item) => item.assignmentId).filter((id) => id != null)).size;
   const decided = useMemo(() => new Map(mine.filter((item) => item.status !== "PENDING").map((item) => [suggestionKey(item), item.status])), [mine]);
   const { submit, busy, dialog } = useRecommendationReview(classId ?? 0, setNotice);
 
@@ -148,7 +151,7 @@ export function TeacherSupportStudentPage() {
             <ReviewBar classId={classId ?? 0} chosen={chosen} swaps={swaps} busy={busy} onSubmit={submit} emptyText="Chọn ít nhất một câu để giao ôn tập" />
           </>}
           {deliveredCount > 0 && <p className="tv4-delivered-note"><span className="tv4-done">Đã giao ôn tập</span>
-            {deliveredCount} câu đã được giao cho em. <Link className="tv4-link" to="/teacher/assignments">Xem ở Bài đã giao</Link></p>}
+            {deliveredAssignments > 0 ? `Đã giao ${deliveredAssignments} bài ôn cho ${deliveredCount} câu sai.` : `${deliveredCount} câu sai đã được giao ôn.`} <Link className="tv4-link" to="/teacher/assignments">Xem ở Bài đã giao</Link></p>}
           {pending.length === 0 && deliveredCount === 0 && <p className="tv4-panel-empty">Chưa có đề xuất. Bấm Cập nhật ở trang Hỗ trợ nếu em vừa làm bài mới.</p>}
         </section>
 

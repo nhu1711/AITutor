@@ -114,6 +114,27 @@ class TeacherCurrentErrorsDatabaseTest {
     assertEquals(2, service.currentErrors(teacher, classId).size());
   }
 
+  @Test void aQuestionSentBackForReviewClearsOnceTheReviewExerciseIsAnsweredCorrectly() {
+    setUp();
+    long q1 = exercise("EX-N01-01");
+    long review = exercise("EX-N01-02");
+    long wrongAttempt = attempt(q1, false);
+    // The teacher reviews question 1 with another exercise (as happens for test questions, which cannot be practised).
+    var result = service.reviewBatch(teacher, classId, new BatchRecommendationReview(
+        List.of(new SuggestionRef(studentId, q1, wrongAttempt, review)), "MODIFIED", null, null, null, null), false);
+    assertEquals(1, result.assignmentIds().size());
+    assertEquals(1, service.currentErrors(teacher, classId).size());
+
+    // A wrong review answer keeps question 1 wrong and the review question itself becomes a mistake.
+    attempt(review, false);
+    assertEquals(2, service.currentErrors(teacher, classId).size());
+
+    // A correct review answer clears both, so nothing is suggested any more.
+    attempt(review, true);
+    assertTrue(service.currentErrors(teacher, classId).isEmpty());
+    assertTrue(pending().isEmpty());
+  }
+
   private long attempt(long exerciseId, boolean correct) {
     long versionId = db.queryForObject("select id from aitutor.exercise_versions where exercise_id=? "
         + "order by version_number desc limit 1", Long.class, exerciseId);

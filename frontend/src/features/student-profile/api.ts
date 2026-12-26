@@ -37,6 +37,8 @@ export type PracticeAttemptItem = {
   correct: boolean | null;
   hintCount: number;
   completedAt: string;
+  /** The child's own answer, to draw the question again (no answer key). */
+  answer?: unknown;
 };
 
 export type PracticeDetail = {
@@ -53,6 +55,9 @@ export type PracticeDetail = {
   attemptCount?: number;
   correctAttemptCount?: number;
   attempts?: PracticeAttemptItem[];
+  /** The public content the child saw and their latest answer (no answer key). */
+  question?: unknown;
+  answer?: unknown;
 };
 
 export type AssessmentDetail = {

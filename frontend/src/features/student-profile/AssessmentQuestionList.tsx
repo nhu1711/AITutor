@@ -43,6 +43,27 @@ function QuestionRow({ question, index, answerLabel, answeredLabel }: {
   );
 }
 
+/** One "see the picture" toggle: draws the question as the child saw it with the answer they gave (never the answer key). */
+export function QuestionPicture({ title, question, answer, correct, answeredLabel }: {
+  title: string; question?: unknown; answer?: unknown; correct?: boolean | null; answeredLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  if (question === undefined || question === null) return null;
+  return (
+    <div className="profile-question-picture">
+      <button type="button" className="profile-question-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="profile-question-hint"><ChevronDown aria-hidden="true" size={15} /> {open ? "Ẩn hình câu hỏi" : "Xem hình câu hỏi"}</span>
+      </button>
+      {open ? (
+        <div className="tc-preview-scope">
+          <TeacherQuestionPreview title={title} question={question} answer={answer ?? undefined}
+            correct={correct ?? undefined} answeredLabel={answeredLabel} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** The questions of a finished test; each one opens to the picture of the question and what was chosen (never the answer key). */
 export function AssessmentQuestionList({ questions, answerLabel, answeredLabel }: {
   questions?: AssessmentQuestion[]; answerLabel: string; answeredLabel: string;
