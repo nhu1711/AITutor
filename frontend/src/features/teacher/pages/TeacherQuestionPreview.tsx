@@ -127,8 +127,8 @@ export function QuestionThumbnail({ question }: { question: unknown }) {
 
 export const questionTypeLabel = (question: unknown) => QUESTION_TYPE_LABELS[text(object(question).type)] ?? "Câu hỏi";
 
-export function TeacherQuestionPreview({ title, question: rawQuestion, answer, correctAnswer, correct, hints }: {
-  title?: string; question: unknown; answer?: unknown; correctAnswer?: unknown; correct?: boolean; hints?: TeacherAttemptReview["hints"];
+export function TeacherQuestionPreview({ title, question: rawQuestion, answer, correctAnswer, correct, hints, answeredLabel = "Học sinh đã trả lời" }: {
+  title?: string; question: unknown; answer?: unknown; correctAnswer?: unknown; correct?: boolean; hints?: TeacherAttemptReview["hints"]; answeredLabel?: string;
 }) {
   const question = object(rawQuestion);
   const questionType = QUESTION_TYPE_LABELS[text(question.type)] ?? "Câu hỏi";
@@ -136,7 +136,7 @@ export function TeacherQuestionPreview({ title, question: rawQuestion, answer, c
     <div className="tc-question-review-head"><div><span>{questionType}</span><strong>{title || text(question.title, "Câu hỏi đã làm")}</strong></div>{correct !== undefined && <span className={`tc-question-result${correct ? " is-correct" : " is-wrong"}`}>{correct ? <Check aria-hidden="true" size={15}/> : <X aria-hidden="true" size={15}/>} {correct ? "Đúng" : "Chưa đúng"}</span>}</div>
     {text(question.instruction) && <p className="tc-question-instruction">{text(question.instruction)}</p>}
     <QuestionVisual question={question} answer={answer}/>
-    {answer !== undefined && <dl className="tc-question-answers"><div><dt>Học sinh đã trả lời</dt><dd>{answerLabel(question, answer)}</dd></div>{correctAnswer !== undefined && <div><dt>Đáp án</dt><dd>{answerLabel(question, correctAnswer)}</dd></div>}</dl>}
+    {answer !== undefined && <dl className="tc-question-answers"><div><dt>{answeredLabel}</dt><dd>{answerLabel(question, answer)}</dd></div>{correctAnswer !== undefined && <div><dt>Đáp án</dt><dd>{answerLabel(question, correctAnswer)}</dd></div>}</dl>}
     {!!hints?.length && <details className="tc-question-hints"><summary>Gợi ý đã xem ({hints.length})</summary><ol>{hints.map((hint, index) => <li key={`${hint.requestedAt}-${index}`}><strong>{hint.source === "AI" ? "Gia sư AI" : "Gợi ý trong bài"}</strong><span>{readableHint(hint.content)}</span></li>)}</ol></details>}
   </section>;
 }

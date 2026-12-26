@@ -286,7 +286,11 @@ it("lists every question of a finished test with what the student chose and whet
     recordedMastery: "DEVELOPING",
     snapshotAvailable: true,
     questions: [
-      { title: "Cùng đếm con cá", answerText: "6", correct: true },
+      {
+        title: "Cùng đếm con cá", answerText: "6", correct: true,
+        question: { type: "MULTIPLE_CHOICE", instruction: "Có bao nhiêu con cá?", options: [{ id: "a", label: "5" }, { id: "b", label: "6" }] },
+        answer: { type: "MULTIPLE_CHOICE", optionId: "b" },
+      },
       { title: "Kéo đồ vật vào khay", answerText: "Đã chuyển 10 đồ vật", correct: false },
     ],
   });
@@ -298,6 +302,13 @@ it("lists every question of a finished test with what the student chose and whet
   expect(screen.getByText("Câu 2: Kéo đồ vật vào khay")).toBeInTheDocument();
   expect(screen.getByText("Em chọn: Đã chuyển 10 đồ vật")).toBeInTheDocument();
   expect(screen.getAllByText("Chưa đúng").length).toBeGreaterThan(0);
+  // A question with its content opens to the picture and the child's own choice; the answer key is never shown.
+  fireEvent.click(screen.getByRole("button", { name: /Câu 1: Cùng đếm con cá/ }));
+  expect(await screen.findByText("Có bao nhiêu con cá?")).toBeInTheDocument();
+  expect(screen.getByText("Em đã trả lời")).toBeInTheDocument();
+  expect(screen.queryByText("Đáp án")).not.toBeInTheDocument();
+  // One without stored content stays a plain row.
+  expect(screen.queryByRole("button", { name: /Câu 2:/ })).not.toBeInTheDocument();
   expect(screen.queryByText("Chi tiết đáp án chưa được công bố.")).not.toBeInTheDocument();
 });
 

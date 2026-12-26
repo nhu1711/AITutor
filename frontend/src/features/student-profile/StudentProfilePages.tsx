@@ -641,7 +641,7 @@ function ActivityDetail({
         <span
           className={`profile-badge ${activity.kind === "PRACTICE" ? "is-practice" : "is-assessment"}`}
         >
-          {activity.kind === "PRACTICE" ? "Luyện tập" : "Đánh giá"}
+          {activity.kind === "PRACTICE" ? "Luyện tập" : "Kiểm tra"}
         </span>
         <button
           type="button"
@@ -792,6 +792,7 @@ function ActivityDetail({
               <AssessmentQuestionList
                 questions={query.data.questions}
                 answerLabel="Em chọn"
+                answeredLabel="Em đã trả lời"
               />
             </>
           )}
@@ -964,7 +965,7 @@ export function StudentResultsPage() {
                 >
                   <option value="ALL">Tất cả</option>
                   <option value="PRACTICE">Luyện tập</option>
-                  <option value="ASSESSMENT">Đánh giá</option>
+                  <option value="ASSESSMENT">Kiểm tra</option>
                 </select>
               </label>
               {grades.length > 0 ? (
@@ -1100,7 +1101,7 @@ export function StudentResultsPage() {
                             <span
                               className={`profile-badge ${item.kind === "PRACTICE" ? "is-practice" : "is-assessment"}`}
                             >
-                              {item.kind === "PRACTICE" ? "Luyện tập" : "Đánh giá"}
+                              {item.kind === "PRACTICE" ? "Luyện tập" : "Kiểm tra"}
                             </span>
                           </div>
                           {item.lessonTitle && item.title !== item.lessonTitle ? (
@@ -1484,7 +1485,7 @@ export function StudentProgressPage() {
                               <ScoreMeterBar
                                 correct={skill.latestCorrect}
                                 total={skill.latestTotal}
-                                label="Đánh giá gần nhất"
+                                label="Kiểm tra gần nhất"
                               />
                             ) : null}
                             <div className="profile-item-bottom">

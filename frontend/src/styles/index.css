@@ -1065,6 +1065,40 @@ select:focus-visible {
   font-weight: 600;
 }
 
+.profile-question-toggle {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-question-toggle:focus-visible {
+  outline: 3px solid #7c00ff;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.profile-question-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  color: #6842c5;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.profile-question-toggle[aria-expanded="true"] .profile-question-hint svg {
+  transform: rotate(180deg);
+}
+
 .profile-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

@@ -90,8 +90,13 @@ public class StudentProfileService {
       boolean snapshotAvailable,
       List<AssessmentQuestion> questions) {}
 
-  /** One question of a completed test: what the student answered and whether it was right (never the answer key). */
-  public record AssessmentQuestion(String title, String answerText, Boolean correct) {}
+  /**
+   * One question of a completed test: what the student answered and whether it was right. {@code question} is the
+   * public content the child saw while answering (so it can be drawn again) and {@code answer} is their own answer;
+   * the answer key is never sent.
+   */
+  public record AssessmentQuestion(
+      String title, String answerText, Boolean correct, JsonNode question, JsonNode answer) {}
 
   public record Skill(
       Integer gradeNumber,
@@ -318,6 +323,17 @@ public class StudentProfileService {
         List.copyOf(historyItems));
   }
 
+  private JsonNode tree(Object raw) {
+    if (raw == null) {
+      return null;
+    }
+    try {
+      return json.readTree(str(raw));
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
   private String parseAnswer(Object answerRaw, Object questionRaw) {
     if (answerRaw == null) {
       return "Chưa có câu trả lời";
@@ -471,7 +487,9 @@ public class StudentProfileService {
                     new AssessmentQuestion(
                         str(question.get("title")),
                         parseAnswer(question.get("answer"), question.get("question")),
-                        (Boolean) question.get("is_correct")))
+                        (Boolean) question.get("is_correct"),
+                        tree(question.get("question")),
+                        tree(question.get("answer"))))
             .toList());
   }
 

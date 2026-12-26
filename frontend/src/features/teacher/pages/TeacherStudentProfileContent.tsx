@@ -698,6 +698,7 @@ function ActivityDetail({
               <AssessmentQuestionList
                 questions={query.data.questions}
                 answerLabel="Học sinh chọn"
+                answeredLabel="Học sinh đã trả lời"
               />
             </>
           )}

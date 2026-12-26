@@ -74,6 +74,9 @@ export type AssessmentQuestion = {
   title: string;
   answerText: string;
   correct: boolean | null;
+  /** The public content the child saw and their own answer, to draw the question again (no answer key). */
+  question?: unknown;
+  answer?: unknown;
 };
 
 export type Skill = {
